@@ -1,0 +1,60 @@
+name: Owner release request
+# Owner-approved issue is a bridge to existing workflow_dispatch, not a signing workflow.
+on:
+  issues:
+    types: [opened]
+permissions: {}
+concurrency:
+  group: owner-release-request
+  cancel-in-progress: false
+jobs:
+  dispatch:
+    if: >-
+      github.repository == 'alrasby/myweather' &&
+      github.actor == github.repository_owner &&
+      github.event.issue.user.login == github.repository_owner &&
+      github.event.issue.author_association == 'OWNER' &&
+      (startsWith(github.event.issue.title, 'Release approved ') || startsWith(github.event.issue.title, 'Release dry-run '))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Check owner approval, exact main SHA and duplicate runs
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUEST_TITLE: ${{ github.event.issue.title }}
+          REQUEST_BODY: ${{ github.event.issue.body }}
+          WORKFLOW: android-play-candidate.yml
+        run: |
+          set -euo pipefail
+          if [[ "$REQUEST_TITLE" =~ ^Release\ (approved|dry-run)\ ([0-9a-f]{40})$ ]]; then
+            mode="${BASH_REMATCH[1]}"
+            requested="${BASH_REMATCH[2]}"
+          else
+            echo "::error::Invalid release request title"; exit 1
+          fi
+          [[ "$GITHUB_REF" == refs/heads/main && "$GITHUB_SHA" == "$requested" ]] ||
+            { echo "::error::Request is not bound to the current main revision"; exit 1; }
+          actual="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
+          [[ "$actual" == "$requested" ]] ||
+            { echo "::error::Main moved; approve the new revision"; exit 1; }
+          if [[ "$mode" == dry-run ]]; then
+            [[ "$REQUEST_BODY" == "DRY RUN ONLY" ]]
+            echo "Dry run passed; no signing or dispatch performed." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          [[ "$REQUEST_BODY" == "APPROVED: SIGNED ARTIFACTS ONLY" ]] ||
+            { echo "::error::Explicit artifact-only approval is required"; exit 1; }
+          # Do not sign a revision without its full main Android CI.
+          ci="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/android-ci.yml/runs?head_sha=$requested&branch=main&per_page=30")"
+          jq -e --arg sha "$requested" '.workflow_runs | any(.head_sha == $sha and .conclusion == "success")' <<< "$ci" >/dev/null ||
+            { echo "::error::Full Android CI has not passed for the approved main revision"; exit 1; }
+          active="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$WORKFLOW/runs?branch=main&event=workflow_dispatch&per_page=50")"
+          jq -e 'all(.workflow_runs[]; .status == "completed")' <<< "$active" >/dev/null ||
+            { echo "::error::A release workflow is already active; no duplicate dispatched"; exit 1; }
+          gh workflow run "$WORKFLOW" --repo "$GITHUB_REPOSITORY" --ref main -f expected_sha="$requested" -f upload_internal_draft=false
+          echo "Dispatch requested for $requested; final approval depends on the target workflow's verified artifacts." >> "$GITHUB_STEP_SUMMARY"
+          echo "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/workflows/$WORKFLOW" >> "$GITHUB_STEP_SUMMARY"

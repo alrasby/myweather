@@ -4,13 +4,18 @@ on:
   push:
     branches: [main]
     paths:
-      - .github/workflows/android-play-candidate.yml
+      # Workflow-only maintenance must not start a signing run.
       - project/android/app/build.gradle
       - project/src/weather/buildInfo.ts
       - project/distribution/**
       - project/scripts/verify-play-candidate.mjs
   workflow_dispatch:
     inputs:
+      expected_sha:
+        description: 'Optional exact approved main commit SHA (automation guard)'
+        required: false
+        default: ''
+        type: string
       upload_internal_draft:
         description: "Upload AAB as a DRAFT to Google Play INTERNAL testing (requires configured app and scoped Google Play secret)"
         type: boolean
@@ -35,6 +40,16 @@ jobs:
       run:
         shell: bash
     steps:
+      - name: Verify exact approved main revision
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$EXPECTED_SHA" ]]; then
+            [[ "$GITHUB_REF" == refs/heads/main && "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ && "$EXPECTED_SHA" == "$GITHUB_SHA" ]] ||
+              { echo "::error::Approved revision is no longer main; request again"; exit 1; }
+          fi
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
