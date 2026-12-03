@@ -33,3 +33,10 @@ not completed. Privacy page could not be fetched from this environment (proxy
 upstream503); tide hosting metrics/volume config inaccessible to connector.
 EOT20 is uncalibrated atlas-MSL, not navigation-grade; keep source/fallbacks.
 Final APK/AAB, Arabic report and evidence bundle prepared for delivery.
+
+Owner-approved next-release roadmap (2026-12-03): AFTER Google Play approves
+current app, implement AI daily summary + Ask Taqsi first, then activity-time
+ranking and map/tide explanations. Arabic/English, grounded data/source/time,
+optional bounded inference and privacy/performance gates. Runtime/provider,
+pricing and next version number remain undecided. No AI implementation in96.
+See docs/ROADMAP.md; this documentation approval does not close audit blockers.
