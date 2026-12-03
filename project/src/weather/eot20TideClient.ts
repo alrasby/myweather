@@ -3,6 +3,7 @@
  * modelled total sea level. Release builds explicitly configure a managed HTTPS endpoint; no credentials.
  */
 import {parseFesPilotForecast, type FesPilotForecast} from "./fesTideContract.ts";
+import {tideFetch} from "./tideTransport.ts";
 
 export type Eot20Forecast = Omit<FesPilotForecast, "source"> &
  Readonly<{source:"EOT20"; modelVersion:"EOT20-final"; citation:string; publiclyCalibrated:false}>;
@@ -49,12 +50,12 @@ export async function fetchEot20Forecast(
  lat:number,lon:number,now:number,signal:AbortSignal,
 ):Promise<Eot20Forecast|null>{
  if(!isEot20GatewayEnabled())return null;
- return fetchEot20ForecastFromGateway(import.meta.env.VITE_EOT20_TIDE_GATEWAY,lat,lon,now,signal);
+ return fetchEot20ForecastFromGateway(import.meta.env.VITE_EOT20_TIDE_GATEWAY,lat,lon,now,signal,tideFetch);
 }
 
 /** HTTPS transport shared by the configured app and live contract verification. */
 export async function fetchEot20ForecastFromGateway(
- gateway:string|undefined,lat:number,lon:number,now:number,signal:AbortSignal,
+ gateway:string|undefined,lat:number,lon:number,now:number,signal:AbortSignal,transport:typeof fetch=fetch,
 ):Promise<Eot20Forecast|null>{
  if(!Number.isFinite(now) ||
     !Number.isFinite(lat)||!Number.isFinite(lon) ||
@@ -76,7 +77,7 @@ export async function fetchEot20ForecastFromGateway(
  signal.addEventListener("abort",abort,{once:true});
  const handle=setTimeout(abort,15_000);
  try{
-  const response=await fetch(url.toString(),{signal:timeout.signal,cache:"no-store",
+  const response=await transport(url.toString(),{signal:timeout.signal,cache:"no-store",
     headers:{Accept:"application/json"}});
   if(!response.ok)return null;
   const length=response.headers.get("content-length");

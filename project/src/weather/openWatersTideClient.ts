@@ -3,6 +3,8 @@
  * Only nearby verified, commercially reusable stations are accepted. Unlike
  * EOT20 this is NOT a tide prediction for an arbitrary ocean coordinate.
  */
+import {tideFetch} from "./tideTransport.ts";
+
 export type OpenWatersTideForecast = Readonly<{
   source:"OPEN_WATERS_STATION";
   stationId:string; stationName:string; distanceKm:number;
@@ -82,7 +84,7 @@ export function parseOpenWatersTide(
  };
 }
 async function fetchJson(path:string,params:URLSearchParams,signal:AbortSignal):Promise<unknown>{
- const response=await fetch(ROOT+path+"?"+params.toString(),{
+ const response=await tideFetch(ROOT+path+"?"+params.toString(),{
   signal,headers:{Accept:"application/json"},cache:"no-store"
  });
  if(!response.ok)return null;

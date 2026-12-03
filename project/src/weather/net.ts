@@ -210,3 +210,7 @@ export async function proxyFetch(url: string, signal?: AbortSignal, extra?: Reco
   if (signal?.aborted) throw new DOMException("aborted", "AbortError");
   return timedFetch(url, signal, 12000, hdrs);
 }
+
+// Strict single-attempt native lane for auxiliary providers. Its physical
+// concurrency/socket deadlines remain bounded even after caller cancellation.
+export {nativePluginFetch as boundedNativeFetch};
