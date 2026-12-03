@@ -44,7 +44,11 @@ def fahrenheit_selected():
     return node.get('checked')=='true' or node.get('selected')=='true'
 def snapshot(label):
     save(label+'-meminfo.txt',adb('shell','dumpsys','meminfo',pkg))
+    # dumpsys cpuinfo may return an old system-wide sampling window.
+    # Capture a fresh two-frame sample of the actual app process as well.
     save(label+'-cpu.txt',adb('shell','dumpsys','cpuinfo'))
+    pid=adb('shell','pidof',pkg).split()[0]
+    save(label+'-top.txt',adb('shell','top','-b','-n','2','-d','1','-p',pid))
     save(label+'-battery.txt',adb('shell','dumpsys','batterystats',pkg))
 def exercise(label):
     for cycle in range(6):
