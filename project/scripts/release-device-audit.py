@@ -68,6 +68,18 @@ assert adb('shell','pm','list','packages','-U',pkg)==uid_before, 'app UID change
 save('release-launch.txt',start());time.sleep(3)
 settings();assert fahrenheit_selected(),'temperature preference lost during release update'
 snapshot('foreground-before')
+# The delivered APK must actually render the live astronomical provider,
+# rather than merely compiling an unused URL or validating a host-side request.
+tap('Home');time.sleep(18)
+found_tide=False
+for step in range(14):
+    if any('EOT20' in (n.get('text','')+' '+n.get('content-desc','')) for n in nodes()):
+        found_tide=True;break
+    adb('shell','input','swipe','520','1600','520','450','450');time.sleep(.5)
+assert found_tide,'Live EOT20 source label did not appear in the exact signed APK'
+(out/'live-eot20.png').write_bytes(subprocess.check_output(['adb','exec-out','screencap','-p'],timeout=15))
+save('live-eot20-window.xml',adb('shell','cat','/sdcard/audit-window.xml'))
+settings()
 exercise('release')
 # Permission acceptance and revocation must not crash unrelated screens.
 for permission in ['ACCESS_COARSE_LOCATION','ACCESS_FINE_LOCATION']:
@@ -93,5 +105,5 @@ start();settings();assert fahrenheit_selected(),'preference lost after process/r
 save('logcat.txt',adb('logcat','-d','-s','AndroidRuntime:E','ActivityManager:E'))
 assert 'FATAL EXCEPTION' not in (out/'logcat.txt').read_text()
 save('device.txt',adb('shell','getprop','ro.product.model')+'\n'+adb('shell','getprop','ro.build.version.release'))
-save('result.json',json.dumps({'status':'PASS','package':pkg,'upgrade':'94 to 95','dataPreserved':'Fahrenheit preference','cycles':6,'physicalBatteryBenchmark':False,'heapDumpLeakProof':False},indent=2))
+save('result.json',json.dumps({'status':'PASS','package':pkg,'upgrade':'94 to 96','dataPreserved':'Fahrenheit preference','cycles':6,'liveEot20Visible':True,'physicalBatteryBenchmark':False,'heapDumpLeakProof':False},indent=2))
 print('Exact signed release install/update/lifecycle/offline/permission smoke PASS')

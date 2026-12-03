@@ -58,8 +58,8 @@ export function DetailCards({
       const eot = isEot20GatewayEnabled()
         ? await fetchEot20Forecast(place.lat, place.lon, now, controller.signal) : null;
       if (controller.signal.aborted) return;
-      // Prefer the atlas-backed physical model if it is truly deployed. In
-      // ordinary free builds use verified nearby station harmonics instead.
+      // Prefer verified atlas output; retain nearby station harmonics and
+      // the attributed Marine estimate when the gateway is unavailable.
       const actual = eot ?? await fetchOpenWatersTide(place.lat, place.lon, now, controller.signal);
       if (actual && !controller.signal.aborted) setTideState({key:tideKey,data:actual});
     }).catch(() => { /* preserve attributed Marine fallback on any failure */ });

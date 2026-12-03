@@ -1,6 +1,6 @@
 /** Source-strict EOT20 global astronomical tide client for PyFES.
  * EOT20 is DGFI-TUM/SEANOE CC-BY-4.0, NOT AVISO FES2022b and NOT Open-Meteo
- * modelled total sea level. No endpoint, requests or credentials by default.
+ * modelled total sea level. Release builds explicitly configure a managed HTTPS endpoint; no credentials.
  */
 import {parseFesPilotForecast, type FesPilotForecast} from "./fesTideContract.ts";
 
@@ -10,6 +10,8 @@ export type Eot20Forecast = Omit<FesPilotForecast, "source"> &
 const DOI="https://doi.org/10.17882/79489";
 const HOURS=48;
 const FIVE_MINUTES_MS=300_000;
+const CACHE_MS=45*60_000;
+const cache=new Map<string,{at:number;forecast:Eot20Forecast}>();
 
 export function eot20GatewayUrl(raw:string|undefined):string|null {
  if(!raw || raw.length>300) return null;
@@ -46,11 +48,23 @@ export function parseEot20Forecast(raw:unknown,lat:number,lon:number,start:numbe
 export async function fetchEot20Forecast(
  lat:number,lon:number,now:number,signal:AbortSignal,
 ):Promise<Eot20Forecast|null>{
- if(!isEot20GatewayEnabled() || !Number.isFinite(now) ||
+ if(!isEot20GatewayEnabled())return null;
+ return fetchEot20ForecastFromGateway(import.meta.env.VITE_EOT20_TIDE_GATEWAY,lat,lon,now,signal);
+}
+
+/** HTTPS transport shared by the configured app and live contract verification. */
+export async function fetchEot20ForecastFromGateway(
+ gateway:string|undefined,lat:number,lon:number,now:number,signal:AbortSignal,
+):Promise<Eot20Forecast|null>{
+ if(!Number.isFinite(now) ||
     !Number.isFinite(lat)||!Number.isFinite(lon) ||
     Math.abs(lat)>90||Math.abs(lon)>180||signal.aborted)return null;
- const origin=eot20GatewayUrl(import.meta.env.VITE_EOT20_TIDE_GATEWAY);
+ const origin=eot20GatewayUrl(gateway);
  if(!origin)return null;
+ const key=`${origin}:${lat}:${lon}:${Math.floor(now/(6*3600000))}`;
+ const saved=cache.get(key);
+ if(saved && now>=saved.at && now-saved.at<CACHE_MS &&
+    saved.forecast.end>=now+24*3600000)return saved.forecast;
  const start=Math.floor(now/FIVE_MINUTES_MS)*FIVE_MINUTES_MS - 6*3600000;
  const url=new URL(origin);
  url.searchParams.set("lat",String(lat));
@@ -60,7 +74,7 @@ export async function fetchEot20Forecast(
  const timeout=new AbortController();
  const abort=()=>timeout.abort();
  signal.addEventListener("abort",abort,{once:true});
- const handle=setTimeout(abort,6_000);
+ const handle=setTimeout(abort,15_000);
  try{
   const response=await fetch(url.toString(),{signal:timeout.signal,cache:"no-store",
     headers:{Accept:"application/json"}});
@@ -69,7 +83,13 @@ export async function fetchEot20Forecast(
   if(length!==null && Number(length)>300000)return null;
   const body=await response.text();
   if(body.length>300000)return null;
-  return parseEot20Forecast(JSON.parse(body),lat,lon,start,HOURS);
+  if(timeout.signal.aborted)return null;
+  const parsed=parseEot20Forecast(JSON.parse(body),lat,lon,start,HOURS);
+  if(parsed){
+   cache.set(key,{at:now,forecast:parsed});
+   if(cache.size>16)cache.delete(cache.keys().next().value!);
+  }
+  return parsed;
  }catch{return null;}
  finally{
   clearTimeout(handle);

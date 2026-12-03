@@ -59,3 +59,36 @@ test("public service must be HTTPS without userinfo or unbounded URL parts",()=>
   assert.equal(eot20GatewayUrl(x),null,x);
  }
 });
+
+test("gateway validates live-shaped payloads, caches only valid results and expires them",async()=>{
+ const {fetchEot20ForecastFromGateway:fetchForecast}=await import('./eot20TideClient.ts');
+ const original=globalThis.fetch;
+ let calls=0;
+ globalThis.fetch=async(input)=>{
+  calls++;
+  const url=new URL(String(input)),begin=Date.parse(url.searchParams.get('start')!);
+  const samples=Array.from({length:577},(_,i)=>({time:stamp(begin+i*300000),level_m:Math.cos(i*Math.PI/36)*0.8}));
+  return new Response(JSON.stringify({...sample(),latitude:Number(url.searchParams.get('lat')),
+   longitude:Number(url.searchParams.get('lon')),start:stamp(begin),end:stamp(begin+48*3600000),samples,
+   extrema:[{kind:'low',time:samples[36]!.time,level_m:samples[36]!.level_m,time_resolution_minutes:5}]}));
+ };
+ const signal=new AbortController().signal,gateway='https://cache.example.test';
+ try{
+  const first=await fetchForecast(gateway,lat,lon,start,signal);
+  assert.equal(first?.points.length,577);
+  assert.equal(await fetchForecast(gateway,lat,lon,start+60000,signal),first);
+  assert.equal(calls,1,'reopening a screen must reuse a fresh valid forecast');
+  assert.ok(await fetchForecast(gateway,lat,lon,start+46*60000,signal));
+  assert.equal(calls,2,'expired forecasts must refresh');
+  assert.ok(await fetchForecast(gateway,lat+0.01,lon,start,signal));
+  assert.equal(calls,3,'different coordinates must not reuse another location');
+  const abort=new AbortController();abort.abort();
+  assert.equal(await fetchForecast(gateway,lat,lon,start,abort.signal),null);
+  assert.equal(await fetchForecast('http://unsafe.test',lat,lon,start,signal),null);
+  assert.equal(calls,3,'cancelled or unsafe requests never reach the network');
+  globalThis.fetch=async()=>new Response('{"source":"forged"}');
+  assert.equal(await fetchForecast(gateway,lat+1,lon,start,signal),null);
+  globalThis.fetch=async()=>{throw new TypeError('offline');};
+  assert.equal(await fetchForecast(gateway,lat+1,lon,start,signal),null);
+ }finally{globalThis.fetch=original;}
+});
