@@ -11,10 +11,18 @@ def adb(*args):
     return subprocess.check_output(['adb',*args],text=True,timeout=45).strip()
 def save(name,data): (out/name).write_text(data)
 def nodes():
+    # UiAutomator may report a null accessibility root during the first
+    # WebView frame. Never reuse an older dump; retry only within find's
+    # existing deadline, and keep failing if the control never appears.
+    adb('shell','rm','-f','/sdcard/audit-window.xml')
     adb('shell','uiautomator','dump','/sdcard/audit-window.xml')
-    xml=adb('shell','cat','/sdcard/audit-window.xml')
+    try:
+        xml=adb('shell','cat','/sdcard/audit-window.xml')
+        root=ET.fromstring(xml)
+    except (subprocess.CalledProcessError,ET.ParseError):
+        return iter(())
     save('latest-window.xml',xml)
-    return ET.fromstring(xml).iter('node')
+    return root.iter('node')
 def find(label,timeout=30):
     deadline=time.monotonic()+timeout
     while time.monotonic()<deadline:
