@@ -24,6 +24,7 @@ on:
 
 permissions:
   contents: read
+  actions: read # download the pinned same-repository build94 upgrade baseline
 
 concurrency:
   group: myweather-play-candidate-${{ github.ref }}
