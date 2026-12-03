@@ -110,6 +110,12 @@ public class MainActivity extends BridgeActivity {
             compass.dispose();
             compass = null;
         }
+        if (getBridge() != null && getBridge().getWebView() != null) {
+            WebView web = getBridge().getWebView();
+            web.removeJavascriptInterface("AndroidCompass");
+            web.removeJavascriptInterface("AndroidWidget");
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(getWindow().getDecorView(), null);
         compassBound = false;
         widgetBound = false;
         super.onDestroy();

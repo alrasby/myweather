@@ -235,6 +235,11 @@ export function SettingsScreen({ lang }: { lang: Lang }) {
         <Toggle on={prefs.storms} title={t(lang, "storms")} hint={t(lang, "stormsHint")} onClick={() => setPrefs({ storms: !prefs.storms })} />
       </Card>
 
+      <a href="https://nabdhserv.net/myweather-privacy.html" target="_blank" rel="noopener noreferrer"
+        className="wx-card mb-2.5 flex min-h-12 items-center px-3.5 py-3 text-sm font-semibold text-fg">
+        {lang === "ar" ? "سياسة الخصوصية" : "Privacy policy"}
+      </a>
+
       <details className="wx-card wx-settings-card wx-sources-details mb-2.5 px-3.5 py-3">
         <summary className="wx-sources-summary flex min-h-12 cursor-pointer items-center justify-between gap-2 text-[0.9rem] font-semibold text-fg">
           {t(lang, "sources")}

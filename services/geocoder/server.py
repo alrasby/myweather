@@ -14,6 +14,8 @@ LOCK=threading.Lock()
 CALLS=defaultdict(deque)
 TOTAL=deque()
 SLOTS=threading.BoundedSemaphore(12)
+MAX_TRACKED_CLIENTS=2048
+MAX_REQUEST_TARGET=2048
 INDEX_REVISION="global-city-aliases-v3"
 # GeoNames ID for this mapped populated place; official Arabic wilayat name
 # and romanizations are curated, not guessed from another town.
@@ -171,13 +173,19 @@ def allow(ip):
     now=time.monotonic()
     with LOCK:
         while TOTAL and TOTAL[0]<now-60:TOTAL.popleft()
-        items=CALLS[ip]
-        while items and items[0]<now-60:items.popleft()
-        if len(items)>=45 or len(TOTAL)>=480:return False
-        items.append(now);TOTAL.append(now)
-        if len(CALLS)>2048:
+        # Evict expired keys BEFORE adding any key, including denied requests.
+        # A full global bucket must not let arbitrary new IPs grow CALLS.
+        if len(CALLS)>=MAX_TRACKED_CLIENTS:
             for p in list(CALLS):
                 if not CALLS[p] or CALLS[p][-1]<now-60:CALLS.pop(p,None)
+        items=CALLS.get(ip)
+        if items is not None:
+            while items and items[0]<now-60:items.popleft()
+        if len(TOTAL)>=480 or (items is not None and len(items)>=45):return False
+        if items is None:
+            if len(CALLS)>=MAX_TRACKED_CLIENTS:return False
+            items=CALLS[ip]=deque()
+        items.append(now);TOTAL.append(now)
         return True
 
 class Handler(BaseHTTPRequestHandler):
@@ -198,6 +206,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Methods","GET, OPTIONS")
         self.send_header("Access-Control-Allow-Headers","Accept");self.end_headers()
     def do_GET(self):
+        if len(self.path)>MAX_REQUEST_TARGET:
+            self.respond(414,{"error":"request-target-too-long"});return
         url=urlsplit(self.path)
         if url.path=="/health":
             self.respond(200 if STATE["ready"] else 503,dict(STATE,source="GeoNames"));return
@@ -207,7 +217,8 @@ class Handler(BaseHTTPRequestHandler):
         if not SLOTS.acquire(blocking=False):
             self.respond(503,{"error":"busy"},{"Retry-After":"2"});return
         try:
-            args=parse_qs(url.query)
+            try:args=parse_qs(url.query,max_num_fields=8)
+            except ValueError:self.respond(400,{"error":"too-many-fields"});return
             q=args.get("q",[""])[0].strip();lang=args.get("lang",["en"])[0]
             try:limit=min(10,max(1,int(args.get("limit",["6"])[0])))
             except ValueError:self.respond(400,{"error":"bad-limit"});return
@@ -218,9 +229,37 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(200,{"type":"FeatureCollection","features":items})
         finally:SLOTS.release()
 
+class BoundedHTTPServer(ThreadingHTTPServer):
+    """Bound sockets before parsing HTTP, including slow/incomplete headers.
+
+    This is application-level exhaustion resistance, not volumetric DDoS
+    protection. Deploy behind a TLS reverse proxy with ingress limits.
+    """
+    daemon_threads=True
+    request_queue_size=32
+    def __init__(self,*args,max_connections=32,connection_timeout=10,**kwargs):
+        self.connections=threading.BoundedSemaphore(max_connections)
+        self.connection_timeout=connection_timeout
+        super().__init__(*args,**kwargs)
+    def get_request(self):
+        request,address=super().get_request()
+        request.settimeout(self.connection_timeout)
+        return request,address
+    def process_request(self,request,address):
+        if not self.connections.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        try:super().process_request(request,address)
+        except BaseException:
+            self.connections.release()
+            raise
+    def process_request_thread(self,request,address):
+        try:super().process_request_thread(request,address)
+        finally:self.connections.release()
+
 if __name__=="__main__":
     port = int(os.environ.get("PORT","8000"))
-    server = ThreadingHTTPServer(("0.0.0.0",port),Handler)
+    server = BoundedHTTPServer(("0.0.0.0",port),Handler)
     print(f"MyWeatherGeoNames listening on 0.0.0.0:{port}",flush=True)
     threading.Thread(target=updater,daemon=True,name="geonames-updater").start()
     server.serve_forever()

@@ -1,3 +1,4 @@
+import { foregroundRefresh } from "@/weather/foregroundRefresh";
 import { celestialMotion } from "@/weather/celestialMotion";
 import { Capacitor, SystemBars, SystemBarsStyle, SystemBarType } from "@capacitor/core";
 import { House, Map as MapIcon, Settings } from "lucide-react";
@@ -124,13 +125,11 @@ export function WeatherApp() {
 
   useEffect(() => {
     if (!hydrated || !prefs.refreshMin) return;
-    const id = window.setInterval(() => {
-      void (async () => {
-        if (prefs.wifiOnly && !(await onUnmetered())) return;
-        void loadActive(true);
-      })();
-    }, prefs.refreshMin * 60_000);
-    return () => window.clearInterval(id);
+    return foregroundRefresh(prefs.refreshMin * 60_000, async () => {
+      if (prefs.wifiOnly && !(await onUnmetered())) return;
+      if (document.hidden) return;
+      await loadActive(true);
+    });
   }, [hydrated, prefs.refreshMin, prefs.wifiOnly, loadActive]);
 
   useEffect(() => {
