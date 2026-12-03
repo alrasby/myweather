@@ -52,10 +52,11 @@ settings();tap('Fahrenheit');assert fahrenheit_selected(),'baseline preference w
 snapshot('baseline-before')
 exercise('baseline')
 snapshot('baseline-after')
-uid_before=re.search(r'userId=(\d+)',adb('shell','dumpsys','package',pkg)).group(1)
+uid_before=adb('shell','pm','list','packages','-U',pkg)
+assert re.search(r'uid:\d+',uid_before),uid_before
 adb('shell','am','force-stop',pkg)
 save('upgrade-install.txt',adb('install','-r',release))
-assert re.search(r'userId=(\d+)',adb('shell','dumpsys','package',pkg)).group(1)==uid_before
+assert adb('shell','pm','list','packages','-U',pkg)==uid_before, 'app UID changed during update'
 save('release-launch.txt',start());time.sleep(3)
 settings();assert fahrenheit_selected(),'temperature preference lost during release update'
 snapshot('foreground-before')

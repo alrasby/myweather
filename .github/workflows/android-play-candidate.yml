@@ -9,6 +9,8 @@ on:
       - project/src/weather/buildInfo.ts
       - project/distribution/**
       - project/scripts/verify-play-candidate.mjs
+      - project/scripts/release-device-audit.py
+      - project/scripts/verify-release-manifest.py
   workflow_dispatch:
     inputs:
       expected_sha:
