@@ -12,7 +12,9 @@ def adb(*args):
 def save(name,data): (out/name).write_text(data)
 def nodes():
     adb('shell','uiautomator','dump','/sdcard/audit-window.xml')
-    return ET.fromstring(adb('shell','cat','/sdcard/audit-window.xml')).iter('node')
+    xml=adb('shell','cat','/sdcard/audit-window.xml')
+    save('latest-window.xml',xml)
+    return ET.fromstring(xml).iter('node')
 def find(label,timeout=30):
     deadline=time.monotonic()+timeout
     while time.monotonic()<deadline:
@@ -36,11 +38,20 @@ def snapshot(label):
     save(label+'-meminfo.txt',adb('shell','dumpsys','meminfo',pkg))
     save(label+'-cpu.txt',adb('shell','dumpsys','cpuinfo'))
     save(label+'-battery.txt',adb('shell','dumpsys','batterystats',pkg))
+def exercise(label):
+    for cycle in range(6):
+        tap('Home');tap('Map');time.sleep(1);settings()
+        adb('shell','input','keyevent','KEYCODE_HOME');time.sleep(1);start();settings()
+        save(label+'-cycle-'+str(cycle)+'-meminfo.txt',adb('shell','dumpsys','meminfo',pkg))
 # Deterministic language; app follows device language at first launch.
 adb('shell','settings','put','system','system_locales','en-US')
+adb('logcat','-c')
 adb('install',baseline)
 save('baseline-launch.txt',start());time.sleep(3)
 settings();tap('Fahrenheit');assert fahrenheit_selected(),'baseline preference was not selected'
+snapshot('baseline-before')
+exercise('baseline')
+snapshot('baseline-after')
 uid_before=re.search(r'userId=(\d+)',adb('shell','dumpsys','package',pkg)).group(1)
 adb('shell','am','force-stop',pkg)
 save('upgrade-install.txt',adb('install','-r',release))
@@ -48,10 +59,7 @@ assert re.search(r'userId=(\d+)',adb('shell','dumpsys','package',pkg)).group(1)=
 save('release-launch.txt',start());time.sleep(3)
 settings();assert fahrenheit_selected(),'temperature preference lost during release update'
 snapshot('foreground-before')
-for cycle in range(6):
-    tap('Home');tap('Map');time.sleep(1);settings()
-    adb('shell','input','keyevent','KEYCODE_HOME');time.sleep(1);start();settings()
-    save('cycle-'+str(cycle)+'-meminfo.txt',adb('shell','dumpsys','meminfo',pkg))
+exercise('release')
 # Permission acceptance and revocation must not crash unrelated screens.
 for permission in ['ACCESS_COARSE_LOCATION','ACCESS_FINE_LOCATION']:
     adb('shell','pm','grant',pkg,'android.permission.'+permission)
