@@ -7,19 +7,35 @@ from pathlib import Path
 baseline,release=sys.argv[1:3]
 out=Path('release-device-audit');out.mkdir(exist_ok=True)
 pkg='net.nabdhserv.myweather'
-def adb(*args):
-    return subprocess.check_output(['adb',*args],text=True,timeout=45).strip()
+def adb(*args,timeout=45):
+    return subprocess.check_output(['adb',*args],text=True,timeout=timeout).strip()
 def save(name,data): (out/name).write_text(data)
+def failed_test_diagnostics(kind,error,trace):
+    # Capture evidence before teardown; never turn a failed test into PASS.
+    for name,args in [
+        ('failure-logcat.txt',('logcat','-d','-t','1500')),
+        ('failure-memory.txt',('shell','dumpsys','meminfo',pkg)),
+        ('failure-window.txt',('shell','dumpsys','window','windows')),
+        ('failure-lastanr.txt',('shell','dumpsys','activity','lastanr')),
+    ]:
+        try:save(name,adb(*args,timeout=12))
+        except Exception as diagnostic_error:save(name,str(diagnostic_error))
+    try:(out/'failure-screen.png').write_bytes(subprocess.check_output(['adb','exec-out','screencap','-p'],timeout=12))
+    except Exception:pass
+    sys.__excepthook__(kind,error,trace)
+sys.excepthook=failed_test_diagnostics
+
 def nodes():
     # UiAutomator may report a null accessibility root during the first
     # WebView frame. Never reuse an older dump; retry only within find's
     # existing deadline, and keep failing if the control never appears.
     adb('shell','rm','-f','/sdcard/audit-window.xml')
-    adb('shell','uiautomator','dump','/sdcard/audit-window.xml')
     try:
+        adb('shell','uiautomator','dump','/sdcard/audit-window.xml',timeout=12)
         xml=adb('shell','cat','/sdcard/audit-window.xml')
         root=ET.fromstring(xml)
-    except (subprocess.CalledProcessError,ET.ParseError):
+    except (subprocess.CalledProcessError,subprocess.TimeoutExpired,ET.ParseError) as exc:
+        with (out/'uiautomator-transient-errors.txt').open('a') as f:f.write(str(exc)+'\n')
         return iter(())
     save('latest-window.xml',xml)
     return root.iter('node')
