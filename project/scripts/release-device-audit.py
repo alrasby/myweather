@@ -42,8 +42,14 @@ def nodes():
 def find(label,timeout=30):
     deadline=time.monotonic()+timeout
     while time.monotonic()<deadline:
+        candidates=[]
         for n in nodes():
-            if label in (n.get('text','')+' '+n.get('content-desc','')):return n
+            values=(n.get('text',''),n.get('content-desc',''))
+            bounds=list(map(int,re.findall(r'\d+',n.get('bounds',''))))
+            if n.get('clickable')!='true' or len(bounds)!=4 or bounds[2]<=bounds[0] or bounds[3]<=bounds[1]:continue
+            if label in values:return n
+            if any(label in value for value in values):candidates.append(n)
+        if candidates:return candidates[0]
         time.sleep(.5)
     raise AssertionError('Visible control not found: '+label)
 def tap(label):
@@ -68,7 +74,11 @@ def snapshot(label):
     save(label+'-battery.txt',adb('shell','dumpsys','batterystats',pkg))
 def exercise(label):
     for cycle in range(6):
-        tap('Home');tap('Map');time.sleep(1);settings()
+        tap('Home')
+        if cycle==0:(out/(label+'-home.png')).write_bytes(subprocess.check_output(['adb','exec-out','screencap','-p'],timeout=12))
+        tap('Map');time.sleep(1)
+        if cycle==0:(out/(label+'-map.png')).write_bytes(subprocess.check_output(['adb','exec-out','screencap','-p'],timeout=12))
+        settings()
         adb('shell','input','keyevent','KEYCODE_HOME');time.sleep(1);start();settings()
         save(label+'-cycle-'+str(cycle)+'-meminfo.txt',adb('shell','dumpsys','meminfo',pkg))
 # Deterministic language; app follows device language at first launch.
@@ -92,10 +102,16 @@ snapshot('foreground-before')
 # rather than merely compiling an unused URL or validating a host-side request.
 tap('Home');time.sleep(18)
 found_tide=False
+width,height=map(int,re.findall(r'(\d+)x(\d+)',adb('shell','wm','size'))[-1])
 for step in range(14):
-    if any('EOT20' in (n.get('text','')+' '+n.get('content-desc','')) for n in nodes()):
+    visible_source=False
+    for n in nodes():
+        bounds=list(map(int,re.findall(r'\d+',n.get('bounds',''))))
+        if ('Astronomical tide · PyFES / EOT20' in (n.get('text',''),n.get('content-desc','')) and
+            len(bounds)==4 and bounds[2]>bounds[0] and bounds[3]>bounds[1]):visible_source=True
+    if visible_source:
         found_tide=True;break
-    adb('shell','input','swipe','520','1600','520','450','450');time.sleep(.5)
+    adb('shell','input','swipe',str(width//2),str(int(height*.78)),str(width//2),str(int(height*.22)),'450');time.sleep(.5)
 assert found_tide,'Live EOT20 source label did not appear in the exact signed APK'
 (out/'live-eot20.png').write_bytes(subprocess.check_output(['adb','exec-out','screencap','-p'],timeout=15))
 save('live-eot20-window.xml',adb('shell','cat','/sdcard/audit-window.xml'))
