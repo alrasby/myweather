@@ -77,7 +77,12 @@ def exercise(label):
         tap('Home')
         if cycle==0:(out/(label+'-home.png')).write_bytes(subprocess.check_output(['adb','exec-out','screencap','-p'],timeout=12))
         tap('Map');time.sleep(1)
-        if cycle==0:(out/(label+'-map.png')).write_bytes(subprocess.check_output(['adb','exec-out','screencap','-p'],timeout=12))
+        if cycle==0:
+            # A one-second image proves navigation only. Allow the normal
+            # bounded forecast/tile requests to settle before visual review.
+            time.sleep(30)
+            (out/(label+'-map.png')).write_bytes(subprocess.check_output(['adb','exec-out','screencap','-p'],timeout=12))
+            save(label+'-map-logcat.txt',adb('logcat','-d','-t','2000'))
         settings()
         adb('shell','input','keyevent','KEYCODE_HOME');time.sleep(1);start();settings()
         save(label+'-cycle-'+str(cycle)+'-meminfo.txt',adb('shell','dumpsys','meminfo',pkg))
