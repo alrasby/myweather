@@ -1,0 +1,88 @@
+"""Exercise the exact signed release APK, not an instrumented/debug variant.
+Host-side adb is CI tooling; users never need adb. Measurements are emulator
+samples, not a physical battery benchmark or proof that no leak exists.
+"""
+import json,os,re,subprocess,sys,time,xml.etree.ElementTree as ET
+from pathlib import Path
+baseline,release=sys.argv[1:3]
+out=Path('release-device-audit');out.mkdir(exist_ok=True)
+pkg='net.nabdhserv.myweather'
+def adb(*args):
+    return subprocess.check_output(['adb',*args],text=True,timeout=45).strip()
+def save(name,data): (out/name).write_text(data)
+def nodes():
+    adb('shell','uiautomator','dump','/sdcard/audit-window.xml')
+    xml=adb('shell','cat','/sdcard/audit-window.xml')
+    save('latest-window.xml',xml)
+    return ET.fromstring(xml).iter('node')
+def find(label,timeout=30):
+    deadline=time.monotonic()+timeout
+    while time.monotonic()<deadline:
+        for n in nodes():
+            if label in (n.get('text','')+' '+n.get('content-desc','')):return n
+        time.sleep(.5)
+    raise AssertionError('Visible control not found: '+label)
+def tap(label):
+    node=find(label);v=list(map(int,re.findall(r'\d+',node.get('bounds',''))));assert len(v)==4
+    adb('shell','input','tap',str((v[0]+v[2])//2),str((v[1]+v[3])//2));time.sleep(.4)
+def start():
+    output=adb('shell','am','start','-W','-n',pkg+'/.MainActivity')
+    assert 'Error' not in output,output
+    assert adb('shell','pidof',pkg)
+    return output
+def settings():tap('Settings')
+def fahrenheit_selected():
+    node=find('Fahrenheit')
+    return node.get('checked')=='true' or node.get('selected')=='true'
+def snapshot(label):
+    save(label+'-meminfo.txt',adb('shell','dumpsys','meminfo',pkg))
+    save(label+'-cpu.txt',adb('shell','dumpsys','cpuinfo'))
+    save(label+'-battery.txt',adb('shell','dumpsys','batterystats',pkg))
+def exercise(label):
+    for cycle in range(6):
+        tap('Home');tap('Map');time.sleep(1);settings()
+        adb('shell','input','keyevent','KEYCODE_HOME');time.sleep(1);start();settings()
+        save(label+'-cycle-'+str(cycle)+'-meminfo.txt',adb('shell','dumpsys','meminfo',pkg))
+# Deterministic language; app follows device language at first launch.
+adb('shell','settings','put','system','system_locales','en-US')
+adb('logcat','-c')
+adb('install',baseline)
+save('baseline-launch.txt',start());time.sleep(3)
+settings();tap('Fahrenheit');assert fahrenheit_selected(),'baseline preference was not selected'
+snapshot('baseline-before')
+exercise('baseline')
+snapshot('baseline-after')
+uid_before=re.search(r'userId=(\d+)',adb('shell','dumpsys','package',pkg)).group(1)
+adb('shell','am','force-stop',pkg)
+save('upgrade-install.txt',adb('install','-r',release))
+assert re.search(r'userId=(\d+)',adb('shell','dumpsys','package',pkg)).group(1)==uid_before
+save('release-launch.txt',start());time.sleep(3)
+settings();assert fahrenheit_selected(),'temperature preference lost during release update'
+snapshot('foreground-before')
+exercise('release')
+# Permission acceptance and revocation must not crash unrelated screens.
+for permission in ['ACCESS_COARSE_LOCATION','ACCESS_FINE_LOCATION']:
+    adb('shell','pm','grant',pkg,'android.permission.'+permission)
+start();time.sleep(1)
+for permission in ['ACCESS_FINE_LOCATION','ACCESS_COARSE_LOCATION']:
+    adb('shell','pm','revoke',pkg,'android.permission.'+permission)
+start();settings()
+# Denial/revocation can kill a process by Android design; relaunch verifies recovery.
+adb('shell','svc','wifi','disable');adb('shell','svc','data','disable')
+try:
+    tap('Home');tap('Map');time.sleep(3);settings()
+    adb('shell','am','force-stop',pkg);start();settings()
+finally:
+    adb('shell','svc','wifi','enable');adb('shell','svc','data','enable')
+adb('shell','settings','put','system','accelerometer_rotation','0')
+for rotation in ['1','0']:
+    adb('shell','settings','put','system','user_rotation',rotation);time.sleep(1)
+assert adb('shell','pidof',pkg)
+snapshot('foreground-after')
+adb('shell','input','keyevent','KEYCODE_HOME');time.sleep(30);snapshot('background-30s')
+start();settings();assert fahrenheit_selected(),'preference lost after process/restart cycles'
+save('logcat.txt',adb('logcat','-d','-s','AndroidRuntime:E','ActivityManager:E'))
+assert 'FATAL EXCEPTION' not in (out/'logcat.txt').read_text()
+save('device.txt',adb('shell','getprop','ro.product.model')+'\n'+adb('shell','getprop','ro.build.version.release'))
+save('result.json',json.dumps({'status':'PASS','package':pkg,'upgrade':'94 to 95','dataPreserved':'Fahrenheit preference','cycles':6,'physicalBatteryBenchmark':False,'heapDumpLeakProof':False},indent=2))
+print('Exact signed release install/update/lifecycle/offline/permission smoke PASS')
