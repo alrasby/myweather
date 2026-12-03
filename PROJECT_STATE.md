@@ -1,46 +1,35 @@
 # Project state — 2026-12-03
 
-Baseline main e42ae439252ec2b7334707a9d9b7a0871f9162d1 (application build94).
-Audit branch audit/security-release95; target version1.0.0/build95.
+Verified application release: 1.0.0 / build96, net.nabdhserv.myweather.
+Product changes merged in PR134 (security/resource audit) and PR135 (EOT20);
+application code since66c954 is unchanged. Tested release revision:
+3dd13258f5c0c5f4d4092a74b09cc9e8727d43d2.
 
-Confirmed fixes: bound pre-HTTP geocoder worker connections/socket inactivity,
-request-target/query-field size and denied-client rate-limit table growth;
-stop periodic weather polling when hidden and prevent overlap; dispose native
-JS interfaces/insets listener; unexport widget broadcast receiver; add in-app
-privacy link. Update vulnerable build dependencies (cross-spawn/glob, tar8 override).
-No forecast, GPS, lunar, map renderer, icon or storage-schema changes.
+Android CI47170185248 and signed release/device run47170185120 PASSED.
+Exact signed APK installed/updated94->96 on Android14/API34 x86_64 emulator;
+UID/Fahrenheit preference retained;6 real Home/Map/Settings/background cycles
+per version, offline, permission grant/revoke, rotation and process relaunch.
+Visible live EOT20 forecast verified; settled temperature map verified in94/96.
+No FATAL/ANR in captured log. Earlier substring navigation selectors and fixed
+out-of-bounds swipe coordinates were corrected; superseded navigation claims
+must not be used. Screenshot after1second was too early to judge map loading.
 
-Local evidence: typecheck PASS; release QA59 PASS; focused source/security tests14
-PASS; foreground-refresh2 PASS; GeoNames service11 PASS; npm audit all+production
-0 advisories after fixes; Capacitor Android web build/sync PASS with tar8; bundle
-integrity PASS. Full PR Android/native IME CI and exact signed APK emulator test
-are pending. No Android SDK/KVM locally; production signing stays in Actions.
+Main-process-only PSS MiB (6samples):94 min105.15/median108.42/max123.97;
+96 min97.13/median98.28/max135.18;96 first135.18,last98.51.
+Activities/WebViews:94=2/2,96=1/1. These are not heap leak proof, whole-WebView
+memory or battery/endurance measurements. Fresh short top samples0%, not a
+continuous workload profile. npm advisories0; OSV21 explicit coordinates0.
 
-Added release candidate gate: merged APK manifest permissions/flags, baseline94
-artifact digest, signed95 install/update + Fahrenheit preference persistence,
-lifecycle/offline/permission smoke and emulator meminfo/cpu/batterystats evidence.
-This is NOT physical-device endurance/battery measurement or heap leak proof.
-Acceptance remains INCOMPLETE until essential gates pass; disclose untested
-physical devices, Play app-signing key update compatibility and live server
-rollout separately. Server source changes are not yet deployed to Railway.
-Next: full PR CI, diagnose any failures, merge verified source, build signed95,
-inspect exact-release emulator results and deliver APK/AAB with audit report.
+APK SHA25684bfdba7a8a526313e300ba7dc4b3a2271d014669d8f6a73ac7c0da8cf3ede46.
+AAB SHA256d53b1e2d69f6d974e4ca95757c197a09f8f8b31e1676866a9f19ee5615353789.
+Existing signer3beb5ef19402c3411be1ad094a9f51fea80d3a35e5b92971b47f5f84169a0e91.
+Package/version/storage/icon identity retained. No automatic Play upload.
 
-
-## Follow-up: deployed EOT20 integration / build96
-- Baseline d449104: signed build95 install/update/lifecycle/offline/permissions
-  emulator gate and main Android CI passed (runs47149054555/47149054701).
-- Owner enabled the independent tide service in a different Railway project.
-  HTTPS myweather-production.up.railway.app health200 and real48h Muscat
-  forecast200,577 samples,8 extrema; exact app parser accepts it. CORS
-  http://localhost verified. It is astronomical atlas-MSL, not calibrated gauge
-  or navigation data; existing shipped candidate95 used Marine hourly sea level.
-- Build96 enables only the verified CC-BY EOT20 gateway, retains fallback,
-  raises transport deadline6->15s after measured7.5–8.2s requests, caches max16
-  validated forecasts for45min, aborts on screen disposal. No other weather,
-  map/GPS/storage/signing/identity change. Version code96 preserves version1.0.0.
-- Add exact-release emulator assertion for visible live EOT20 label. Full CI,
-  final signing/install/update and measurements pending for this revision.
-- Separate city geocoder service security rollout remains failed; actual build
-  logs unavailable through connector. Do not confuse it with working tide
-  service. Physical battery/endurance and heapdump leak proof remain untested.
+Acceptance INCOMPLETE: city geocoder live hardening deployment still failed;
+need correct Build Logs (separate project from the working tide service).
+Physical-device battery/endurance, full CPU/network/renderer profiling, heap
+verification, actual Play-signed update and hardware compass/widget/car checks
+not completed. Privacy page could not be fetched from this environment (proxy
+upstream503); tide hosting metrics/volume config inaccessible to connector.
+EOT20 is uncalibrated atlas-MSL, not navigation-grade; keep source/fallbacks.
+Final APK/AAB, Arabic report and evidence bundle prepared for delivery.
