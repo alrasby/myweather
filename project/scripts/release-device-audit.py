@@ -146,5 +146,5 @@ start();settings();assert fahrenheit_selected(),'preference lost after process/r
 save('logcat.txt',adb('logcat','-d','-s','AndroidRuntime:E','ActivityManager:E'))
 assert 'FATAL EXCEPTION' not in (out/'logcat.txt').read_text()
 save('device.txt',adb('shell','getprop','ro.product.model')+'\n'+adb('shell','getprop','ro.build.version.release'))
-save('result.json',json.dumps({'status':'PASS','package':pkg,'upgrade':'94 to 96','dataPreserved':'Fahrenheit preference','cycles':6,'liveEot20Visible':True,'physicalBatteryBenchmark':False,'heapDumpLeakProof':False},indent=2))
+save('result.json',json.dumps({'status':'PASS','package':pkg,'upgrade':'96 to 97','dataPreserved':'Fahrenheit preference','cycles':6,'liveEot20Visible':True,'physicalBatteryBenchmark':False,'heapDumpLeakProof':False},indent=2))
 print('Exact signed release install/update/lifecycle/offline/permission smoke PASS')

@@ -131,6 +131,8 @@ export type WeatherBundle = {
 /** شبكة Open-Meteo: كل مصفوفة بطول hours*rows*cols، الصف 0 = الجنوب. */
 export type GridField = {
   id: string;
+  /** Actual client retrieval time, not the model initialization time. */
+  retrievedAt?: number;
   cols: number;
   rows: number;
   hours: number;

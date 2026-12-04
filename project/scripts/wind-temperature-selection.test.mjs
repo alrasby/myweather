@@ -44,4 +44,14 @@ try{
   bad.ok=bad.ok.slice();bad.ok.fill(0,bad.cols*bad.rows);
   e.setGlobal(good);e.setGlobal(bad);assert.equal(e.pick()?.id,good.id);
  });
+ await test('wind trails are bounded in screen length and point count under long sessions',()=>{
+  const e=new FieldEngine({});
+  e.map={getCenter:()=>({lng:0}),latLngToContainerPoint:([lat,lon])=>({x:lon*10,y:lat*10})};
+  const particle={trail:Array.from({length:100},(_,i)=>({lat:0,lon:i}))};
+  e.trimTrail(particle,72);
+  assert.ok(particle.trail.length<=24);
+  assert.ok((particle.trail.at(-1).lon-particle.trail[0].lon)*10<=72);
+  const still={trail:Array.from({length:100},()=>({lat:0,lon:0}))};
+  e.trimTrail(still,72);assert.equal(still.trail.length,24);
+ });
 }finally{globalThis.document=previousDocument;await server.close();}

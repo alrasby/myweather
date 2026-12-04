@@ -1,3 +1,4 @@
+import {perceptualMapColor} from "./perceptualMapColor.ts";
 import type { ShadeKind } from "@/weather/types";
 
 /**
@@ -80,7 +81,7 @@ export function hexToRgb(hex: string): [number, number, number] {
   ];
 }
 
-export function colorAt(stops: readonly Stop[], value: number): [number, number, number] {
+export function colorAt(stops: readonly Stop[], value: number,perceptual=false): [number, number, number] {
   if (value <= stops[0]!.v) return hexToRgb(stops[0]!.hex);
   const last = stops[stops.length - 1]!;
   if (value >= last.v) return hexToRgb(last.hex);
@@ -91,6 +92,7 @@ export function colorAt(stops: readonly Stop[], value: number): [number, number,
       const t = (value - a.v) / (b.v - a.v || 1);
       const ca = hexToRgb(a.hex);
       const cb = hexToRgb(b.hex);
+      if(perceptual)return perceptualMapColor(ca,cb,t);
       return [
         Math.round(ca[0] + (cb[0] - ca[0]) * t),
         Math.round(ca[1] + (cb[1] - ca[1]) * t),
@@ -112,11 +114,23 @@ export function buildLutBytes(layer: LayerDef): Uint8Array {
   const [min, max] = layer.range;
   for (let i = 0; i < 256; i++) {
     const value = min + ((max - min) * i) / 255;
-    const [r, g, b] = colorAt(layer.stops, value);
+    const [r, g, b] = colorAt(layer.stops, value,layer.id!==2);
     data[i * 4] = r;
     data[i * 4 + 1] = g;
     data[i * 4 + 2] = b;
     data[i * 4 + 3] = 255;
   }
   return data;
+}
+
+const lutCache=new WeakMap<LayerDef,Uint8Array>();
+export function layerColor(layer:LayerDef,value:number):[number,number,number]{
+ let lut=lutCache.get(layer);if(!lut){lut=buildLutBytes(layer);lutCache.set(layer,lut);}
+ const t=Math.max(0,Math.min(1,(value-layer.range[0])/(layer.range[1]-layer.range[0])));
+ const f=Math.max(0,Math.min(255,t*256-.5)),i=Math.floor(f),j=Math.min(255,i+1),mix=f-i;
+ return [0,1,2].map(c=>Math.round(lut![i*4+c]!+(lut![j*4+c]!-lut![i*4+c]!)*mix)) as [number,number,number];
+}
+export function layerGradient(layer:LayerDef):string{
+ if(layer.id===2)return `linear-gradient(to right, ${layer.stops.map(s=>`${s.hex} ${((s.v-layer.range[0])/(layer.range[1]-layer.range[0]))*100}%`).join(', ')})`;
+ return `linear-gradient(to right, ${Array.from({length:65},(_,i)=>`rgb(${layerColor(layer,layer.range[0]+(layer.range[1]-layer.range[0])*i/64).join(',')}) ${i/64*100}%`).join(', ')})`;
 }

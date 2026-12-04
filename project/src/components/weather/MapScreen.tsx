@@ -1,9 +1,11 @@
 import { Play, Sunrise, Sunset, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { LayerGroup, Map as LeafletMap, TileLayer } from "leaflet";
+import {MapModelComparison} from "@/components/weather/MapModelComparison";
 import { WeatherIcon } from "@/components/weather/WeatherIcon";
 import { loadWeather, placeFromCoords } from "@/weather/api";
 import { FieldEngine, type FrameInfo } from "@/weather/glField";
+import {viewportBootstrap} from "@/weather/viewportGridPlan";
 import { covers, fetchGrid } from "@/weather/grid";
 import { ModelField, type WeatherDiagnosticMode, type WeatherModelDiagnostics } from "@/weather/modelField";
 import { ReadyTileModel } from "@/weather/readyTileModel";
@@ -12,13 +14,12 @@ import { inspectMapTilerCatalog, type MapTilerPilotCatalog } from "@/weather/map
 
 import { satelliteHandoffDecision, snapshotSatelliteRasterCoverage, type SatelliteRasterCoverage, type SatelliteRasterLayerLike, SATELLITE_UNDERLAY_NATIVE_ZOOM, SATELLITE_WORLD_PARENT_NATIVE_ZOOM } from "@/weather/satelliteBasemap";
 import { manageRasterZoomLabels } from "@/weather/rasterZoomLabels";
-import { estimateGrid } from "@/weather/estimate";
 import { mapRainReading } from "@/weather/mapRainIndicator";
 import { viewportQaSnapshot } from "@/weather/viewportQa";
 import { formatClock, formatHour24, formatNumber, formatTemp, formatWind } from "@/weather/format";
 import { convertWind } from "@/weather/format";
 import { compassFrom } from "@/weather/heading";
-import { layerByKind, legendTicks } from "@/weather/layers";
+import { layerByKind, layerGradient, legendTicks } from "@/weather/layers";
 import { t, weatherKey } from "@/weather/i18n";
 import { textBase } from "@/weather/locale";
 import { lookupPlace } from "@/weather/placeLookup";
@@ -129,8 +130,12 @@ export function MapScreen({ lang, active }: { lang: Lang; active: boolean }) {
   const sliderRef = useRef<HTMLInputElement>(null);
   const timeRef = useRef<HTMLSpanElement>(null);
   const timelineUtcRef = useRef<number | null>(null);
+  const [analysisTime,setAnalysisTime]=useState<number|null>(null);
+  const analysisHourRef=useRef<number|null>(null);
+  const analysisPopupRef=useRef<PopupState|null>(null);
   const visualClockRef = useRef<{timeMs:number;status:string;gapMinutes:number|null}|null>(null);
   const valueRef = useRef<HTMLSpanElement>(null);
+  const sourceAgeRef=useRef<HTMLSpanElement>(null);
   const clickTimer = useRef(0);
   const popupAbort = useRef<AbortController | null>(null);
   const openRef = useRef<(lat: number, lon: number) => void>(() => undefined);
@@ -174,6 +179,20 @@ export function MapScreen({ lang, active }: { lang: Lang; active: boolean }) {
   };
   diagnosticsOpenRef.current = weatherDiagnosticsOpen;
   const [kind, setKind] = useState<ShadeKind>(prefs.mapLayer);
+  const [pageVisible,setPageVisible]=useState(()=>typeof document==='undefined'||!document.hidden);
+  const [mapDataEpoch,setMapDataEpoch]=useState(0);
+  const windHeatMode=kind!==2;
+  useEffect(()=>{
+    const change=()=>setPageVisible(!document.hidden);
+    document.addEventListener('visibilitychange',change);
+    return()=>document.removeEventListener('visibilitychange',change);
+  },[]);
+  useEffect(()=>{
+    if(!active||!pageVisible||!windHeatMode||prefs.refreshMin<=0)return;
+    const timer=window.setInterval(()=>setMapDataEpoch(v=>v+1),Math.max(10,prefs.refreshMin)*60_000);
+    return()=>window.clearInterval(timer);
+  },[active,pageVisible,windHeatMode,prefs.refreshMin]);
+
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const [pins, setPins] = useState<Array<LiveCyclone & { x: number; y: number }>>([]);
@@ -213,6 +232,10 @@ export function MapScreen({ lang, active }: { lang: Lang; active: boolean }) {
     let probeReported = false;
     const paint = (info: FrameInfo) => {
       timelineUtcRef.current = Number.isFinite(info.timeMs) ? info.timeMs : null;
+      const selectedHour=Math.floor(info.timeMs/3600000)*3600000;
+      if(analysisPopupRef.current&&Number.isFinite(selectedHour)&&analysisHourRef.current!==selectedHour){
+        analysisHourRef.current=selectedHour;setAnalysisTime(selectedHour);
+      }
       visualClockRef.current = kindRef.current === 2
         ? modelRef.current?.getMapClock(info.timeMs) ?? null : null;
       // Keep ECMWF prefetch, temporal blending and requested valid time
@@ -239,7 +262,8 @@ export function MapScreen({ lang, active }: { lang: Lang; active: boolean }) {
       // Avoid formatting the clock, searching nearby forecast points and
       // rewriting slider labels 60 times/second while large ECMWF raster
       // tiles are decoding on mobile. The model itself still updates above.
-      if (kindRef.current === 2 && now - lastRainLabelAt < 180) return;
+      const animatedLabels=kindRef.current===2||engine.playing||(kindRef.current===0&&!prefsRef.current.dataSaver);
+      if (animatedLabels && now - lastRainLabelAt < 180) return;
       lastRainLabelAt = now;
       // Clock correction is DOM/UI work, not model work: keep it behind
       // the 180ms presentation throttle, never on every animation frame.
@@ -327,6 +351,11 @@ export function MapScreen({ lang, active }: { lang: Lang; active: boolean }) {
         }
       }
       const grid = engine.activeGrid();
+      if(sourceAgeRef.current){
+        const stamp=grid?.retrievedAt;
+        const label=stamp&&Number.isFinite(stamp)?`${langRef.current==='ar'?'جلب':'Fetched'} ${new Date(stamp).toISOString().slice(11,16)} UTC`:'';
+        if(sourceAgeRef.current.textContent!==label)sourceAgeRef.current.textContent=label;
+      }
       if (sliderRef.current) {
         if (grid) sliderRef.current.max = String(Math.max(1, grid.hours - 1));
         if (!dragRef.current) sliderRef.current.value = String(info.hour);
@@ -713,7 +742,7 @@ export function MapScreen({ lang, active }: { lang: Lang; active: boolean }) {
     if (modelRef.current instanceof ReadyTileModel) modelRef.current.setDataSaver(prefs.dataSaver);
     const engine = engineRef.current;
     if (!engine || !ready) return;
-    const n = prefs.dataSaver ? 0 : prefs.particles === "high" ? 360 : prefs.particles === "med" ? 300 : 240;
+    const n = prefs.dataSaver ? 0 : prefs.particles === "high" ? 600 : prefs.particles === "med" ? 420 : 300;
     engine.setParticleCount(n);
     engine.setSaver(prefs.dataSaver);
   }, [prefs.dataSaver, prefs.particles, ready]);
@@ -721,7 +750,7 @@ export function MapScreen({ lang, active }: { lang: Lang; active: boolean }) {
   useEffect(() => {
     const map = mapRef.current;
     const engine = engineRef.current;
-    if (!map || !engine || !ready) return;
+    if (!map || !engine || !ready || !active || !pageVisible || !windHeatMode) return;
     let dead = false;
     let timer = 0;
     let detailGen = 0;
@@ -729,13 +758,13 @@ export function MapScreen({ lang, active }: { lang: Lang; active: boolean }) {
     const worldAc = new AbortController();
     let detailAc: AbortController | null = null;
     let pendingDetail: FetchBox | null = null;
-    detailRef.current = null;
-    engine.setDetail(null);
+    // Retain source-backed imagery during refresh/offline recovery; its
+    // retrieval timestamp remains visible. Never substitute synthetic data.
     const hours = prefs.mapHours === 72 ? 48 : prefs.mapHours;
     const saver = prefs.dataSaver;
     setProgress(0.08);
     const world = { south: -80, north: 84, west: -180, lonSpan: 360, hours, full: true as const };
-    engine.setGlobal(estimateGrid({ ...world, cols: saver ? 12 : 24, rows: saver ? 6 : 12 }));
+    if(engine.activeGrid()?.id.startsWith("est|"))engine.setGlobal(null);
 
     const viewSpan = () => {
       const size = map.getSize();
@@ -831,6 +860,16 @@ export function MapScreen({ lang, active }: { lang: Lang; active: boolean }) {
     map.on("zoomend", consider);
     void (async () => {
       try {
+        // First paint the user's actual region: at most two 80-point batches.
+        // A worldwide fine grid must not delay the initial local forecast.
+        const initial=viewportBootstrap(viewSpan(),saver);
+        if(initial){
+          try{
+            const local=await fetchGrid({...initial,hours,signal:worldAc.signal});
+            if(dead)return;
+            if(covers(local,viewSpan())){detailRef.current=local;engine.setDetail(local);worldReady=true;}
+          }catch{if(worldAc.signal.aborted)return;}
+        }
         const quick = await loadWorld(saver ? 12 : 24, saver ? 6 : 12, 0.05, 0.32);
         if (dead) return;
         engine.setGlobal(quick);
@@ -840,15 +879,16 @@ export function MapScreen({ lang, active }: { lang: Lang; active: boolean }) {
           return;
         }
         consider();
-        const fine = await loadWorld(48, 24, 0.32, 0.98);
-        if (dead) return;
-        engine.setGlobal(fine);
+        // Local views refine their own viewport; do not download 1,152
+        // distant points that will never be visible in this session.
+        if(viewSpan().span>80){
+          const fine = await loadWorld(48,24,0.32,.98);
+          if(dead)return;
+          engine.setGlobal(fine);
+        }
         setProgress(1);
       } catch {
         if (!dead && !worldAc.signal.aborted) {
-          if (!worldReady) {
-            engine.setGlobal(estimateGrid({ ...world, cols: saver ? 12 : 24, rows: saver ? 6 : 12 }));
-          }
           setProgress(1);
         }
       }
@@ -861,12 +901,12 @@ export function MapScreen({ lang, active }: { lang: Lang; active: boolean }) {
       map.off("moveend", consider);
       map.off("zoomend", consider);
     };
-  }, [ready, prefs.mapHours, prefs.dataSaver]);
+  }, [ready,active,pageVisible,windHeatMode,mapDataEpoch,prefs.mapHours,prefs.dataSaver]);
 
   useEffect(() => {
     const map = mapRef.current;
     const engine = engineRef.current;
-    if (!map || !engine || !ready || kind !== 2) return;
+    if (!active||!pageVisible||!map || !engine || !ready || kind !== 2) return;
     let dead = false;
     let timer = 0;
     let viewGen = 0;
@@ -1112,7 +1152,7 @@ export function MapScreen({ lang, active }: { lang: Lang; active: boolean }) {
       map.off("moveend", consider);
       map.off("zoomend", consider);
     };
-  }, [ready, kind, prefs.mapHours, prefs.dataSaver]);
+  }, [ready,active,pageVisible,kind,prefs.mapHours,prefs.dataSaver]);
 
   useEffect(() => {
     engineRef.current?.setOverlay(lang, prefs.wind);
@@ -1229,6 +1269,8 @@ export function MapScreen({ lang, active }: { lang: Lang; active: boolean }) {
     const ac = new AbortController();
     popupAbort.current = ac;
     const sample = engineRef.current?.sampleAt(lat, lon) ?? null;
+    const selectedHour=Math.floor((timelineUtcRef.current??Date.now())/3600000)*3600000;
+    analysisHourRef.current=selectedHour;setAnalysisTime(selectedHour);
     setPopup({
       lat,
       lon,
@@ -1288,6 +1330,7 @@ export function MapScreen({ lang, active }: { lang: Lang; active: boolean }) {
     });
   };
   openSystemRef.current = openSystem;
+  analysisPopupRef.current=popup;
 
   const cityForecastComparison = weatherDiagnosticsOpen && bundle?.placeId === place.id
     ? comparePointWithSpatial(bundle, weatherDiagnostics?.source === "spatial"
@@ -1295,12 +1338,7 @@ export function MapScreen({ lang, active }: { lang: Lang; active: boolean }) {
     : null;
   const layer = layerByKind(kind);
   const ticks = legendTicks(layer);
-  const gradient = `linear-gradient(to right, ${layer.stops
-    .map((stop) => {
-      const pct = ((stop.v - layer.range[0]) / (layer.range[1] - layer.range[0] || 1)) * 100;
-      return `${stop.hex} ${pct}%`;
-    })
-    .join(", ")})`;
+  const gradient=layerGradient(layer);
 
   return (
     <div className="map-stage relative h-full min-h-0 w-full">
@@ -1467,6 +1505,7 @@ export function MapScreen({ lang, active }: { lang: Lang; active: boolean }) {
                 dataSaver: prefs.dataSaver,
                 mapZoom: currentZoom ?? null,
                 viewportSpanDegrees,
+                renderLearning: engineRef.current?.renderLearning()??null,
                 mapTimelineUtc: timelineUtcRef.current === null ? null : new Date(timelineUtcRef.current).toISOString(),
                 mapLabelUtc: liveClock && Number.isFinite(liveClock.timeMs)
                   ? new Date(liveClock.timeMs).toISOString() : null,
@@ -1701,6 +1740,9 @@ export function MapScreen({ lang, active }: { lang: Lang; active: boolean }) {
                     </span>
                   </p>
                 )}
+                {active&&pageVisible?<MapModelComparison key={`${popup.lat}:${popup.lon}`} lat={popup.lat} lon={popup.lon}
+                  time={analysisTime??timelineUtcRef.current??Date.now()} zone={popup.timeZone??bundle?.timezone??"UTC"}
+                  lang={lang} temp={prefs.temp} wind={prefs.wind}/>:null}
               </div>
               <button type="button" className="flex size-7 shrink-0 items-center justify-center self-start" onClick={() => setPopup(null)} aria-label={t(lang, "close")}>
                 <X className="size-3.5" />
@@ -1714,6 +1756,7 @@ export function MapScreen({ lang, active }: { lang: Lang; active: boolean }) {
             <a href="https://www.esri.com/" target="_blank" rel="noopener noreferrer">© Esri</a>
             <span aria-hidden="true"> · </span>
             <a href="https://open-meteo.com/en/license" target="_blank" rel="noopener noreferrer">ECMWF / Open-Meteo</a>
+            {kind!==2?<span ref={sourceAgeRef} className="text-[0.6rem]" />:null}
           </div>
           <div className="wx-card map-bar pointer-events-auto px-2 py-1">
             <div className="flex items-center gap-2" dir="ltr">
