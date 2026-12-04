@@ -59,7 +59,7 @@ try {
   const map=page.locator('.map-host.leaflet-container');await map.waitFor();
   // Confirm genuine fixture-backed sampling reached the rendered field.
   await page.waitForFunction(()=>document.querySelector('[aria-label="Map data attribution"], [aria-label="مصادر بيانات الخريطة"]')?.textContent?.match(/Fetched|جلب/));
-  await page.getByRole('button',{name:lang==='ar'?'الحرارة':'Temperature',exact:true}).click();
+  await page.getByRole('button',{name:lang==='ar'?'حرارة':'Temp',exact:true}).click();
   await page.waitForTimeout(300);
   const shot=await page.screenshot();
   const rendered=await page.evaluate(async base64=>{
