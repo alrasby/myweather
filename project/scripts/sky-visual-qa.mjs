@@ -301,8 +301,8 @@ for(const [name,width,height,scale,inset,lang] of [
  await ctx.close();
 }
 
-// A multi-point provider may return only southern rows. Those batches pass the
-// fetcher's existing global threshold; they must not blank wind/heat in the north.
+// Retain a genuine complete world grid when regional northern responses are
+// missing. Synthetic estimateGrid is not a valid cold-start forecast fallback.
 {
  const ctx=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:2});
  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -318,7 +318,8 @@ for(const [name,width,height,scale,inset,lang] of [
    const lats=url.searchParams.get('latitude').split(',').map(Number),lons=url.searchParams.get('longitude').split(',').map(Number);
    const hours=Number(url.searchParams.get('forecast_hours')||24),start=Math.floor(Date.now()/3600000)*3600000;
    const blocks=lats.map((lat,i)=>{
-    const values=v=>Array.from({length:hours},()=>lat<0?v:null);
+    const isWorld=Math.abs(lons[1]-lons[0])>=10;
+    const values=v=>Array.from({length:hours},()=>isWorld||lat<0?v:null);
     return {latitude:lat,longitude:lons[i],hourly:{time:Array.from({length:hours},(_,h)=>new Date(start+h*3600000).toISOString()),
      temperature_2m:values(20),wind_speed_10m:values(24),wind_direction_10m:values(90),
      wind_u_component_10m:values(-24),wind_v_component_10m:values(0),precipitation:values(0)}};
@@ -334,16 +335,20 @@ for(const [name,width,height,scale,inset,lang] of [
  for(const kind of [1,0]){
   await page.locator('.map-tools > button').nth(kind).click();
   await page.waitForFunction(()=>document.querySelector('.wx-map-playback-meta [role=status]')?.textContent.trim()!=='—');
-  const pixels=await page.locator('.wx-field').evaluate(c=>new Promise(resolve=>requestAnimationFrame(()=>{
-   const gl=c.getContext('webgl2');if(!gl)return resolve({renderer:'2d',alpha:[]});
-   const alpha=[];
-   for(const x of [.25,.5,.75])for(const y of [.25,.5,.75]){
-    const p=new Uint8Array(4);gl.readPixels(Math.floor(c.width*x),Math.floor(c.height*y),1,1,gl.RGBA,gl.UNSIGNED_BYTE,p);alpha.push(p[3]);
+  assert.equal(await page.locator('.wx-field').evaluate(c=>!!c.getContext('webgl2')),true,'production WebGL path');
+  // Static maps deliberately stop RAF. Reading the discarded GL backbuffer
+  // after compositing returns zero even when the screen is correctly painted.
+  const shot=await page.screenshot();
+  const pixels=await page.evaluate(async base64=>{
+   const img=new Image();img.src='data:image/png;base64,'+base64;await img.decode();
+   const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const g=c.getContext('2d');g.drawImage(img,0,0);
+   const map=document.querySelector('.map-host').getBoundingClientRect(),scale=img.width/innerWidth,colors=[];
+   for(const x of [.25,.5,.75])for(const y of [.25,.4,.55]){
+    const p=g.getImageData(Math.floor((map.left+map.width*x)*scale),Math.floor((map.top+map.height*y)*scale),1,1).data;colors.push([...p]);
    }
-   resolve({renderer:'webgl2',alpha});
-  })));
-  assert.equal(pixels.renderer,'webgl2','exercise production WebGL path');
-  assert.ok(pixels.alpha.every(a=>a>80),'wind/heat must cover northern viewport instead of a bottom strip '+JSON.stringify(pixels));
+   return colors;
+  },shot.toString('base64'));
+  assert.ok(pixels.every(p=>Math.max(...p.slice(0,3))>45),'genuine wind/heat covers northern viewport '+JSON.stringify(pixels));
   if(kind===0)await page.waitForFunction(()=>{
    const c=document.querySelector('.wx-parts'),p=c?.getContext('2d')?.getImageData(0,0,c.width,c.height).data;
    if(!p)return false;let count=0;for(let i=3;i<p.length;i+=4)if(p[i]>30)count++;

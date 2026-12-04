@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {sampleWindVector} from './windFieldSampler.ts';
 import {isMapGridFresh,MAP_GRID_TTL_MS} from './mapGridFreshness.ts';
-import {viewportBootstrap} from './viewportGridPlan.ts';
+import {viewportBootstrap,regionalGridPlan} from './viewportGridPlan.ts';
 import {needsMapAnimation,MapQualityLearner} from './mapRenderPolicy.ts';
 import {comparisonUrl,parseAiComparison,COMPARISON_MODELS} from './aiForecastComparison.ts';
 import type {GridField} from './types';
@@ -105,4 +105,16 @@ test('activity ranking uses both model outputs, rejects extremes and keeps disti
  const photo=rankMapActivityHours(hours,start,'photo',23.588,58.3829);
  const {solarDaylight}=await import('./astro.ts');
  assert.ok(photo.every(h=>solarDaylight(23.588,58.3829,h.time)));
+});
+
+test('regional refinement improves local sampling with a hard512-point budget',()=>{
+ for(const span of [.2,2,8,40,100]){
+  const v={south:22,north:24,west:55,east:55+span},p=regionalGridPlan(v)!;
+  assert.ok(p.cols*p.rows<=512);assert.ok(p.west<=v.west&&p.west+p.lonSpan>=v.east);
+  assert.ok(p.south<=v.south&&p.north>=v.north);
+ }
+ const local=regionalGridPlan({south:23,north:24,west:58,east:59})!;
+ assert.ok(local.lonSpan/local.cols<.55,'replace the previous coarse local floor');
+ assert.equal(regionalGridPlan({south:1,north:2,west:0,east:150}),null);
+ assert.equal(regionalGridPlan({south:NaN,north:2,west:0,east:1}),null);
 });

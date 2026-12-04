@@ -5,7 +5,7 @@ import {MapModelComparison} from "@/components/weather/MapModelComparison";
 import { WeatherIcon } from "@/components/weather/WeatherIcon";
 import { loadWeather, placeFromCoords } from "@/weather/api";
 import { FieldEngine, type FrameInfo } from "@/weather/glField";
-import {viewportBootstrap} from "@/weather/viewportGridPlan";
+import {viewportBootstrap,regionalGridPlan} from "@/weather/viewportGridPlan";
 import { covers, fetchGrid } from "@/weather/grid";
 import { ModelField, type WeatherDiagnosticMode, type WeatherModelDiagnostics } from "@/weather/modelField";
 import { ReadyTileModel } from "@/weather/readyTileModel";
@@ -799,37 +799,20 @@ export function MapScreen({ lang, active }: { lang: Lang; active: boolean }) {
         engine.setDetail(null);
         return;
       }
-      if (view.span < 1.2) return;
-      const span = view.span;
-      const padLon = Math.max(1.5, span * 0.35);
-      const padLat = Math.max(1.2, (view.north - view.south) * 0.35);
-      const south = Math.max(-85, view.south - padLat);
-      const north = Math.min(85, view.north + padLat);
-      const west = view.west - padLon;
-      const lonSpan = Math.max(6, view.east + padLon - west);
-      const nextBox: FetchBox = { south, north, west, lonSpan };
-      if (sameFetch(pendingDetail, nextBox)) return;
-      const loaded = detailRef.current;
-      if (loaded && covers(loaded, view)) {
-        const have = loaded.lonSpan / Math.max(1, loaded.cols);
-        const want = Math.max(0.55, Math.min(2.2, span / 42));
-        if (have <= want * 1.35) return;
+      const plan=regionalGridPlan(view);
+      if(!plan)return;
+      const {south,north,west,lonSpan,cols,rows}=plan;
+      const nextBox:FetchBox={south,north,west,lonSpan};
+      if(sameFetch(pendingDetail,nextBox))return;
+      const loaded=detailRef.current;
+      if(loaded&&covers(loaded,view)){
+        const have=loaded.lonSpan/Math.max(1,loaded.cols),want=lonSpan/cols;
+        const haveLat=(loaded.north-loaded.south)/Math.max(1,loaded.rows),wantLat=(north-south)/rows;
+        if(have<=want*1.25&&haveLat<=wantLat*1.25)return;
       }
-      const mine = ++detailGen;
-      pendingDetail = nextBox;
-      detailAc?.abort();
-      detailAc = new AbortController();
-      const latH = Math.max(1, north - south);
-      const area = Math.max(6, lonSpan * latH);
-      let cell = Math.sqrt(area / 1400);
-      cell = Math.max(0.55, Math.min(2.2, cell));
-      let cols = Math.max(18, Math.min(56, Math.round(lonSpan / cell)));
-      let rows = Math.max(14, Math.min(36, Math.round(latH / cell)));
-      while (cols * rows > 1400 && (cols > 18 || rows > 14)) {
-        if (cols >= rows && cols > 18) cols -= 1;
-        else if (rows > 14) rows -= 1;
-        else break;
-      }
+      const mine=++detailGen;
+      pendingDetail=nextBox;
+      detailAc?.abort();detailAc=new AbortController();
       void fetchGrid({
         south,
         north,
