@@ -122,6 +122,15 @@ assert found_tide,'Live EOT20 source label did not appear in the exact signed AP
 save('live-eot20-window.xml',adb('shell','cat','/sdcard/audit-window.xml'))
 settings()
 exercise('release')
+# Exercise the new numeric AI comparison in the exact signed APK against the
+# live provider. It must stay opt-in and cannot be an unused bundled component.
+tap('Map');time.sleep(2)
+adb('shell','input','tap',str(width//2),str(int(height*.42)))
+tap('Compare models · AIFS AI / IFS')
+find('AIFS · AI',timeout=35)
+(out/'live-aifs-comparison.png').write_bytes(subprocess.check_output(['adb','exec-out','screencap','-p'],timeout=15))
+save('live-aifs-window.xml',adb('shell','cat','/sdcard/audit-window.xml'))
+settings()
 # Permission acceptance and revocation must not crash unrelated screens.
 for permission in ['ACCESS_COARSE_LOCATION','ACCESS_FINE_LOCATION']:
     adb('shell','pm','grant',pkg,'android.permission.'+permission)
@@ -146,5 +155,5 @@ start();settings();assert fahrenheit_selected(),'preference lost after process/r
 save('logcat.txt',adb('logcat','-d','-s','AndroidRuntime:E','ActivityManager:E'))
 assert 'FATAL EXCEPTION' not in (out/'logcat.txt').read_text()
 save('device.txt',adb('shell','getprop','ro.product.model')+'\n'+adb('shell','getprop','ro.build.version.release'))
-save('result.json',json.dumps({'status':'PASS','package':pkg,'upgrade':'94 to 96','dataPreserved':'Fahrenheit preference','cycles':6,'liveEot20Visible':True,'physicalBatteryBenchmark':False,'heapDumpLeakProof':False},indent=2))
+save('result.json',json.dumps({'status':'PASS','package':pkg,'upgrade':'96 to 97','dataPreserved':'Fahrenheit preference','cycles':6,'liveEot20Visible':True,'liveAifsComparisonVisible':True,'physicalBatteryBenchmark':False,'heapDumpLeakProof':False},indent=2))
 print('Exact signed release install/update/lifecycle/offline/permission smoke PASS')

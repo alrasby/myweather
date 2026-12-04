@@ -1,5 +1,6 @@
 import type { FieldSample, GridField } from "@/weather/types";
 import { dirFromUV } from "@/weather/heading";
+import {isMapGridFresh} from "./mapGridFreshness.ts";
 import { proxyFetch } from "@/weather/net";
 
 /**
@@ -50,7 +51,8 @@ export function resetQuota(): void {
   quotaUntil = 0;
 }
 const lru = new Map<string, GridField>();
-const inflight = new Map<string, Promise<GridField>>();
+const fetchedAt=new WeakMap<GridField,number>();
+const inflight = new Map<string,{promise:Promise<GridField>;signal?:AbortSignal}>();
 const LRU_MAX = 8;
 
 function touch<T>(map: Map<string, T>, key: string, value: T) {
@@ -110,8 +112,10 @@ function gridKey(req: GridRequest): string {
 
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
-    const t = setTimeout(resolve, ms);
+    const done=()=>{signal?.removeEventListener("abort",onAbort);resolve();};
+    const t = setTimeout(done, ms);
     const onAbort = () => {
+      signal?.removeEventListener("abort",onAbort);
       clearTimeout(t);
       reject(new DOMException("aborted", "AbortError"));
     };
@@ -142,6 +146,9 @@ async function fetchRetry(url: string, signal?: AbortSignal): Promise<Response> 
           markQuota(30 * 60_000);
           throw new Error("quota");
         }
+        const retry=Number(res.headers.get("retry-after"));
+        markQuota((Number.isFinite(retry)&&retry>0?Math.min(1800,retry):60)*1000);
+        throw new Error("quota");
       } else if (res.status < 500) {
         throw new Error(`http ${res.status}`);
       }
@@ -365,7 +372,7 @@ function pack(req: GridRequest, cells: Cell[][], times: number[], id: string): G
     }
   }
   const grid: GridField = {
-    id,
+    id,retrievedAt:Date.now(),
     cols,
     rows,
     hours,
@@ -522,15 +529,9 @@ async function fetchGridUncached(req: GridRequest, key: string): Promise<GridFie
     } catch (err) {
       if (req.signal?.aborted || (err instanceof DOMException && err.name === "AbortError")) throw err;
       const message = err instanceof Error ? err.message : "";
-      const oversized =
-        message !== "quota" &&
-        batch.length > 8 &&
-        (message.startsWith("reject") ||
-          message.startsWith("http") ||
-          message.includes("timeout") ||
-          message.includes("fail") ||
-          message.includes("JSON") ||
-          message.includes("json"));
+      const oversized = batch.length>8 && /(?:reject|http) (413|414)\b/.test(message);
+      // Network failures, 403 and generic 400 responses cannot be repaired
+      // by recursively splitting the same batch into dozens of requests.
       if (oversized) {
         const mid = Math.floor(batch.length / 2);
         await consume(batch.slice(0, mid), false);
@@ -573,23 +574,25 @@ async function fetchGridUncached(req: GridRequest, key: string): Promise<GridFie
 }
 
 export function fetchGrid(req: GridRequest): Promise<GridField> {
+  if(req.signal?.aborted)return Promise.reject(new DOMException("aborted","AbortError"));
   const key = gridKey(req);
   const hit = lru.get(key);
-  if (hit) {
+  if (hit && isMapGridFresh(fetchedAt.get(hit),Date.now(),hit.times)) {
     touch(lru, key, hit);
     return Promise.resolve(hit);
   }
+  if(hit)lru.delete(key);
   const pending = inflight.get(key);
-  if (pending) return pending;
+  if (pending&&!pending.signal?.aborted) return pending.promise;
   const promise = fetchGridUncached(req, key)
     .then((grid) => {
-      if (!req.signal?.aborted) touch(lru, key, grid);
+      if (!req.signal?.aborted) {fetchedAt.set(grid,Date.now());touch(lru, key, grid);}
       return grid;
     })
     .finally(() => {
-      inflight.delete(key);
+      if(inflight.get(key)?.promise===promise)inflight.delete(key);
     });
-  inflight.set(key, promise);
+  inflight.set(key,{promise,signal:req.signal});
   return promise;
 }
 

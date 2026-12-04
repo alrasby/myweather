@@ -13,8 +13,8 @@ test("adaptive widget foreground is independent of weather-condition glyphs", ()
 });
 test("long wind threads remain bounded and rendered with one faded gradient stroke", () => {
   const wind = read("project/src/weather/glField.ts");
-  assert.ok(wind.includes("this.trimTrail(p, 38)"));
-  assert.ok(wind.includes("p.trail.length > 14"));
+  assert.ok(wind.includes("this.trimTrail(p,Math.min(72,24+Math.max(0,speed)*.55))"));
+  assert.ok(wind.includes("p.trail.length > 24"));
   assert.ok(wind.includes("ctx.createLinearGradient(tail.x, tail.y, head.x, head.y)"));
   assert.ok(wind.includes("ctx.quadraticCurveTo"));
   assert.ok(wind.includes("setSaver(on: boolean)"));

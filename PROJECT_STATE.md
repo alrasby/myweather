@@ -1,4 +1,4 @@
-# Project state — 2026-12-03
+# Project state — 2026-12-04
 
 Verified application release: 1.0.0 / build96, net.nabdhserv.myweather.
 Product changes merged in PR134 (security/resource audit) and PR135 (EOT20);
@@ -34,9 +34,22 @@ upstream503); tide hosting metrics/volume config inaccessible to connector.
 EOT20 is uncalibrated atlas-MSL, not navigation-grade; keep source/fallbacks.
 Final APK/AAB, Arabic report and evidence bundle prepared for delivery.
 
-Owner-approved next-release roadmap (2026-12-03): AFTER Google Play approves
-current app, implement AI daily summary + Ask Taqsi first, then activity-time
-ranking and map/tide explanations. Arabic/English, grounded data/source/time,
-optional bounded inference and privacy/performance gates. Runtime/provider,
-pricing and next version number remain undecided. No AI implementation in96.
-See docs/ROADMAP.md; this documentation approval does not close audit blockers.
+Active owner-approved implementation (Dec4): map rendering/data quality plus
+non-assistant AI; assistant/chat/daily generated summary explicitly deferred.
+Branch feature/map-engine-intelligence (not yet merged/released): regional-first
+real forecast grids, TTL/abort/retry safeguards, wind-only bilinear sampler,
+static frame suspension, bounded on-device render-quality learning, perceptual
+wind/temp colours and longer bounded wind trails. Rain/snow/cloud colours and
+source-backed precipitation contracts retained. On-demand numeric ECMWF AIFS/IFS
+comparison at the same selected UTC hour and rule-based activity-hour ranking.
+No generative provider/key/paid plan, no assistant UI, no invented rain/confidence.
+
+Local evidence so far: typecheck + Android WebView build passed; actual wind
+samplers matched2500 cases, Node median137.08ms->11.605ms (11.81x, not Android FPS).
+Grid TTL/aborted-flight/cooldown/no recursive403 tests4/4 passed. CI-equivalent
+unit groups passed (plus3 dependency-security checks after a clean locked
+install fixed the workspace dependency symlink path).
+Browser + exact signed native APK validation and release gates
+remain pending; candidate is1.0.0/build97. Build96 remains the last verified release; audit blockers above
+remain open. Next: finish browser integration, publish reviewable branch/PR,
+CI + signed97 upgrade validation before claiming release acceptance.

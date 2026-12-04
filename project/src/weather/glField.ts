@@ -1,10 +1,12 @@
+import {needsMapAnimation,MapQualityLearner} from "./mapRenderPolicy";
+import {sampleWindVector,type WindVector} from "./windFieldSampler";
 import { completeWindHeatGrid, windHeatCoversView } from "./windHeatCoverage";
 import type { Map as LeafletMap } from "leaflet";
 import { nearestWorldLongitude, windScreenStepDegrees } from "@/weather/windProjection";
 import { usablePrecipitationGrid } from "@/weather/rainRasterQuality";
 import type { LiveCyclone } from "@/weather/cyclones";
 import { covers, indexToMs, mercY, mercYView, sampleGrid } from "@/weather/grid";
-import { buildLutBytes, colorAt, layerByKind, LAYERS } from "@/weather/layers";
+import { buildLutBytes, colorAt, layerColor, layerByKind, LAYERS } from "@/weather/layers";
 import { paintCyclones, type PaintedSystem } from "@/weather/synoptic";
 import type { FieldSample, GridField, Lang, ShadeKind, WindUnit } from "@/weather/types";
 import { nextPlaybackHour, secondsPerForecastHour, shouldPaintWeatherFallback, shouldEmitRainFrame, needsRainOverlay, shouldUpdateRainOverlay, shouldUpdateRainFallback, rainClockWithoutGrid } from "@/weather/weatherPlayback";
@@ -304,6 +306,8 @@ export class FieldEngine {
   }
   private particles: Particle[] = [];
   private particleTarget = 420;
+  private readonly qualityLearners=[new MapQualityLearner(),new MapQualityLearner(),new MapQualityLearner()];
+  private trailProjection=new WeakMap<object,{x:number;y:number}|null>();
   private paused = false;
   private dead = false;
   private raf = 0;
@@ -400,13 +404,13 @@ export class FieldEngine {
     if (this.global?.id !== grid?.id) this.dropTextures();
     this.global = grid;
     if (grid) this.hourMax = Math.max(0, grid.hours - 1);
-    this.drawField();
+    this.drawField();this.emit();
   }
 
   setDetail(grid: GridField | null) {
     if (this.detail?.id !== grid?.id) this.dropTextures();
     this.detail = grid;
-    this.drawField();
+    this.drawField();this.emit();
   }
 
   /** شبكة مطر عالمية أدق. لا تُستخدم للحرارة ولا للرياح. */
@@ -437,7 +441,7 @@ export class FieldEngine {
     this.lastRainFallbackPaintAt = 0;
     this.particles = [];
     this.clearParticles();
-    this.drawField();
+    this.drawField();this.emit();this.kick();
   }
 
   /** طبقة المطر تُرسم من حقل النموذج؛ القماش يبقى للأعاصير فقط. */
@@ -451,7 +455,7 @@ export class FieldEngine {
 
   setHour(hour: number) {
     this.hour = Math.max(0, Math.min(this.hourMax, hour));
-    this.drawField();
+    this.drawField();this.emit();this.kick();
   }
 
   setPlaying(on: boolean) {
@@ -461,7 +465,7 @@ export class FieldEngine {
   }
 
   setParticleCount(n: number) {
-    this.particleTarget = n;
+    this.particleTarget = n;this.kick();
     if (this.particles.length > n) this.particles.length = n;
   }
 
@@ -475,7 +479,7 @@ export class FieldEngine {
   }
 
   setSaver(on: boolean) {
-    this.saver = on;
+    this.saver = on;this.drawField();this.kick();
   }
 
   setOverlay(lang: Lang, unit: WindUnit) {
@@ -764,7 +768,8 @@ export class FieldEngine {
     if (!map) return;
     const size = map.getSize();
     if (size.x < 2 || size.y < 2) return;
-    this.dpr = Math.min(this.saver ? 1 : window.devicePixelRatio || 1, 2);
+    const quality=this.saver||this.kind===2?1:this.qualityLearners[this.kind]!.scale;
+    this.dpr = Math.min(this.saver ? 1 : window.devicePixelRatio || 1, 2)*quality;
     const w = Math.max(1, Math.min(2048, Math.floor(size.x * this.dpr)));
     const h = Math.max(1, Math.min(2048, Math.floor(size.y * this.dpr)));
     for (const canvas of [this.fieldCanvas, this.partCanvas]) {
@@ -801,7 +806,7 @@ export class FieldEngine {
   }
 
   private kick() {
-    if (this.raf || this.dead || this.paused) return;
+    if (this.raf || this.dead || this.paused || !this.map) return;
     this.last = performance.now();
     this.raf = requestAnimationFrame(this.frame);
   }
@@ -809,6 +814,7 @@ export class FieldEngine {
   private frame = (now: number) => {
     this.raf = 0;
     if (this.dead || this.paused) return;
+    const renderStarted=performance.now();
     const dt = Math.min(0.05, (now - this.last) / 1000);
     this.last = now;
     this.whirl += dt;
@@ -834,7 +840,7 @@ export class FieldEngine {
     // while workers decode three ECMWF .om raster layers. Wind/temperature
     // retain their original per-frame paint behaviour.
     const fallbackDue = shouldPaintWeatherFallback(this.kind, this.modelCover) &&
-      (this.kind !== 2 || shouldUpdateRainFallback(now, this.lastRainFallbackPaintAt));
+      (this.kind===2?shouldUpdateRainFallback(now,this.lastRainFallbackPaintAt):this.playing);
     // drawField() already synchronizes the viewport and georeferenced
     // canvas. Calling pinView() immediately before it repeated expensive
     // Leaflet projection calculations on every wind frame (60Hz).
@@ -849,7 +855,12 @@ export class FieldEngine {
       this.drawParticles(dt);
     }
     this.emit();
-    this.raf = requestAnimationFrame(this.frame);
+    if(this.kind!==2&&!this.saver){
+      const learner=this.qualityLearners[this.kind]!,previous=learner.scale;
+      learner.observe(performance.now()-renderStarted);
+      if(previous!==learner.scale)this.drawField();
+    }
+    if(needsMapAnimation(this.kind,this.playing,this.particleTarget,this.saver))this.raf = requestAnimationFrame(this.frame);
   };
 
   private emit() {
@@ -1214,12 +1225,13 @@ export class FieldEngine {
       return;
     }
     const rain = this.kind === 2;
+    this.trailProjection=new WeakMap();
     const zoomNow = this.map?.getZoom() ?? 0;
     if (this.kind === 0 && this.zoomSeen >= 0 && Math.abs(zoomNow - this.zoomSeen) > 0.35) {
       for (const p of this.particles) p.trail.length = 0;
     }
     this.zoomSeen = zoomNow;
-    const cap = this.kind === 2 ? Math.max(this.particleTarget, 680) : this.particleTarget;
+    const cap = this.kind === 2 ? Math.max(this.particleTarget, 680) : Math.floor(this.particleTarget*this.qualityLearners[0]!.scale);
     let born = 0;
     const bornCap = 110;
     while (this.particles.length < cap && born < bornCap) {
@@ -1236,9 +1248,10 @@ export class FieldEngine {
     ctx.lineJoin = "miter";
     for (const p of this.particles) {
       p.life -= dt * (rain ? 0.32 : 0.28);
-      const sample = sampleGrid(grid, p.lat, p.lon, this.hour);
+      const precipitationSample = rain ? sampleGrid(grid, p.lat, p.lon, this.hour) : null;
+      const sample = rain ? precipitationSample : sampleWindVector(grid, p.lat, p.lon, this.hour);
       const here = this.local(p.lat, p.lon);
-      const snowHere = (sample?.snow ?? 0) >= 0.03 || (sample?.snowDepth ?? 0) >= 0.02;
+      const snowHere = (precipitationSample?.snow ?? 0) >= 0.03 || (precipitationSample?.snowDepth ?? 0) >= 0.02;
       const rainOk = !rain || snowHere;
       const outside = !here || here.x < -48 || here.y < -48 || here.x > cssW + 48 || here.y > cssH + 48;
       if (!sample || p.life <= 0 || outside || !rainOk || !here) {
@@ -1257,7 +1270,7 @@ export class FieldEngine {
       if (dt > 0 && !rain) this.advect(p, sample, dt, 1);
       const fade = this.fade(p, rain);
       if (fade < 0.04) continue;
-      if (rain) this.strokeRain(ctx, p, sample, fade, sample.snow ?? 0);
+      if (rain && precipitationSample) this.strokeRain(ctx, p, precipitationSample, fade, precipitationSample.snow ?? 0);
       else this.strokeWind(ctx, p, sample, fade);
     }
     this.zoomSeen = this.map?.getZoom() ?? this.zoomSeen;
@@ -1265,7 +1278,7 @@ export class FieldEngine {
   }
 
   /** سرعة الشاشة تتبع كم/س. الأثر خط عرض/طول فيبقى على الخريطة عند التحريك. */
-  private advect(p: Particle, sample: FieldSample, dt: number, scale = 1) {
+  private advect(p: Particle, sample: WindVector, dt: number, scale = 1) {
     const map = this.map;
     if (!map) return;
     const grid = this.pick();
@@ -1279,16 +1292,16 @@ export class FieldEngine {
       lat = moved.lat;
       lon = moved.lon;
       if (grid && s + 1 < steps) {
-        const next = sampleGrid(grid, lat, lon, this.hour);
+        const next = sampleWindVector(grid, lat, lon, this.hour);
         if (next) cur = next;
       }
     }
     p.lat = lat;
     p.lon = lon;
-    this.pushTrail(p);
+    this.pushTrail(p,cur.spd);
   }
 
-  private windStep(lat: number, lon: number, sample: FieldSample, dt: number): { lat: number; lon: number } | null {
+  private windStep(lat: number, lon: number, sample: WindVector, dt: number): { lat: number; lon: number } | null {
     const map = this.map;
     if (!map || dt <= 0) return null;
     const mag = Math.hypot(sample.u, sample.v);
@@ -1307,26 +1320,26 @@ export class FieldEngine {
     return { lat: nlat, lon: nlon };
   }
 
-  private pushTrail(p: Particle) {
+  private pushTrail(p: Particle,speed=25) {
     const last = p.trail[p.trail.length - 1];
     if (!last) {
       p.trail.push({ lat: p.lat, lon: p.lon });
       return;
     }
     const head = this.local(p.lat, p.lon);
-    const prev = head ? this.local(last.lat, last.lon) : null;
+    const prev = head ? this.projectTrail(last) : null;
     if (!head || !prev || Math.hypot(head.x - prev.x, head.y - prev.y) >= 2.2) {
       p.trail.push({ lat: p.lat, lon: p.lon });
     }
-    this.trimTrail(p, 38);
+    this.trimTrail(p,Math.min(72,24+Math.max(0,speed)*.55));
   }
 
   /** A bounded smooth streamline follows real U/V motion, not a 14px dash. */
   private trimTrail(p: Particle, maxPx: number) {
     while (p.trail.length > 2) {
-      const tail = this.local(p.trail[0]!.lat, p.trail[0]!.lon);
-      const head = this.local(p.trail[p.trail.length - 1]!.lat, p.trail[p.trail.length - 1]!.lon);
-      const long = p.trail.length > 14 || (!!tail && !!head && Math.hypot(head.x - tail.x, head.y - tail.y) > maxPx);
+      const tail = this.projectTrail(p.trail[0]!);
+      const head = this.projectTrail(p.trail[p.trail.length - 1]!);
+      const long = p.trail.length > 24 || (!!tail && !!head && Math.hypot(head.x - tail.x, head.y - tail.y) > maxPx);
       if (!long) break;
       p.trail.shift();
     }
@@ -1338,12 +1351,19 @@ export class FieldEngine {
     return Math.min(1, age / 0.25, p.life / 0.45);
   }
 
-  private strokeWind(ctx: CanvasRenderingContext2D, p: Particle, sample: FieldSample, fade: number) {
+  private projectTrail(point:{lat:number;lon:number}){
+    if(this.trailProjection.has(point))return this.trailProjection.get(point)!;
+    const projected=this.local(point.lat,point.lon);this.trailProjection.set(point,projected);return projected;
+  }
+
+  renderLearning(){return this.qualityLearners.map(q=>q.snapshot());}
+
+  private strokeWind(ctx: CanvasRenderingContext2D, p: Particle, sample: WindVector, fade: number) {
     const pts = p.trail;
     if (pts.length < 2) return;
     const xy: { x: number; y: number }[] = [];
     for (const t of pts) {
-      const loc = this.local(t.lat, t.lon);
+      const loc = this.projectTrail(t);
       if (!loc) continue;
       const prev = xy[xy.length - 1];
       if (prev && Math.hypot(loc.x - prev.x, loc.y - prev.y) > 150) {
@@ -1362,7 +1382,7 @@ export class FieldEngine {
   private paintThread(
     ctx: CanvasRenderingContext2D,
     xy: { x: number; y: number }[],
-    _sample: FieldSample,
+    _sample: WindVector,
     fade: number,
   ) {
     const tail = xy[0]!;
@@ -1513,7 +1533,7 @@ function shade(
     return `rgba(${r},${g},${b},${Math.min(0.9, a).toFixed(3)})`;
   }
   const value = kind === 0 ? s.spd : s.temp;
-  const [r, g, b] = colorAt(layer.stops, Math.max(range[0], Math.min(range[1], value)));
+  const [r, g, b] = layer.id===2?colorAt(layer.stops, Math.max(range[0], Math.min(range[1], value))):layerColor(layer,value);
   const a = (kind === 0 ? 0.66 : 0.74) * alphaMul;
   return `rgba(${r},${g},${b},${a})`;
 }
