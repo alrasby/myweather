@@ -147,9 +147,9 @@ export class ReadyTileModel extends ModelField {
    this.sync(this.requestedMs||Date.now());
   }
  }
- sync(ms:number){
+ sync(ms:number,allowIdlePlaybackPrime=false){
   this.requestedMs=ms;
-  if(this.mode==="legacy"){super.sync(ms);return;}
+  if(this.mode==="legacy"){super.sync(ms,allowIdlePlaybackPrime);return;}
   if(this.mode!=="ready"||!this.visiblePilot||!this.client)return;
   const hour=this.hourAt(ms);
   if(hour==null){this.fallback();return;}

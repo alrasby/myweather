@@ -175,6 +175,8 @@ function floatToHalf(val: number): number {
   return half;
 }
 
+type WindPoint = { x: number; y: number };
+
 type Particle = { lat: number; lon: number; life: number; max: number; trail: { lat: number; lon: number }[] };
 
 type DisplayField = {
@@ -1195,7 +1197,8 @@ export class FieldEngine {
   }
 
   private drawParticles(dt: number) {
-    if (!this.map || !this.partCtx) return;
+    const map = this.map;
+    if (!map || !this.partCtx) return;
     const flow = this.kind === 0 && !this.saver && this.particleTarget > 0;
     if (!flow) {
       this.clearParticles();
@@ -1214,7 +1217,16 @@ export class FieldEngine {
       return;
     }
     const rain = this.kind === 2;
-    const zoomNow = this.map?.getZoom() ?? 0;
+    // Leaflet rounds latLngToContainerPoint to integer pixels. Keep the
+    // fractional position for wind, which often moves less than 1 px/frame.
+    const zoomNow = map.getZoom();
+    const centerLongitude = map.getCenter().lng;
+    const origin = map.getPixelOrigin();
+    const offset = map.layerPointToContainerPoint([0, 0]);
+    const projectWind = (lat: number, lon: number): WindPoint => {
+      const point = map.project([lat, nearestWorldLongitude(lon, centerLongitude)], zoomNow);
+      return { x: point.x - origin.x + offset.x, y: point.y - origin.y + offset.y };
+    };
     if (this.kind === 0 && this.zoomSeen >= 0 && Math.abs(zoomNow - this.zoomSeen) > 0.35) {
       for (const p of this.particles) p.trail.length = 0;
     }
@@ -1237,7 +1249,7 @@ export class FieldEngine {
     for (const p of this.particles) {
       p.life -= dt * (rain ? 0.32 : 0.28);
       const sample = sampleGrid(grid, p.lat, p.lon, this.hour);
-      const here = this.local(p.lat, p.lon);
+      const here = projectWind(p.lat, p.lon);
       const snowHere = (sample?.snow ?? 0) >= 0.03 || (sample?.snowDepth ?? 0) >= 0.02;
       const rainOk = !rain || snowHere;
       const outside = !here || here.x < -48 || here.y < -48 || here.x > cssW + 48 || here.y > cssH + 48;
@@ -1254,27 +1266,27 @@ export class FieldEngine {
         p.trail = next.trail;
         continue;
       }
-      if (dt > 0 && !rain) this.advect(p, sample, dt, 1);
+      if (dt > 0 && !rain) this.advect(p, sample, dt, grid, projectWind);
       const fade = this.fade(p, rain);
       if (fade < 0.04) continue;
       if (rain) this.strokeRain(ctx, p, sample, fade, sample.snow ?? 0);
-      else this.strokeWind(ctx, p, sample, fade);
+      else this.strokeWind(ctx, p, sample, fade, projectWind);
     }
     this.zoomSeen = this.map?.getZoom() ?? this.zoomSeen;
     this.paintOverlay();
   }
 
   /** سرعة الشاشة تتبع كم/س. الأثر خط عرض/طول فيبقى على الخريطة عند التحريك. */
-  private advect(p: Particle, sample: FieldSample, dt: number, scale = 1) {
-    const map = this.map;
-    if (!map) return;
-    const grid = this.pick();
+  private advect(
+    p: Particle, sample: FieldSample, dt: number, grid: GridField,
+    project: (lat: number, lon: number) => WindPoint,
+  ) {
     let lat = p.lat;
     let lon = p.lon;
     let cur = sample;
     const steps = 2;
     for (let s = 0; s < steps; s++) {
-      const moved = this.windStep(lat, lon, cur, (dt * scale) / steps);
+      const moved = this.windStep(lat, lon, cur, dt / steps);
       if (!moved) break;
       lat = moved.lat;
       lon = moved.lon;
@@ -1285,7 +1297,7 @@ export class FieldEngine {
     }
     p.lat = lat;
     p.lon = lon;
-    this.pushTrail(p);
+    this.pushTrail(p, project);
   }
 
   private windStep(lat: number, lon: number, sample: FieldSample, dt: number): { lat: number; lon: number } | null {
@@ -1307,28 +1319,13 @@ export class FieldEngine {
     return { lat: nlat, lon: nlon };
   }
 
-  private pushTrail(p: Particle) {
+  private pushTrail(p: Particle, project: (lat: number, lon: number) => WindPoint) {
     const last = p.trail[p.trail.length - 1];
-    if (!last) {
+    const head = project(p.lat, p.lon);
+    const prev = last && project(last.lat, last.lon);
+    if (!prev || Math.hypot(head.x - prev.x, head.y - prev.y) >= 2.4) {
       p.trail.push({ lat: p.lat, lon: p.lon });
-      return;
-    }
-    const head = this.local(p.lat, p.lon);
-    const prev = head ? this.local(last.lat, last.lon) : null;
-    if (!head || !prev || Math.hypot(head.x - prev.x, head.y - prev.y) >= 2.2) {
-      p.trail.push({ lat: p.lat, lon: p.lon });
-    }
-    this.trimTrail(p, 38);
-  }
-
-  /** A bounded smooth streamline follows real U/V motion, not a 14px dash. */
-  private trimTrail(p: Particle, maxPx: number) {
-    while (p.trail.length > 2) {
-      const tail = this.local(p.trail[0]!.lat, p.trail[0]!.lon);
-      const head = this.local(p.trail[p.trail.length - 1]!.lat, p.trail[p.trail.length - 1]!.lon);
-      const long = p.trail.length > 14 || (!!tail && !!head && Math.hypot(head.x - tail.x, head.y - tail.y) > maxPx);
-      if (!long) break;
-      p.trail.shift();
+      if (p.trail.length > 14) p.trail.shift();
     }
   }
 
@@ -1338,39 +1335,39 @@ export class FieldEngine {
     return Math.min(1, age / 0.25, p.life / 0.45);
   }
 
-  private strokeWind(ctx: CanvasRenderingContext2D, p: Particle, sample: FieldSample, fade: number) {
-    const pts = p.trail;
-    if (pts.length < 2) return;
-    const xy: { x: number; y: number }[] = [];
-    for (const t of pts) {
-      const loc = this.local(t.lat, t.lon);
-      if (!loc) continue;
-      const prev = xy[xy.length - 1];
-      if (prev && Math.hypot(loc.x - prev.x, loc.y - prev.y) > 150) {
-        if (xy.length >= 2) this.paintThread(ctx, xy, sample, fade);
-        xy.length = 0;
-      }
-      xy.push(loc);
+  private strokeWind(
+    ctx: CanvasRenderingContext2D, p: Particle, sample: FieldSample, fade: number,
+    project: (lat: number, lon: number) => WindPoint,
+  ) {
+    // Draw the live head every frame. Clip the tail at a fractional point
+    // along the oldest visible segment so it recedes continuously as well.
+    const head = project(p.lat, p.lon);
+    const xy = [head];
+    let remaining = Math.min(28, 14 + Math.max(0, sample.spd) * 0.35);
+    let previous = head;
+    for (let i = p.trail.length - 1; i >= 0 && remaining > 0; i--) {
+      const point = p.trail[i]!;
+      const next = project(point.lat, point.lon);
+      const dx = next.x - previous.x;
+      const dy = next.y - previous.y;
+      const distance = Math.hypot(dx, dy);
+      if (distance > 150) break; // World wrap can separate the projected points.
+      if (distance < 0.01) continue;
+      const fraction = Math.min(1, remaining / distance);
+      xy.push({ x: previous.x + dx * fraction, y: previous.y + dy * fraction });
+      remaining -= Math.min(distance, remaining);
+      previous = next;
     }
-    if (xy.length >= 2) this.paintThread(ctx, xy, sample, fade);
+    if (xy.length >= 2) this.paintThread(ctx, xy.reverse(), fade);
   }
 
-  /** Gently curved, head-lit wind streamlines. Same particle budget/frame
-   * cadence as before; no shadowBlur, offscreen canvas, or extra animation.
-   * A single thin gradient stroke gives a transparent tail and a bright head.
-   */
-  private paintThread(
-    ctx: CanvasRenderingContext2D,
-    xy: { x: number; y: number }[],
-    _sample: FieldSample,
-    fade: number,
-  ) {
+  private paintThread(ctx: CanvasRenderingContext2D, xy: WindPoint[], fade: number) {
     const tail = xy[0]!;
     const head = xy[xy.length - 1]!;
     if (Math.hypot(head.x - tail.x, head.y - tail.y) < 2) return;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    ctx.lineWidth = 1.15;
+    ctx.lineWidth = 1.05;
     ctx.beginPath();
     ctx.moveTo(tail.x, tail.y);
     for (let i = 1; i < xy.length - 1; i++) {
@@ -1382,9 +1379,9 @@ export class FieldEngine {
     ctx.lineTo(head.x, head.y);
     const light = ctx.createLinearGradient(tail.x, tail.y, head.x, head.y);
     light.addColorStop(0, "rgba(238,248,255,0)");
-    light.addColorStop(0.32, `rgba(218,239,255,${(0.24 * fade).toFixed(3)})`);
-    light.addColorStop(0.72, `rgba(239,250,255,${(0.66 * fade).toFixed(3)})`);
-    light.addColorStop(1, `rgba(255,255,255,${(0.94 * fade).toFixed(3)})`);
+    light.addColorStop(0.36, `rgba(213,237,251,${0.16 * fade})`);
+    light.addColorStop(0.75, `rgba(233,247,255,${0.45 * fade})`);
+    light.addColorStop(1, `rgba(250,253,255,${0.76 * fade})`);
     ctx.strokeStyle = light;
     ctx.stroke();
   }

@@ -139,7 +139,9 @@ export class ReadyTileClient{
    if(this.incoming!==frame)return;
    frame.failed=true;this.failedUntil=Date.now()+12000;
    this.disposeFrame(frame);this.incoming=null;
-   if(!this.current)this.onMiss();
+   // The viewport/hour may be outside the warmed catalog. Repeatedly
+   // waiting on a cache-only 404 would stall on the previous complete hour.
+   this.onMiss();
   };
   const complete=()=>{
    if(this.destroyed||this.incoming!==frame||frame.failed||!frame.loaded.every(Boolean)||

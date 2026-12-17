@@ -1,6 +1,6 @@
 # MyWeather ready ECMWF tile service — isolated QA prototype
 
-This is an **off-device source-backed PNG forecast pipeline**. It has NOT been verified against live ECMWF .om in a real hosted Chromium session or on physical Android. It is intentionally not activated in the shipping application.
+This is an **off-device source-backed PNG forecast pipeline**. Live ECMWF .om rendering has been verified in loopback Chromium. Hosted performance and physical Android behavior still require verification. The shipping application keeps the pilot disabled.
 
 ## Linux host
 
@@ -11,7 +11,7 @@ From project/ run:
 3. npx playwright install --with-deps chromium
 4. TILE_CACHE_DIR=/var/cache/myweather-tiles node forecast-tiles/server.mjs
 
-Service binds to localhost:8788. Reverse-proxy ONLY /v1/ through HTTPS; never expose /__render/. Apply public rate limits and a disk capacity cap.
+The renderer binds to localhost:8788. For HTTPS exposure use the separate cache-only listener described below. Apply a public rate limit and set the cache capacity for the host.
 
 - GET /v1/manifest.json — current pinned model run, UTC times and variables
 - GET /v1/tiles/{runId}/{timeIndex}/{layer}/{z}/{x}/{y}.png — immutable source-backed PNG
@@ -117,3 +117,20 @@ claim actual ECMWF meteorological accuracy. For a live QA session the existing
 Chromium. Geographic seam, temporal-parity, mobile performance, CDN
 availability/cost, and in-person Android acceptance are required before any
 default enablement or release merge.
+
+## Isolated HTTPS phone pilot
+
+Build the container from `project/` with
+`docker build -f forecast-tiles/Dockerfile -t taqsi-ready-tiles .`.
+Set `TILE_PUBLIC_PORT` to the reverse proxy's target port, and keep the
+renderer listener (`TILE_PORT`, default 8788) on loopback. Mount a
+persistent writable cache at `TILE_CACHE_DIR`. Through HTTPS publish
+only the cache-only listener. An uncached PNG there returns HTTP 404
+without starting Chromium. The renderer HTML and internal health metrics
+remain on the loopback listener.
+
+On the same host run `node forecast-tiles/prewarmPilot.mjs` with the
+renderer’s `TILE_PORT` to prepare three consecutive hours at zoom 3 and 6
+around Muscat. It verifies every PNG before reporting an hour complete.
+Repeat for the rolling forecast window while the pilot is in use. An
+explicit test time can be selected with `TILE_PILOT_START_UTC`.

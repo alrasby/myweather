@@ -77,7 +77,7 @@ test('failed or obsolete frame never publishes invented or partial weather',()=>
   const before=images.length;client.prefetch(0,1,0,true,false);
   assert.equal(images.length,before,"repeat viewport must reuse already started real tile fetches");
   client.prefetch(0,1,0,true,true);assert.equal(client.displayedHour,0);
-  assert.equal(published.length,1);
+  assert.deepEqual(published,[manifest.validTimes[0],'missing']);
  }finally{client.destroy();}
 });
 

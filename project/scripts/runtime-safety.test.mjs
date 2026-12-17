@@ -7,13 +7,14 @@ test("adaptive widget foreground is independent of weather-condition glyphs", ()
   const widget = read("project/android/app/src/main/java/net/nabdhserv/myweather/WeatherWidget.java");
   const glyph = read("project/android/app/src/main/java/net/nabdhserv/myweather/WeatherGlyphs.java");
   assert.ok(widget.includes("widgetTextColor(context, tint, dark)"));
-  assert.ok(widget.includes('return glassTint("adaptive".equals(choice) ? "ocean" : choice'));
+  assert.match(widget, /if \(Build\.VERSION\.SDK_INT < Build\.VERSION_CODES\.S\) return ocean;/);
   assert.ok(glyph.includes('"#78ACCE"'));
   assert.ok(glyph.includes('"#2799E0"'));
 });
 test("long wind threads remain bounded and rendered with one faded gradient stroke", () => {
   const wind = read("project/src/weather/glField.ts");
-  assert.ok(wind.includes("this.trimTrail(p, 38)"));
+  assert.ok(wind.includes("const head = project(p.lat, p.lon)"));
+  assert.ok(wind.includes("Math.min(1, remaining / distance)"));
   assert.ok(wind.includes("p.trail.length > 14"));
   assert.ok(wind.includes("ctx.createLinearGradient(tail.x, tail.y, head.x, head.y)"));
   assert.ok(wind.includes("ctx.quadraticCurveTo"));

@@ -60,6 +60,7 @@ try{
  const z=8,x=75,y=96;
  const layers=['cloud_cover','precipitation','snowfall_water_equivalent'];
  const sizes={};
+ const originals=new Map();
  for(const layer of layers){
   const path='/v1/tiles/'+manifest.runId+'/'+hour+'/'+layer+'/'+z+'/'+x+'/'+y+'.png';
   const started=performance.now();
@@ -69,16 +70,18 @@ try{
   const bytes=Buffer.from(await res.arrayBuffer());
   assert.ok(validPng(bytes),'real '+layer+' raster not valid 256px PNG');
   sizes[layer]={bytes:bytes.length,coldMs:Math.round(performance.now()-started)};
+  originals.set(path,bytes);
   await writeFile(join(out,layer+'.png'),bytes);
  }
- const path='/v1/tiles/'+manifest.runId+'/'+hour+'/cloud_cover/'+z+'/'+x+'/'+y+'.png';
  const warmBegin=performance.now();
- const cached=await fetchBounded(path,10000);
- assert.equal(cached.status,200,'cached PNG unavailable');
- assert.ok(validPng(Buffer.from(await cached.arrayBuffer())));
+ await Promise.all([...originals].map(async ([path,original])=>{
+  const cached=await fetchBounded(path,10000);
+  assert.equal(cached.status,200,'cached PNG unavailable: '+path);
+  assert.deepEqual(Buffer.from(await cached.arrayBuffer()),original,'cached PNG changed: '+path);
+ }));
  const warmMs=Math.round(performance.now()-warmBegin);
  const health=await(await fetchBounded('/v1/health',3000)).json();
- assert.ok(health.cacheHits>=1,'repeat request must hit immutable source cache');
+ assert.ok(health.cacheHits>=3,'all three repeated layers must hit immutable source cache');
  assert.equal(health.generated,3,'exactly three source-backed layer images');
  assert.ok(health.maxObservedActive<=2,'bounded render concurrency');
  const report={referenceTime:manifest.referenceTime,runId:manifest.runId,

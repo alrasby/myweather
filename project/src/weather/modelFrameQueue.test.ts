@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { nextPlaybackHour } from "./weatherPlayback.ts";
 import { planSpatialRequests, canAdvanceSpatialTime, SPATIAL_PREFETCH_GRACE_MS, SPATIAL_PLAYBACK_VIEWPORT_GRACE_MS, significantSpatialMove } from "./modelFrameQueue.ts";
 
 test("only one current ECMWF frame loads; next is prefetched after it becomes ready", () => {
@@ -80,7 +81,7 @@ test("a genuinely failed spatial hour may continue only via explicit fallback", 
   assert.equal(canAdvanceSpatialTime(16, new Set([10]), new Set([16]), new Set()), true);
 });
 
-test("non-isolated Android limits speculative decode to the immediately following forecast hour", () => {
+test("compact playback initially limits speculative decode to the immediately following forecast hour", () => {
   assert.deepEqual(planSpatialRequests(8, 32, new Set([8,9]), new Set(), new Set(), false, 0, true, false, true), { cancel: [], start: null });
   assert.deepEqual(planSpatialRequests(8, 32, new Set([8]), new Set(), new Set(), false, 0, true, false, true), { cancel: [], start: 9 });
 });
@@ -179,4 +180,66 @@ test("rapid globe pans never start useless future-hour ECMWF decodes while the v
  assert.deepEqual(planSpatialRequests(8,32,new Set(),new Set([9]),new Set(),
    false,0,true,false,true,true),{cancel:[9],start:8},
    "missing CURRENT ECMWF image is never blocked by speculative idle throttle");
+});
+
+test("a late adjacent frame resumes at the start of its blend instead of jumping", () => {
+  const ready = new Set([8]);
+  const loading = new Set([9]);
+  const blocked = new Set<number>();
+  const advance = (next: number) =>
+    canAdvanceSpatialTime(Math.floor(next), ready, blocked, loading, false, next % 1 > 0 ? 8 : null);
+  let hour = 8;
+  for (let frame = 0; frame < 300; frame++) {
+    const step = nextPlaybackHour(hour, 0.02, 24, 4, advance);
+    assert.deepEqual(step, { hour: 8, waiting: true });
+    hour = step.hour;
+  }
+  loading.clear();
+  ready.add(9);
+  const resumed = nextPlaybackHour(hour, 0.02, 24, 4, advance);
+  assert.equal(resumed.waiting, false);
+  assert.ok(Math.abs(resumed.hour - 8.005) < 1e-9);
+});
+
+test("exact hours and cooldown stay reachable while an adjacent frame is missing", () => {
+  const ready = new Set([8]);
+  assert.equal(canAdvanceSpatialTime(8, ready, new Set(), new Set([9]), false, null), true);
+  assert.equal(canAdvanceSpatialTime(8, ready, new Set([9]), new Set(), false, 8), true);
+  assert.equal(canAdvanceSpatialTime(8, ready, new Set(), new Set([10]), false, 8), false);
+});
+
+test("explicit idle priming starts only the adjacent hour of a settled ready view", () => {
+  const plan = (ready: number[], loading: number[], moving = false, refreshing = false) =>
+    planSpatialRequests(8, 30, new Set(ready), new Set(loading), new Set(),
+      refreshing, 0, false, moving, true, false, true);
+  assert.deepEqual(plan([8], []), { cancel: [], start: 9 });
+  assert.deepEqual(plan([8], [9]), { cancel: [], start: null });
+  assert.deepEqual(plan([8, 9], []), { cancel: [], start: null });
+  assert.deepEqual(plan([8], [], true), { cancel: [], start: null });
+  assert.deepEqual(plan([8], [], false, true), { cancel: [], start: null });
+  assert.deepEqual(plan([], [9]), { cancel: [9], start: 8 });
+});
+
+test("compact playback starts the successor before crossing a ready hour", () => {
+  // Phone trace: 16:59:55.230 internally, 17:00 already visible, no reads.
+  const current = 11 - 4.77 / 3600;
+  const ready = new Set([10, 11]);
+  const loading = new Set<number>();
+  const blocked = new Set<number>();
+  const plan = (base: number) =>
+    planSpatialRequests(base, 30, ready, loading, blocked, false, 0, true);
+
+  assert.equal(plan(10).start, 12);
+  loading.add(12);
+  const handoff = nextPlaybackHour(current, 0.02, 24, 4, next =>
+    canAdvanceSpatialTime(Math.floor(next), ready, blocked, loading, false, 10));
+  assert.equal(handoff.waiting, false);
+  const base = Math.floor(handoff.hour);
+  assert.equal(base, 11);
+  assert.deepEqual(plan(base), { cancel: [], start: null });
+  assert.equal(canAdvanceSpatialTime(11, ready, blocked, loading, false, base), false);
+  assert.equal(canAdvanceSpatialTime(12, ready, blocked, loading, false, base), false);
+  loading.delete(12);
+  ready.add(12);
+  assert.equal(canAdvanceSpatialTime(11, ready, blocked, loading, false, base), true);
 });

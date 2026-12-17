@@ -36,4 +36,10 @@
     <string name="widget_preview_t1">34°  25°</string>
     <string name="widget_preview_t2">35°  26°</string>
     <string name="widget_preview_t3">33°  26°</string>
+    <string name="widget_font_size">حجم خط الويدجت</string>
+    <string name="widget_font_percent">%1$d٪</string>
+    <string name="widget_font_instance_hint">لتغيير حجم الخط، افتح إعدادات الويدجت المطلوب من الشاشة الرئيسية.</string>
+    <string name="widget_clock_format">نظام عرض الوقت</string>
+    <string name="widget_clock_12">12 ساعة</string>
+    <string name="widget_clock_24">24 ساعة</string>
 </resources>

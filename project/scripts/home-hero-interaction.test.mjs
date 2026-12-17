@@ -103,7 +103,7 @@ test("15-day card receives subtle polish without changing its structure or basel
 test("visible version stays 1.0.0 while upgrade-safe Android code advances to 96", () => {
   const gradle = read("project/android/app/build.gradle");
   const workflow = read(".github/workflows/android-ci.yml");
-  assert.ok(gradle.includes('versionCode 96') && gradle.includes('versionName "1.0.0"'));
+  assert.ok(gradle.includes('versionCode 97') && gradle.includes('versionName "1.0.0"'));
   assert.ok(workflow.includes("versionCode='96' versionName='1.0.0'"));
 });
 
@@ -276,8 +276,8 @@ test("loaded ECMWF tiles avoid a second rectangular alpha fade on top of frame-l
   assert.ok(css.includes("@media (prefers-reduced-motion: reduce)"), "existing reduced-motion support remains");
   const model = read("project/src/weather/spatialTilePolicy.ts");
   assert.ok(model.includes("updateWhenIdle: true") &&
-    model.includes("keepBuffer: compact && !world ? 0 : 1"),
-    "compact world ECMWF retains one real-tile ring while 1024px mobile regions stay unbuffered");
+    model.includes("keepBuffer: pixels === 1024 ? 0 : 1"),
+    "512px ECMWF retains one real-tile ring while 1024px mobile regions stay unbuffered");
 });
 
 test("rain regional fallback starts slightly sooner after release without changing source budgets", () => {
@@ -465,7 +465,7 @@ test("mobile weather displays complete same-run ECMWF layers without per-variabl
   assert.ok(src.includes("const preview = !this.compactSpatialTiles &&"));
   assert.ok(src.includes("frame.renderGeneration.ready() && frame.loaded.every(Boolean)"),
     "small viewport reveals must be synchronized across all 3 layers");
-  assert.ok(planner.includes("playbackActive ? requested + 1 : -1"));
+  assert.ok(planner.includes("prepareNext ? requested + 1 : -1"));
 });
 
 test("rain map playback remains silent while the real ECMWF fallback and diagnostics work", () => {

@@ -20,21 +20,56 @@ import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.os.Build;
 import android.os.Bundle;
+import android.util.SizeF;
 import android.util.TypedValue;
 import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.widget.RemoteViews;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 public class WeatherWidget extends AppWidgetProvider {
     static final String PREFS = "myweather_widget";
     static final String KEY_JSON = "payload";
+    static final String KEY_FONT = "font_percent";
+    static final int MIN_FONT = 85;
+    static final int MAX_FONT = 120;
+
+    static int fontPercent(int value) {
+        return Math.max(MIN_FONT, Math.min(MAX_FONT, value));
+    }
+
+    static String widgetFontKey(int id) {
+        return KEY_FONT + "." + id;
+    }
+
+    static int widgetFont(SharedPreferences prefs, int id) {
+        int legacy = prefs.getInt(KEY_FONT, 100);
+        return fontPercent(prefs.getInt(widgetFontKey(id), legacy));
+    }
+
     static final String KEY_ALPHA = "alpha";
     static final String KEY_TINT = "tint";
     static final String KEY_TONE = "tone";
     static final String KEY_STRENGTH = "strength";
     static final String KEY_DARK = "dark";
+    private static final String KEY_12_HOUR = "clock_12_hour";
+
+    static String clockFormatKey(int id) {
+        return id == AppWidgetManager.INVALID_APPWIDGET_ID ? KEY_12_HOUR : KEY_12_HOUR + "_" + id;
+    }
+
+    static boolean uses12Hour(SharedPreferences prefs, int id) {
+        return prefs.getBoolean(clockFormatKey(id), prefs.getBoolean(KEY_12_HOUR, false));
+    }
+
+    static String clockPattern(boolean twelveHour) {
+        return twelveHour ? "h:mm a" : "HH:mm";
+    }
+
     static final String KEY_CLOCK = "clock";
     static final String KEY_PLACE = "place";
 
@@ -46,6 +81,31 @@ public class WeatherWidget extends AppWidgetProvider {
     @Override
     public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
         for (int id : ids) render(context, manager, id);
+    }
+
+    @Override
+    public void onDeleted(Context context, int[] ids) {
+        SharedPreferences.Editor editor = prefs(context).edit();
+        for (int id : ids) editor.remove(widgetFontKey(id)).remove(clockFormatKey(id));
+        editor.apply();
+        super.onDeleted(context, ids);
+    }
+
+    @Override
+    public void onRestored(Context context, int[] oldIds, int[] newIds) {
+        SharedPreferences prefs = prefs(context);
+        SharedPreferences.Editor editor = prefs.edit();
+        for (int oldId : oldIds) editor.remove(widgetFontKey(oldId)).remove(clockFormatKey(oldId));
+        for (int i = 0; i < Math.min(oldIds.length, newIds.length); i++) {
+            if (prefs.contains(clockFormatKey(oldIds[i]))) {
+                editor.putBoolean(clockFormatKey(newIds[i]), uses12Hour(prefs, oldIds[i]));
+            }
+            if (prefs.contains(widgetFontKey(oldIds[i]))) {
+                editor.putInt(widgetFontKey(newIds[i]), widgetFont(prefs, oldIds[i]));
+            }
+        }
+        editor.apply();
+        super.onRestored(context, oldIds, newIds);
     }
 
     @Override
@@ -79,28 +139,69 @@ public class WeatherWidget extends AppWidgetProvider {
 
     static void render(Context context, AppWidgetManager manager, int id) {
         Bundle opts = manager.getAppWidgetOptions(id);
-        int w = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250);
-        int h = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 110);
-        boolean wide = w >= 230;
-        boolean tall = h >= 90;
+        int minWidth = positiveSize(opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH), 110);
+        int minHeight = positiveSize(opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT), 40);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            ArrayList<?> sizes = opts.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES);
+            Map<SizeF, RemoteViews> variants = new LinkedHashMap<>();
+            if (sizes != null && sizes.size() <= 4) {
+                for (Object entry : sizes) {
+                    if (!(entry instanceof SizeF)) continue;
+                    SizeF size = (SizeF) entry;
+                    if (!Float.isFinite(size.getWidth()) || !Float.isFinite(size.getHeight()) ||
+                        size.getWidth() < 1 || size.getHeight() < 1 || variants.containsKey(size)) continue;
+                    variants.put(size, buildWidget(context, id, (int) size.getWidth(), (int) size.getHeight()));
+                }
+            }
+            if (!variants.isEmpty()) {
+                manager.updateAppWidget(id, new RemoteViews(variants));
+                return;
+            }
+        }
+        // Older launchers and hosts that omit exact sizes: use both safe minima.
+        manager.updateAppWidget(id, buildWidget(context, id, minWidth, minHeight));
+    }
+
+    private static int positiveSize(int size, int fallback) {
+        return size > 0 ? size : fallback;
+    }
+
+    record WidgetAppearance(boolean clock, boolean twelveHour, int font, boolean dark,
+                            String tint, int tone, int strength, int opacity, String city) {}
+
+    private static RemoteViews buildWidget(Context context, int id, int w, int h) {
         SharedPreferences sp = prefs(context);
-        boolean clock = sp.getBoolean(KEY_CLOCK, false);
-        String tint = sp.getString(KEY_TINT, "ocean");
-        boolean dark = isDarkGlass(context, tint, sp.getBoolean(KEY_DARK, false));
-        int alpha = sp.getInt(KEY_ALPHA, 60);
-        int tone = sp.getInt(KEY_TONE, 50);
-        int strength = sp.getInt(KEY_STRENGTH, 75);
+        WidgetAppearance appearance = new WidgetAppearance(sp.getBoolean(KEY_CLOCK, false),
+            uses12Hour(sp, id), widgetFont(sp, id), sp.getBoolean(KEY_DARK, false),
+            sp.getString(KEY_TINT, "ocean"), sp.getInt(KEY_TONE, 50),
+            sp.getInt(KEY_STRENGTH, 75), sp.getInt(KEY_ALPHA, 60), sp.getString(KEY_PLACE, ""));
+        RemoteViews views = widgetSurface(context, w, h, appearance);
+        Intent open = new Intent(context, MainActivity.class);
+        open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        PendingIntent pi = PendingIntent.getActivity(context, id + 17, open,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        views.setOnClickPendingIntent(R.id.root, pi);
+        return views;
+    }
+
+    static RemoteViews widgetSurface(Context context, int w, int h, WidgetAppearance appearance) {
+        boolean wide = w >= 230;
+        boolean clock = appearance.clock();
+        boolean tall = h >= (clock ? 144 : 106);
+        boolean expanded = wide && h >= 150;
+        String tint = appearance.tint();
+        boolean dark = isDarkGlass(context, tint, appearance.dark());
         int layout;
         boolean forecast = false;
         boolean details = false;
         boolean timed = false;
-        if (!wide && !tall) {
+        if (!tall && (!wide || h < 54)) {
             layout = R.layout.widget_2x1;
         } else if (wide && !tall) {
             layout = clock ? R.layout.widget_4x1_clock : R.layout.widget_4x1;
             details = !clock;
             timed = clock;
-        } else if (!wide) {
+        } else if (!expanded) {
             layout = clock ? R.layout.widget_2x2_clock : R.layout.widget_2x2;
             details = !clock;
             timed = clock;
@@ -111,21 +212,21 @@ public class WeatherWidget extends AppWidgetProvider {
             timed = clock;
         }
         RemoteViews views = new RemoteViews(context.getPackageName(), layout);
-        JSONObject root = readPayload(sp);
-        JSONObject data = pickCity(root, sp.getString(KEY_PLACE, ""));
+        JSONObject root = readPayload(prefs(context));
+        JSONObject data = pickCity(root, appearance.city());
         boolean rtl = root.optBoolean("rtl", true);
         views.setInt(R.id.root, "setLayoutDirection", rtl ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
-        // Adaptive applies to text only; colored weather glyphs remain unchanged.
+        // Keep weather glyph colors independent of the glass palette.
         int fg = widgetTextColor(context, tint, dark);
-        int muted = "adaptive".equals(tint)
-            ? mixRgb(fg, dark ? 0xFF8BA9BE : 0xFF546879, 0.28f)
-            : dark ? Color.parseColor("#C5CED6") : Color.parseColor("#3E5364");
-        views.setTextViewText(R.id.city, data.optString("city", "طقسي"));
+        // The secondary text is small and sits over translucent wallpaper.
+        int muted = "adaptive".equals(tint) ? fg
+            : dark ? 0xFFE1E9F0 : 0xFF192E40;
+        views.setTextViewText(R.id.city, data.optString("city", context.getString(R.string.app_name)));
         views.setTextColor(R.id.city, muted);
         views.setTextViewText(R.id.temp, data.optString("temp", "--°"));
         views.setTextColor(R.id.temp, fg);
         float density = densityOf(context);
-        int iconDp = iconDp(h, wide, tall);
+        int iconDp = iconDp(w, h, wide, tall);
         bindGlyph(views, data.optString("icon", "cloud"), dark, density, iconDp);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             views.setViewLayoutWidth(R.id.flip, iconDp, TypedValue.COMPLEX_UNIT_DIP);
@@ -137,35 +238,74 @@ public class WeatherWidget extends AppWidgetProvider {
             views.setTextViewText(R.id.hilo, data.optString("hilo", ""));
             views.setTextColor(R.id.hilo, fg);
         }
+        boolean twelveHour = timed && appearance.twelveHour();
         if (timed) {
+            String pattern = clockPattern(twelveHour);
+            views.setCharSequence(R.id.clock, "setFormat12Hour", pattern);
+            views.setCharSequence(R.id.clock, "setFormat24Hour", pattern);
             views.setTextColor(R.id.clock, fg);
             views.setTextColor(R.id.date, muted);
         }
-        if (forecast) bindDays(views, data, fg, dark, density);
-        int wPx = Math.min(1200, Math.max(1, Math.round(Math.max(w, 110) * density)));
-        int hPx = Math.min(1000, Math.max(1, Math.round(Math.max(h, 40) * density)));
-        views.setImageViewBitmap(R.id.bg, glass(wPx, hPx, alpha, dark, density, tint, tone, strength, context));
-        Intent open = new Intent(context, MainActivity.class);
-        open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        PendingIntent pi = PendingIntent.getActivity(
-            context,
-            id + 17,
-            open,
-            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-        );
-        views.setOnClickPendingIntent(R.id.root, pi);
-        manager.updateAppWidget(id, views);
+        if (forecast) bindDays(views, data, fg, dark, density, h >= 190 ? 4 : 3);
+        int font = appearance.font();
+        // Short cards with a deeper launcher slot can use more of it.
+        float fit = 1f;
+        if (!tall && !timed && w >= 145 && h >= 54) {
+            fit = Math.min(1.15f, 1f + (h - 54) / 110f);
+        }
+        // Keep the city readable without letting it absorb the visual gain
+        // intended for the temperature in a roomy compact widget.
+        float temperatureBoost = layout == R.layout.widget_2x1 && w >= 140 && h >= 56
+            ? 1.15f : 1f;
+        if (font != 100 || fit != 1f || temperatureBoost != 1f || twelveHour) {
+            applyTextSize(views, layout, font / 100f * fit, temperatureBoost, details, timed, forecast, twelveHour);
+        }
+        float rasterDensity = Math.min(density, Math.min(400f / w, 280f / h));
+        int wPx = Math.max(1, Math.round(w * rasterDensity));
+        int hPx = Math.max(1, Math.round(h * rasterDensity));
+        views.setImageViewBitmap(R.id.bg, glass(wPx, hPx, appearance.opacity(), dark,
+            rasterDensity, tint, appearance.tone(), appearance.strength(), context));
+        return views;
+    }
+
+    private static void applyTextSize(RemoteViews views, int layout, float scale,
+                                      float temperatureBoost, boolean details, boolean timed, boolean forecast,
+                                      boolean twelveHour) {
+        // Match the base SP sizes in the corresponding widget XML layouts.
+        int temperature = 22, city = 12, condition = 14, hiLo = 13, clock = 20, date = 13;
+        if (layout == R.layout.widget_2x1) temperature = 20;
+        if (layout == R.layout.widget_4x1) { condition = 13; hiLo = 12; }
+        if (layout == R.layout.widget_4x1_clock) date = 11;
+        if (layout == R.layout.widget_2x2) { temperature = 32; city = 13; }
+        if (layout == R.layout.widget_2x2_clock) { temperature = 30; city = 13; clock = 30; }
+        if (layout == R.layout.widget_4x2) { temperature = 36; city = 14; }
+        if (layout == R.layout.widget_4x2_clock) { temperature = 40; city = 15; clock = 32; }
+        views.setTextViewTextSize(R.id.temp, TypedValue.COMPLEX_UNIT_SP, temperature * scale * temperatureBoost);
+        views.setTextViewTextSize(R.id.city, TypedValue.COMPLEX_UNIT_SP, city * scale);
+        if (details) {
+            views.setTextViewTextSize(R.id.condition, TypedValue.COMPLEX_UNIT_SP, condition * scale);
+            views.setTextViewTextSize(R.id.hilo, TypedValue.COMPLEX_UNIT_SP, hiLo * scale);
+        }
+        if (timed) {
+            views.setTextViewTextSize(R.id.clock, TypedValue.COMPLEX_UNIT_SP, clock * scale * (twelveHour ? 0.75f : 1f));
+            views.setTextViewTextSize(R.id.date, TypedValue.COMPLEX_UNIT_SP, date * scale);
+        }
+        if (forecast) {
+            for (int id : new int[]{R.id.n0, R.id.t0, R.id.n1, R.id.t1, R.id.n2, R.id.t2, R.id.n3, R.id.t3}) {
+                views.setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_SP, 13 * scale);
+            }
+        }
     }
 
     private static float densityOf(Context context) {
         return context.getResources().getDisplayMetrics().density;
     }
 
-    private static int iconDp(int h, boolean wide, boolean tall) {
-        int dp = !tall ? Math.round(h * 0.78f) : !wide ? Math.round(h * 0.46f) : Math.round(h * 0.36f);
-        int floor = !tall ? 48 : wide ? 60 : 64;
-        int cap = !tall ? 68 : wide ? 92 : 100;
-        return Math.max(floor, Math.min(cap, dp));
+    private static int iconDp(int w, int h, boolean wide, boolean tall) {
+        int desired = Math.round(h * (tall ? 0.30f : 0.88f));
+        int available = Math.min(Math.round(w * (tall ? 0.35f : 0.44f)), Math.max(18, h - 6));
+        int cap = wide ? 64 : tall ? 48 : 58;
+        return Math.max(18, Math.min(available, Math.min(cap, desired)));
     }
 
     private static void bindGlyph(RemoteViews views, String name, boolean dark, float density, int dp) {
@@ -174,11 +314,11 @@ public class WeatherWidget extends AppWidgetProvider {
         views.setImageViewBitmap(R.id.icon_a, frames[0]);
     }
 
-    private static void bindDays(RemoteViews views, JSONObject data, int fg, boolean dark, float density) {
+    private static void bindDays(RemoteViews views, JSONObject data, int fg, boolean dark, float density, int maxRows) {
         JSONArray days = data.optJSONArray("days");
         int mark = Math.max(24, Math.round(18f * density));
         for (int i = 0; i < 4; i++) {
-            if (days == null || i >= days.length()) {
+            if (days == null || i >= days.length() || i >= maxRows) {
                 views.setViewVisibility(ROWS[i], View.GONE);
                 continue;
             }
@@ -260,8 +400,18 @@ public class WeatherWidget extends AppWidgetProvider {
      * OEMs without a dynamic palette use our established ocean glass fallback.
      */
     static int glassTint(Context context, String choice, boolean dark, int tone, int strength) {
-        // Adaptive selects the TEXT color; background remains neutral glass.
-        return glassTint("adaptive".equals(choice) ? "ocean" : choice, dark, tone, strength);
+        int ocean = glassTint("ocean", dark, tone, strength);
+        if (!"adaptive".equals(choice)) return glassTint(choice, dark, tone, strength);
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return ocean;
+
+        // Blend the system accent into the glass using the existing strength
+        // control. This uses Android's palette, with no wallpaper image access.
+        int accent = context.getColor(dark ? android.R.color.system_accent1_800
+            : android.R.color.system_accent1_200);
+        float weight = Math.max(0, Math.min(100, strength)) / 100f;
+        float shade = (Math.max(0, Math.min(100, tone)) - 50) / 100f;
+        int toned = mixRgb(accent, shade < 0 ? Color.WHITE : Color.BLACK, Math.abs(shade) * 0.38f);
+        return mixRgb(ocean, toned, weight);
     }
 
     /** Colors are separate from opacity: reducing opacity never forces a dark or white wash. */
@@ -317,8 +467,8 @@ public class WeatherWidget extends AppWidgetProvider {
         int bottomRgb = mixRgb(tint, dark ? Color.BLACK : Color.WHITE, dark ? 0.17f : 0.07f);
         Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bmp);
-        float r = 25f * Math.max(1f, density);
-        float inset = Math.max(1.25f, density);
+        float r = Math.min(Math.min(w, h) * 0.42f, 25f * density);
+        float inset = Math.max(0.75f, density);
         RectF box = new RectF(inset, inset, w - inset, h - inset);
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         paint.setShader(new LinearGradient(0, 0, w * 0.22f, h,
@@ -347,7 +497,7 @@ public class WeatherWidget extends AppWidgetProvider {
         paint.setStrokeWidth(Math.max(1f, 0.55f * density));
         paint.setColor(Color.argb(Math.round(a * 0.23f), 20, 49, 85));
         canvas.drawRoundRect(new RectF(inset + density, inset + density,
-            w - inset - density, h - inset - density), r - density, r - density, paint);
+            w - inset - density, h - inset - density), Math.max(0f, r - density), Math.max(0f, r - density), paint);
         return bmp;
     }
 
@@ -356,6 +506,15 @@ public class WeatherWidget extends AppWidgetProvider {
 
         Bridge(Context context) {
             this.context = context.getApplicationContext();
+        }
+
+        @JavascriptInterface
+        public String selectedPlace() {
+            AppWidgetManager manager = AppWidgetManager.getInstance(context);
+            if (manager.getAppWidgetIds(new ComponentName(context, WeatherWidget.class)).length == 0) {
+                return "";
+            }
+            return prefs(context).getString(KEY_PLACE, "");
         }
 
         @JavascriptInterface

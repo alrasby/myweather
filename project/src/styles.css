@@ -1338,3 +1338,19 @@ html:not(.light) .wx-city-search-wrap .wx-city-search-icon { color: #ffcf6b; }
   z-index: 50;
   pointer-events: none;
 }
+
+.wx-map-temperature-label {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgb(13 31 48 / 84%);
+  color: #fff;
+  font-weight: 650;
+  line-height: 1.25;
+  pointer-events: none;
+}

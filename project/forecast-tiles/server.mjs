@@ -1,5 +1,6 @@
 /** Standalone loopback-only producer; reverse proxy public /v1/ over HTTPS. */
 import {createServer} from 'node:http';
+import {spawn} from 'node:child_process';
 import {resolve,sep,extname} from 'node:path';
 import {readFile} from 'node:fs/promises';
 import {createTileGateway} from './gateway.mjs';
@@ -7,6 +8,9 @@ import {createBrowserProducer} from './producer.mjs';
 const host='127.0.0.1',port=Number(process.env.TILE_PORT||8788);
 if(!Number.isInteger(port)||port<1||port>65535)throw new Error('invalid-tile-port');
 const origin='http://'+host+':'+port;
+const publicPort=process.env.TILE_PUBLIC_PORT===undefined?null:Number(process.env.TILE_PUBLIC_PORT);
+if(publicPort!==null&&(!Number.isInteger(publicPort)||publicPort<1||publicPort>65535||publicPort===port))
+ throw new Error('invalid-tile-public-port');
 const dist=resolve(import.meta.dirname,'dist');
 const cache=resolve(process.env.TILE_CACHE_DIR||'./.weather-tile-cache');
 // This pilot must not grow an unbounded tile directory on a small host.
@@ -43,6 +47,50 @@ const server=createServer(async(req,res)=>{
   res.end(data);
  }catch{res.writeHead(404);res.end();}
 });
-server.listen(port,host,()=>console.info('ECMWF ready-tile gateway listening on '+origin));
-async function stop(){await producer.close();server.close();}
+const autoWarm=process.env.TILE_PILOT_WARM==='1';
+let warming=null, warmTimer=null, published=null, stopping=false;
+async function warm(){
+ if(stopping||warming)return;
+ try{
+  const manifest=await gateway.catalog();
+  if(stopping)return;
+  warming=spawn(process.execPath,[resolve(import.meta.dirname,'prewarmPilot.mjs')],{
+   stdio:'inherit',env:{...process.env,TILE_PORT:String(port),TILE_PILOT_RUN_ID:manifest.runId},
+  });
+  const ok=await new Promise(done=>{
+   warming.once('error',()=>done(false));
+   warming.once('exit',code=>done(code===0));
+  });
+  if(ok&&!stopping)published=manifest;
+ }catch(error){console.warn('Pilot prewarm failed',error.message);}
+ finally{
+  warming=null;
+  if(!stopping)warmTimer=setTimeout(warm,15*60*1000);
+ }
+}
+server.listen(port,host,()=>{
+ console.info('ECMWF ready-tile gateway listening on '+origin);
+ if(autoWarm)void warm();
+});
+// The proxy only receives already generated tiles. Start a hosted session
+// only after a complete warm pass has made its manifest available.
+const publicServer=publicPort===null?null:createServer((req,res)=>{
+ if(autoWarm&&req.url?.split('?')[0]==='/v1/manifest.json'&&req.method==='GET'){
+  res.writeHead(published?200:503,{
+   'Content-Type':'application/json','Cache-Control':'no-store','Access-Control-Allow-Origin':'*',
+  });
+  res.end(JSON.stringify(published??{error:'pilot-warming'}));
+  return;
+ }
+ gateway.servePrewarmed(req,res);
+});
+publicServer?.listen(publicPort,'0.0.0.0',()=>console.info('Ready-tile cache-only listener on '+publicPort));
+async function stop(){
+ stopping=true;
+ if(warmTimer!==null)clearTimeout(warmTimer);
+ warming?.kill();
+ publicServer?.close();
+ server.close();
+ await producer.close();
+}
 process.once('SIGINT',stop);process.once('SIGTERM',stop);

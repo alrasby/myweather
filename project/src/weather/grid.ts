@@ -43,7 +43,7 @@ export function isQuotaBlocked(): boolean {
 }
 
 export function markQuota(ms = 20 * 60_000): void {
-  quotaUntil = Date.now() + Math.max(15_000, ms);
+  quotaUntil = Math.max(quotaUntil, Date.now() + Math.max(15_000, ms));
 }
 
 export function resetQuota(): void {
@@ -124,11 +124,11 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
 }
 
 async function fetchRetry(url: string, signal?: AbortSignal): Promise<Response> {
-  if (isQuotaBlocked()) throw new Error("quota");
   let lastStatus = 0;
   let lastErr: unknown;
   for (let attempt = 0; attempt < 2; attempt++) {
     if (signal?.aborted) throw new DOMException("aborted", "AbortError");
+    if (isQuotaBlocked()) throw new Error("quota");
     try {
       const res = await proxyFetch(url, signal);
       if (res.status === 400 || res.status === 403 || res.status === 404) {
@@ -137,11 +137,16 @@ async function fetchRetry(url: string, signal?: AbortSignal): Promise<Response> 
       if (res.ok) return res;
       lastStatus = res.status;
       if (res.status === 429) {
+        const retryAfter = res.headers.get("Retry-After");
+        const delay = retryAfter && /^\d+$/.test(retryAfter)
+          ? Number(retryAfter) * 1000
+          : retryAfter ? Date.parse(retryAfter) - Date.now() : 0;
+        markQuota(Number.isFinite(delay) ? delay : 0);
         const text = await res.text().catch(() => "");
         if (/daily (api )?request limit|daily limit exceeded/i.test(text)) {
           markQuota(30 * 60_000);
-          throw new Error("quota");
         }
+        throw new Error("quota");
       } else if (res.status < 500) {
         throw new Error(`http ${res.status}`);
       }

@@ -63,7 +63,10 @@ async function tile(name,coord,layer,hour){
   assert.ok(validTile(manifest,request),'source tile request must belong to pinned model');
   const path='/v1/tiles/'+request.runId+'/'+hour+'/'+layer+'/'+coord.z+'/'+coord.x+'/'+coord.y+'.png';
   const started=performance.now(),response=await get(path);
-  assert.equal(response.status,200, 'real source tile '+name+' HTTP '+response.status);
+  if(!response.ok){
+    const detail=(await response.text()).slice(0,300);
+    throw new Error('real source tile '+name+' HTTP '+response.status+' '+detail);
+  }
   assert.match(response.headers.get('content-type')??'',/^image\/png\b/);
   const bytes=Buffer.from(await response.arrayBuffer());
   assert.ok(validPng(bytes),'invalid real source raster '+name);

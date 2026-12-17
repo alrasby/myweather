@@ -40,4 +40,10 @@
     <string name="widget_preview_t1">34°  25°</string>
     <string name="widget_preview_t2">35°  26°</string>
     <string name="widget_preview_t3">33°  26°</string>
+    <string name="widget_font_size">Widget text size</string>
+    <string name="widget_font_percent">%1$d%%</string>
+    <string name="widget_font_instance_hint">To change an individual widget’s text size, open its settings from the home screen.</string>
+    <string name="widget_clock_format">Clock format</string>
+    <string name="widget_clock_12">12 hours</string>
+    <string name="widget_clock_24">24 hours</string>
 </resources>

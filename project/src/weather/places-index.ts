@@ -164,6 +164,10 @@ const SEEDS: Seed[] = [
   ["Reykjavik", "ريكيافيك", "Iceland", "آيسلندا", 64.147, -21.94, 230000],
 ];
 
+/** Ranked label points from the bundled city index, without network lookups. */
+export const mapCityPoints = SEEDS.map(([nameEn, name, , , lat, lon, population]) =>
+  ({ nameEn, name, lat, lon, population })).sort((a, b) => b.population - a.population);
+
 function fold(value: string): string {
   return value
     .normalize("NFKC")

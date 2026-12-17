@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { spatialRasterColor, spatialTileLatitude, spatialTileLongitude } from "./spatialRasterColor.ts";
+import { CLOUD, RAIN, SNOW } from "./ecmwfRasterPalette.ts";
 
 // Independent reference from upstream weather-map-layer's getColor
 // breakpoint + colorBlend=true. Exercise exact thresholds, transparent alpha,
@@ -17,18 +18,7 @@ function referenceColor(breakpoints: number[], colors: number[][], value: number
   return colors[idx]!.map((v, i) => v + (colors[next]![i]! - v) * t);
 }
 test("custom ECMWF raster RGBA agrees with upstream breakpoint interpolation", () => {
-  const scales = [
-    { breakpoints: [55, 70, 82, 90, 96, 100],
-      colors: [[255,255,255,0],[255,255,255,0],[249,252,255,.11],
-        [248,251,255,.31],[244,249,255,.54],[244,249,255,.68]] },
-    { breakpoints: [.12,.4,.9,1.8,3.5,7,12,20],
-      colors: [[176,214,248,0],[72,158,236,.65],[22,104,214,.83],
-        [14,158,86,.88],[190,206,22,.91],[255,176,0,.94],
-        [224,58,26,.96],[132,34,176,.97]] },
-    { breakpoints: [.08,.25,.7,1.6],
-      colors: [[213,229,249,0],[154,204,251,.74],
-        [226,243,255,.90],[249,253,255,.95]] },
-  ];
+  const scales = [CLOUD, RAIN, SNOW];
   for (const palette of scales) {
     for (const value of [-1, 0, ...palette.breakpoints,
       ...palette.breakpoints.slice(1).map((x,i) => (x + palette.breakpoints[i]!) / 2), 400]) {

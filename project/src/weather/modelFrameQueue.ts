@@ -38,20 +38,21 @@ export function planSpatialRequests(
   visibleRefreshAgeMs = 0,
   playbackActive = false,
   viewportMoving = false,
-  memoryConstrained = false,
+  deferSecondLookahead = false,
   recentlyPanned = false,
+  primeFirstPlaybackHour = false,
 ): { cancel: number[]; start: number | null } {
   // Keep two upcoming hours prepared without decoding more than one
   // incomplete frame at a time. The second lookahead becomes eligible only
   // after both the requested and next forecast are fully available.
   // Second-hour lookahead is worthwhile only during active animation:
   // don't consume network and battery decoding unused hours on a still map.
-  const lookahead = playbackActive && !memoryConstrained && ready.has(requested) && ready.has(requested + 1)
+  const lookahead = playbackActive && !deferSecondLookahead && ready.has(requested) && ready.has(requested + 1)
     ? requested + 2 : -1;
-  // A paused map should decode ONLY the requested forecast hour. Without
-  // shared memory, idle-hour prefetch copies huge arrays and delays panning.
-  // Active playback still primes its next hour for smooth animation.
-  const candidates = [requested, playbackActive ? requested + 1 : -1, lookahead].filter(
+  // Idle priming is explicitly authorized after a stable, certified view.
+  // It can prepare only the immediate successor, never a second lookahead.
+  const prepareNext = playbackActive || (primeFirstPlaybackHour && ready.has(requested));
+  const candidates = [requested, prepareNext ? requested + 1 : -1, lookahead].filter(
     (step) => step >= 0 && step < total && !ready.has(step) && !blocked.has(step),
   );
   // The visible viewport has precedence over future forecast hours, even
@@ -91,13 +92,23 @@ export function canAdvanceSpatialTime(
   blocked: ReadonlySet<number>,
   loading: ReadonlySet<number> = new Set(),
   sourceBackedFallback = false,
+  scheduledBlendBase: number | null = null,
 ): boolean {
   // A ready FUTURE hour must not authorize displaying an unavailable
   // requested hour. That advanced the clock over stale older cloud tiles.
   // Failed hours may advance only via the explicitly selected global fallback
   // (modelFrameTimeline suppresses any stale held spatial frame in cooldown).
   if (blocked.has(requested)) return true;
-  if (ready.has(requested)) return true;
+  if (ready.has(requested)) {
+    // Keep the playhead at its last rendered fraction while the next hour
+    // loads. Advancing invisibly then revealing the late frame mid-blend
+    // jumps both the clouds and their clock. A provider cooldown may still
+    // use the existing hourly fallback path.
+    // Crossing onto an already-certified hour must update the scheduler's
+    // base first. In the one-hour lookahead policy, the successor cannot be
+    // requested until that handoff, so demanding it here deadlocks playback.
+    return scheduledBlendBase !== requested || ready.has(requested + 1) || blocked.has(requested + 1);
+  }
   // A real source-backed precipitation grid can display the requested time
   // while the heavier ECMWF spatial tiles finish. This never authorizes an
   // artificial grid or stale held ECMWF frame to masquerade as current.

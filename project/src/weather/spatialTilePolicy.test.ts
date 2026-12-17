@@ -25,8 +25,8 @@ test("Android without shared workers cuts ECMWF worker jobs without raster stret
   assert.equal(useCompactSpatialTiles(true, false), true);
   assert.equal(useCompactSpatialTiles(true, true), false);
   assert.equal(useCompactSpatialTiles(false, false), false);
-  const clouds = spatialTileOptions("wx-clouds", true);
-  const rain = spatialTileOptions("wx-model", true);
+  const clouds = spatialTileOptions("wx-clouds", COMPACT_SPATIAL_TILE_SIZE);
+  const rain = spatialTileOptions("wx-model", COMPACT_SPATIAL_TILE_SIZE);
   assert.equal(clouds.tileSize, COMPACT_SPATIAL_TILE_SIZE);
   assert.equal(clouds.zoomOffset, -2);
   assert.equal(clouds.maxNativeZoom, 13);
@@ -39,15 +39,16 @@ test("Android without shared workers cuts ECMWF worker jobs without raster stret
 test("global zoom tile footprints match the bounded aligned .om data crop",()=>{
  assert.equal(spatialPhysicalTileSize(true,3),512);
  assert.equal(spatialPhysicalTileSize(true,5),512);
- assert.equal(spatialPhysicalTileSize(true,6),COMPACT_SPATIAL_TILE_SIZE);
+ assert.equal(spatialPhysicalTileSize(true,6),512);
+ assert.equal(spatialPhysicalTileSize(true,7),COMPACT_SPATIAL_TILE_SIZE);
  assert.equal(spatialPhysicalTileSize(false,4),512);
- const world=spatialTileOptions("wx-clouds",true,true);
+ const world=spatialTileOptions("wx-clouds",spatialPhysicalTileSize(true,6));
  assert.equal(world.tileSize,512);
  assert.equal(world.zoomOffset,-1);
  assert.equal(world.keepBuffer,1,
    "retain ONE ring of genuine 512px world-view tiles to stop pan flashing");
  assert.equal(world.maxNativeZoom,12);
- const region=spatialTileOptions("wx-clouds",true,false);
+ const region=spatialTileOptions("wx-clouds",spatialPhysicalTileSize(true,7));
  assert.equal(region.tileSize,1024);
  assert.equal(region.zoomOffset,-2);
  assert.equal(region.keepBuffer,0,

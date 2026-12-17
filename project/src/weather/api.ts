@@ -88,10 +88,18 @@ export function clearBundles() {
   writeCacheFile(file);
 }
 
+const forecastListeners = new Set<(bundle: WeatherBundle) => void>();
+
+export function onForecastUpdated(listener: (bundle: WeatherBundle) => void) {
+  forecastListeners.add(listener);
+  return () => { forecastListeners.delete(listener); };
+}
+
 function rememberBundle(id: string, bundle: WeatherBundle) {
   const file = readCacheFile();
   file.entries[id] = { at: Date.now(), bundle };
   writeCacheFile(file);
+  for (const listener of forecastListeners) listener(bundle);
 }
 
 function num(value: unknown, fallback = 0): number {
@@ -599,6 +607,7 @@ export function loadWeather(
           bundle.marine = { coastal: true, wave: null,
             tide: oldTide && Date.now() - oldTide.fetchedAt < 6 * 3600000 ? oldTide : null };
         }
+        opts?.signal?.throwIfAborted();
         rememberBundle(place.id, bundle);
         return { bundle, stale: false, estimated: false };
       } catch (err) {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {spatialZoomNeedsNewCoverage} from "./spatialZoomCoverage.ts";
+import {spatialZoomCaptureBounds,spatialZoomNeedsNewCoverage} from "./spatialZoomCoverage.ts";
 
 test("a different Leaflet zoom requires newly delivered coherent tiles",()=>{
  assert.equal(spatialZoomNeedsNewCoverage(7,6),true);
@@ -13,4 +13,18 @@ test("a small pan is not a zoom and must retain previously painted weather",()=>
  assert.equal(spatialZoomNeedsNewCoverage(null,5),false);
  assert.equal(spatialZoomNeedsNewCoverage(NaN,5),false);
  assert.equal(spatialZoomNeedsNewCoverage(5,Infinity),false);
+});
+
+test("zoom hold uses the existing full tile footprint, including wrapped longitudes", () => {
+  const bounds = spatialZoomCaptureBounds(
+    { x: -43, y: 400 }, { x: 369, y: 1250 }, { x: 512, y: 512 }, 6);
+  assert.deepEqual(bounds, { left: -512, top: 0, right: 512, bottom: 1536 });
+});
+
+test("zoom capture clips at the poles and respects exact tile boundaries", () => {
+  const bounds = spatialZoomCaptureBounds(
+    { x: 512, y: -30 }, { x: 1024, y: 2100 }, { x: 512, y: 512 }, 3);
+  assert.deepEqual(bounds, { left: 512, top: 0, right: 1024, bottom: 2048 });
+  assert.equal(spatialZoomCaptureBounds(
+    { x: 0, y: -600 }, { x: 300, y: -520 }, { x: 512, y: 512 }, 3), null);
 });

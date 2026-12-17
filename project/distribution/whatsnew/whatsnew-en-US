@@ -1,1 +1,1 @@
-MyWeather 1.0.0 release candidate: improved ECMWF rain/cloud/snow maps, global city search, adaptive weather UI and Android performance. Current marine tides are estimates; PyFES is planned for a future update.
+Redesigned widget settings with a live preview and 12- or 24-hour clocks. The widget syncs the selected city's or location's temperature when the app refreshes. Improved weather-layer transitions while moving the map and temperature labels by zoom level. Tide information stays in the app.

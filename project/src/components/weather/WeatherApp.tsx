@@ -13,10 +13,16 @@ import { hasWorldPack } from "@/weather/i18n-world";
 import { t } from "@/weather/i18n";
 import { applyUi, deviceUi, resolveUi, type Ui } from "@/weather/locale";
 import { activePlace, useWeather } from "@/weather/store";
-import { widgetPayload } from "@/weather/widget";
+import { WIDGET_HERE, widgetPayload } from "@/weather/widget";
 import type { TabId, WeatherBundle } from "@/weather/types";
-import { loadWeather } from "@/weather/api";
+import { loadWeather, onForecastUpdated } from "@/weather/api";
 import { warmSpatialMetadata } from "@/weather/spatialMetadataWarmup";
+
+function androidWidget() {
+  return (window as Window & {
+    AndroidWidget?: { push?: (json: string) => void; selectedPlace?: () => string };
+  }).AndroidWidget;
+}
 
 const loadMapScreen = () => import("@/components/weather/MapScreen");
 const MapScreen = lazy(() => loadMapScreen().then((m) => ({ default: m.MapScreen })));
@@ -42,6 +48,8 @@ export function WeatherApp() {
   const estimated = useWeather((s) => s.estimated);
   const here = useWeather((s) => s.here);
   const [herePack, setHerePack] = useState<{ place: NonNullable<typeof here>; bundle: WeatherBundle } | null>(null);
+  const [widgetForecastRevision, setWidgetForecastRevision] = useState(0);
+  const lastWidgetPayload = useRef("");
   const shellRef = useRef<HTMLDivElement>(null);
   const navigationRef = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
@@ -101,34 +109,53 @@ export function WeatherApp() {
   }, [hydrated]);
 
   useEffect(() => {
-    if (!here) {
-      setHerePack(null);
-      return;
-    }
-    if (bundle?.placeId === here.id) {
-      setHerePack({ place: here, bundle });
-      return;
-    }
-    const ac = new AbortController();
-    void loadWeather(here, { signal: ac.signal })
-      .then((res) => setHerePack({ place: here, bundle: res.bundle }))
-      .catch(() => undefined);
-    return () => ac.abort();
-  }, [here, bundle]);
+    if (!androidWidget()?.push) return;
+    return onForecastUpdated((updated) => {
+      if (here && updated.placeId === here.id) setHerePack({ place: here, bundle: updated });
+      if (places.some((saved) => saved.id === updated.placeId)) {
+        setWidgetForecastRevision((value) => value + 1);
+      }
+    });
+  }, [here, places]);
 
   useEffect(() => {
-    if (!bundle || bundle.placeId !== place.id) return;
-    const bridge = (window as unknown as { AndroidWidget?: { push?: (json: string) => void } }).AndroidWidget;
+    if (!here || !androidWidget()?.push) return;
+    const ac = new AbortController();
+    void loadWeather(here, { signal: ac.signal })
+      .then((res) => {
+        if (!ac.signal.aborted && !res.estimated) setHerePack({ place: here, bundle: res.bundle });
+      })
+      .catch(() => undefined);
+    return () => ac.abort();
+  }, [here]);
+
+  useEffect(() => {
+    if (!bundle || estimated || bundle.placeId !== place.id) return;
+    const bridge = androidWidget();
     if (!bridge?.push) return;
-    bridge.push(JSON.stringify(widgetPayload(bundle, place, places, lang, prefs.temp, ui.dir === "rtl", herePack)));
-  }, [bundle, place, places, lang, prefs.temp, ui.dir, herePack]);
+    const location = here?.id === bundle.placeId
+      ? { place: here, bundle }
+      : herePack?.place.id === here?.id ? herePack : null;
+    const json = JSON.stringify(widgetPayload(bundle, place, places, lang, prefs.temp, ui.dir === "rtl", location));
+    if (json === lastWidgetPayload.current) return;
+    bridge.push(json);
+    lastWidgetPayload.current = json;
+  }, [bundle, estimated, place, places, lang, prefs.temp, ui.dir, here, herePack, widgetForecastRevision]);
 
   useEffect(() => {
     if (!hydrated || !prefs.refreshMin) return;
     return foregroundRefresh(prefs.refreshMin * 60_000, async () => {
       if (prefs.wifiOnly && !(await onUnmetered())) return;
       if (document.hidden) return;
-      await loadActive(true);
+      const state = useWeather.getState();
+      const selected = androidWidget()?.selectedPlace?.();
+      const target = selected === WIDGET_HERE ? state.here : state.places.find((saved) => saved.id === selected);
+      await Promise.all([
+        loadActive(true),
+        target && target.id !== activePlace(state).id
+          ? loadWeather(target, { force: true }).catch(() => undefined)
+          : undefined,
+      ]);
     });
   }, [hydrated, prefs.refreshMin, prefs.wifiOnly, loadActive]);
 

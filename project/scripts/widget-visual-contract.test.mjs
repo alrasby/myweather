@@ -27,7 +27,7 @@ test("color selection is independent from background alpha and exposed in config
  assert.ok(!java.includes('Math.max(a, 188)'));
  assert.ok(config.includes('WeatherWidget.KEY_TONE'));
  assert.ok(config.includes('WeatherWidget.KEY_STRENGTH'));
- for(const id of ["tintBlue","tone","strength","glassPreview"]) assert.ok(xml.includes('@+id/'+id), id);
+ for(const id of ["tintBlue","tone","strength","widgetPreview"]) assert.ok(xml.includes('@+id/'+id), id);
 });
 test("mobile map no longer expands raster to 257px or adds bleed class", () => {
  const css=read("project/src/styles.css");
@@ -45,7 +45,8 @@ test("widget offers automatic OS palette and readable monochrome glass presets",
  assert.ok(java.includes('"black".equals(choice)'), "black preset");
  assert.ok(java.includes('system_neutral1_'), "wallpaper-adaptive TEXT palette");
  assert.ok(java.includes('widgetTextColor(context, tint, dark)'));
- assert.ok(java.includes('"adaptive".equals(choice) ? "ocean" : choice'), "adaptive must not tint glass");
+ assert.match(java, /if \(Build\.VERSION\.SDK_INT < Build\.VERSION_CODES\.S\) return ocean;/);
+ assert.ok(java.includes("android.R.color.system_accent1_"), "adaptive glass follows the OS accent");
  const glyph = read("project/android/app/src/main/java/net/nabdhserv/myweather/WeatherGlyphs.java");
  assert.ok(glyph.includes('"#2799E0"'), "weather icons remain colored by conditions");
  assert.ok(java.includes('Intent.ACTION_WALLPAPER_CHANGED'), "update when wallpaper changes");
@@ -59,4 +60,15 @@ test("public map omits the information icon but preserves hidden diagnostics", (
  const map = read("project/src/components/weather/MapScreen.tsx");
  assert.ok(!map.includes('className="text-lg font-semibold">ⓘ'), "no visible diagnostic icon");
  assert.ok(map.includes('rainTapRef.current'), "keep private triple-tap diagnostics");
+});
+
+
+test("widget settings preview uses local views and keeps the launcher RemoteViews out of the activity", () => {
+ const config = read("project/android/app/src/main/java/net/nabdhserv/myweather/WidgetSettingsActivity.java");
+ assert.match(config, /getLayoutInflater\(\)\.inflate\(R\.layout\.widget_4x2_clock, preview, true\)/);
+ assert.doesNotMatch(config, /RemoteViews|WeatherWidget\.widgetSurface\(/);
+ const layout = read("project/android/app/src/main/res/layout/widget_4x2_clock.xml");
+ for (const id of ["bg", "icon_a", "city", "temp", "condition", "hilo", "clock", "date"]) {
+  assert.ok(layout.includes("@+id/" + id), id);
+ }
 });

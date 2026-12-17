@@ -150,3 +150,29 @@ test('HTTP gateway fails closed if one real PNG cannot fit the configured cache'
   assert.equal((await(await fetch(base+'/v1/health')).json()).diskCache.storedBytes,0);
  }finally{await new Promise(done=>api.server.close(done));await rm(dir,{recursive:true,force:true});}
 });
+
+test('HTTPS-facing handler serves prewarmed tiles and cannot start rendering', async () => {
+ const {createServer}=await import('node:http');
+ const cacheDir=await mkdtemp(join(tmpdir(),'mw-cached-only-'));
+ let renders=0;
+ const api=createTileGateway({cacheDir,fetchMetadata:async()=>meta,renderTile:async()=>{renders++;return png;}});
+ const outside=createServer(api.servePrewarmed);
+ const start=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolve('http://127.0.0.1:'+server.address().port)));
+ try {
+  const [internal,external]=await Promise.all([start(api.server),start(outside)]);
+  const path='/v1/tiles/'+tilePath(await api.catalog(),r);
+  assert.equal((await fetch(external+path)).status,404);
+  assert.equal((await fetch(external+'/__render/')).status,404);
+  assert.equal((await fetch(external+'/v1/health')).status,404);
+  assert.equal(renders,0);
+  assert.equal((await fetch(internal+path)).status,200);
+  const warm=await fetch(external+path);
+  assert.equal(warm.status,200);
+  assert.deepEqual(Buffer.from(await warm.arrayBuffer()),png);
+  assert.equal((await fetch(external+'/v1/manifest.json')).status,200);
+  assert.equal(renders,1);
+ } finally {
+  await Promise.all([api.server,outside].map(server=>new Promise(resolve=>server.close(resolve))));
+  await rm(cacheDir,{recursive:true,force:true});
+ }
+});

@@ -1,3 +1,4 @@
+import { CLOUD, RAIN, SNOW } from "./ecmwfRasterPalette";
 import type { ImageOverlay, Map as LeafletMap } from "leaflet";
 import { spatialFrameReadyDuringRefresh, spatialCloudPreviewReady, modelVariablesReady, canVisuallyHoldSpatialTiles, SPATIAL_LAYER_COUNT } from "@/weather/modelTileReadiness";
 import {mapForecastClock,type MapForecastClock} from "@/weather/mapForecastClock";
@@ -15,7 +16,7 @@ import { pinSpatialRun, pinnedSpatialTileUrl, type PinnedSpatialRun } from "@/we
 import { spatialTileOptions, spatialPhysicalTileSize, useCompactSpatialTiles } from "@/weather/spatialTilePolicy";
 import { shouldReplanSpatialFrame, spatialCoverageChanged } from "@/weather/modelRenderPolicy";
 import { spatialTileAlignedBounds } from "@/weather/spatialViewportBounds";
-import { spatialZoomNeedsNewCoverage } from "@/weather/spatialZoomCoverage";
+import { spatialZoomCaptureBounds, spatialZoomNeedsNewCoverage } from "@/weather/spatialZoomCoverage";
 import { readSpatialMetadata } from "@/weather/spatialMetadataWarmup";
 import { decideSpatialViewport, type SpatialViewportDecision } from "@/weather/spatialViewportBudget";
 import { spatialFrameTimedOut } from "@/weather/spatialWatchdog";
@@ -25,6 +26,7 @@ import { SpatialViewportRenderer, type ViewportRendererStats } from "@/weather/s
 import { SpatialRenderGeneration } from "@/weather/spatialRenderGeneration";
 import { certifiedCurrentLeafletTiles, currentLeafletCoverage, type CachedRasterLayer, type CurrentTileCoverage } from "@/weather/spatialLeafletCoverage";
 import { CapacitorHttp } from "@capacitor/core";
+import { LruBlockCache } from "@openmeteo/file-reader";
 import {
   addLeafletProtocolSupport,
   defaultOmProtocolSettings,
@@ -94,6 +96,7 @@ export type WeatherModelDiagnostics = {
   sharedFileProbes: number;
   layerTimings: SpatialLayerTiming[];
   loadingFrames: number[];
+  loadingFrameTimings?: { frame: number; validTime: string | null; layers: SpatialLayerTiming[] }[];
   cacheEligible: number;
   cacheStored: number;
   cacheRejected: number;
@@ -123,50 +126,6 @@ type Adapter = {
   createTileLayer: (url: string, options?: Record<string, unknown>) => AnyLayer;
 };
 
-const RAIN = {
-  type: "breakpoint" as const,
-  unit: "mm/h",
-  breakpoints: [0.12, 0.4, 0.9, 1.8, 3.5, 7, 12, 20],
-  colors: [
-    [176, 214, 248, 0],
-    [72, 158, 236, 0.65],
-    [22, 104, 214, 0.83],
-    [14, 158, 86, 0.88],
-    [190, 206, 22, 0.91],
-    [255, 176, 0, 0.94],
-    [224, 58, 26, 0.96],
-    [132, 34, 176, 0.97],
-  ],
-};
-
-const SNOW = {
-  type: "breakpoint" as const,
-  unit: "mm/h",
-  breakpoints: [0.08, 0.25, 0.7, 1.6],
-  colors: [
-    [213, 229, 249, 0],
-    [154, 204, 251, 0.74],
-    [226, 243, 255, 0.90],
-    [249, 253, 255, 0.95],
-  ],
-};
-
-const CLOUD = {
-  type: "breakpoint" as const,
-  unit: "%",
-  // Show well-defined dense cloud masses; thin widespread cover should not
-  // wash the satellite imagery out into a nearly uniform grey fog.
-  breakpoints: [55, 70, 82, 90, 96, 100],
-  colors: [
-    [255, 255, 255, 0],
-    [255, 255, 255, 0],
-    [249, 252, 255, 0.11],
-    [248, 251, 255, 0.31],
-    [244, 249, 255, 0.54],
-    [244, 249, 255, 0.68],
-  ],
-};
-
 function modelSettings() {
   const colorScales = {
     ...defaultOmProtocolSettings.colorScales,
@@ -184,7 +143,16 @@ function modelSettings() {
   // variables every tile and can restart .om Range reads repeatedly.
   // Six entries retain one complete current/next-hour ECMWF frame pair,
   // still bounded independently of the native HTTP block cache.
-  return { ...defaultOmProtocolSettings, colorScales, maxStatesWithData: 6 };
+  return {
+    ...defaultOmProtocolSettings,
+    // Match the upstream 8 MiB cache budget with fewer HTTP range requests.
+    fileReaderConfig: {
+      ...defaultOmProtocolSettings.fileReaderConfig,
+      cache: new LruBlockCache(256 * 1024, 32),
+    },
+    colorScales,
+    maxStatesWithData: 6,
+  };
 }
 
 function spatialUrl(url: string): boolean {
@@ -533,6 +501,8 @@ export class ModelField {
   private orderKey = "";
   private visible = false;
   private playbackActive = false;
+  private allowIdlePlaybackPrime = false;
+  private idlePrimeBase: number | null = null;
   private sourceBackedFallback = false;
   private fallbackForMissingHour = false;
   private lastSyncAt = 0;
@@ -836,9 +806,18 @@ export class ModelField {
       const min = pixels.min;
       const max = pixels.max;
       if (!min || !max) return;
-      const width = max.x - min.x, height = max.y - min.y;
-      if (!(width > 0 && height > 0)) return;
-      const scale = Math.min(1, 1024 / Math.max(width, height));
+      const tileSize = frame.layers[0]?.getTileSize?.();
+      if (!tileSize || !frame.layers.every(layer => {
+        const size = layer.getTileSize?.();
+        return size?.x === tileSize.x && size.y === tileSize.y;
+      })) return;
+      const capture = spatialZoomCaptureBounds(min, max, tileSize, zoom);
+      if (!capture) return;
+      const { left, top, right, bottom } = capture;
+      const width = right - left, height = bottom - top;
+      const viewScale = Math.min(1, 1024 / Math.max(max.x - min.x, max.y - min.y));
+      const pixelBudget = (max.x - min.x) * (max.y - min.y) * viewScale ** 2;
+      const scale = Math.min(1, 1024 / Math.max(width, height), Math.sqrt(pixelBudget / (width * height)));
       const canvas = document.createElement("canvas");
       canvas.width = Math.max(1, Math.round(width * scale));
       canvas.height = Math.max(1, Math.round(height * scale));
@@ -858,8 +837,11 @@ export class ModelField {
                 coords.x === undefined || coords.y === undefined ||
                 tile.el?.style?.visibility === "hidden") continue;
             if (!(tile.el instanceof HTMLCanvasElement) && !(tile.el instanceof HTMLImageElement)) return;
-            ctx.drawImage(tile.el, (coords.x * size.x - min.x) * scale,
-              (coords.y * size.y - min.y) * scale, size.x * scale, size.y * scale);
+            const x = coords.x * size.x;
+            const y = coords.y * size.y;
+            if (x >= right || x + size.x <= left || y >= bottom || y + size.y <= top) continue;
+            ctx.drawImage(tile.el, (x - left) * scale, (y - top) * scale,
+              size.x * scale, size.y * scale);
           }
         }
         // Fade inward from the captured geographic bounds without
@@ -878,7 +860,8 @@ export class ModelField {
           ctx.fillStyle = mask;
           ctx.fillRect(x!, y!, fillWidth!, fillHeight!);
         }
-        const bounds = leaflet.latLngBounds(map.unproject(min, zoom), map.unproject(max, zoom));
+        const bounds = leaflet.latLngBounds(
+          map.unproject([left, top], zoom), map.unproject([right, bottom], zoom));
         const overlay = leaflet.imageOverlay(canvas.toDataURL(), bounds, { pane: "wx-zoom-weather", opacity: 0 });
         overlay.on("load", () => {
           if (this.zoomSnapshot?.overlay !== overlay || this.spatialVisible || !this.hasZoomSnapshot()) return;
@@ -999,10 +982,21 @@ export class ModelField {
    * Never freeze playback permanently when the upstream request is in cooldown. */
   canAdvanceTo(ms: number): boolean {
     if (!this.visible || !this.times.length || !this.spatialBudget.allow) return true;
-    // Keep the forecast clock steady during panning; a successful forecast
-    // from the PREVIOUS viewport cannot authorize advancing the timeline.
-    if (this.viewportMoving || Date.now() < this.viewportSettleUntil) return false;
-    const { i } = this.bracket(ms);
+    const { i, f } = this.bracket(ms);
+    if (this.viewportMoving || Date.now() < this.viewportSettleUntil) {
+      // During a gesture, only already-rendered ECMWF pixels can move the
+      // clock. Recheck the live viewport, since Leaflet's ready flag can
+      // still describe the viewport before the pan or zoom.
+      if (this.hasZoomSnapshot()) return false;
+      const steps = f > 0 ? [i, i + 1] : [i];
+      return steps.every(step => {
+        const frame = this.frames.get(step);
+        return frame?.ready && !frame.viewportHeld &&
+          frame.coverageZoom === this.map?.getZoom() &&
+          frame.tileGates.every(gate => gate.pending === 0) &&
+          frame.coverageSnapshot?.().every(layer => layer.complete);
+      });
+    }
     const ready = new Set<number>();
     for (const [step, frame] of this.frames) if (frame.ready && !frame.viewportHeld) ready.add(step);
     // Prior georeferenced source pixels remain visible during a nearby pan,
@@ -1010,7 +1004,7 @@ export class ModelField {
     if ([...this.frames.values()].some(frame => frame.viewportHeld && frame.opacity > 0.1)) return false;
     const blocked = new Set<number>();
     for (const [step, until] of this.failedUntil) if (until > Date.now()) blocked.add(step);
-    return canAdvanceSpatialTime(i, ready, blocked, this.loading, this.sourceBackedFallback);
+    return canAdvanceSpatialTime(i, ready, blocked, this.loading, this.sourceBackedFallback, f > 0 ? this.base : null);
   }
 
   recordViewportCoverage(fallbackReady: boolean) {
@@ -1070,6 +1064,13 @@ export class ModelField {
       .sort((a, b) => b[1].opacity - a[1].opacity);
     const displayed = contributors[0]?.[0] ?? null;
     const frame = this.frames.get(this.base) ?? this.frames.get(this.base + 1);
+    const now = Date.now();
+    const loadingFrames = [...this.loading].sort((a, b) => a - b);
+    const layerTimings = (item: typeof frame) =>
+      Array.from({ length: SPATIAL_LAYER_COUNT }, (_, index) =>
+        spatialLayerTiming(now, item?.layerStartedAt[index] ?? 0,
+          item?.layerFirstTileAt[index] ?? 0, item?.layerLastTileAt[index] ?? 0,
+          item?.layerFinishedAt[index] ?? 0));
     return {
       mode: this.diagnosticMode,
       source: this.spatialVisible ? "spatial" : "fallback",
@@ -1155,11 +1156,13 @@ export class ModelField {
         firstCloudReady: this.firstCloudReadyMs,
         firstCompleteReady: this.firstCompleteReadyMs,
       },
-      layerTimings: Array.from({ length: SPATIAL_LAYER_COUNT }, (_, index) =>
-        spatialLayerTiming(Date.now(), frame?.layerStartedAt[index] ?? 0,
-          frame?.layerFirstTileAt[index] ?? 0, frame?.layerLastTileAt[index] ?? 0,
-          frame?.layerFinishedAt[index] ?? 0)),
-      loadingFrames: [...this.loading].sort((a, b) => a - b),
+      layerTimings: layerTimings(frame),
+      loadingFrames,
+      loadingFrameTimings: loadingFrames.map(step => ({
+        frame: step,
+        validTime: this.times[step] == null ? null : new Date(this.times[step]!).toISOString(),
+        layers: layerTimings(this.frames.get(step)),
+      })),
     };
   }
 
@@ -1173,6 +1176,7 @@ export class ModelField {
   setVisible(on: boolean) {
     if (this.visible === on) return;
     this.visible = on;
+    this.idlePrimeBase = null;
     if (on && !this.spatialBudget.allow) this.onMiss?.();
     if (!on) {
       currentSpatialReadFile = null;
@@ -1199,7 +1203,8 @@ export class ModelField {
     }
   }
 
-  sync(ms: number) {
+  sync(ms: number, allowIdlePlaybackPrime = false) {
+    this.allowIdlePlaybackPrime = allowIdlePlaybackPrime;
     if (!this.visible || !this.spatialBudget.allow) return;
     // Forecast tile management does not need to run at the 60fps WebGL cadence.
     const now = performance.now();
@@ -1271,9 +1276,22 @@ export class ModelField {
       this.refreshSince = now;
     }
     const refreshAge = viewportRefreshing ? now - this.refreshSince : 0;
+    // Give the first Play tap a head start using the same decoder budget.
+    // Start once per visible session, only after all present layers finish
+    // and the viewport has remained idle. A seek still cancels this work.
+    const primeFirstPlaybackHour = !this.playbackActive && this.allowIdlePlaybackPrime &&
+      this.blend === 0 && (this.idlePrimeBase === this.base
+        ? this.loading.has(this.base + 1)
+        : this.idlePrimeBase === null && !!current?.ready && !viewportRefreshing &&
+          current.layerFinishedAt.every(at => at > 0 && now - at >= 1500));
+    // On compact Android views, start the second lookahead during the blend
+    // rather than at the hour boundary. Only one incomplete hour can load.
+    // Keep an already-started lookahead if the playhead's fraction falls.
+    const deferSecondLookahead = this.compactSpatialTiles && this.blend < 0.25 &&
+      !this.loading.has(this.base + 2);
     const plan = planSpatialRequests(
-      this.base, this.times.length, ready, this.loading, blocked, viewportRefreshing, refreshAge, this.playbackActive, this.viewportMoving, this.compactSpatialTiles,
-      now < this.speculationResumeAt && this.blend < 0.65,
+      this.base, this.times.length, ready, this.loading, blocked, viewportRefreshing, refreshAge, this.playbackActive, this.viewportMoving, deferSecondLookahead,
+      now < this.speculationResumeAt && this.blend < 0.65, primeFirstPlaybackHour,
     );
 
     // Cancel obsolete decoding before scheduling the most relevant forecast.
@@ -1281,6 +1299,7 @@ export class ModelField {
     for (const step of plan.cancel) this.discardFrame(step);
     this.dropFar(this.base);
     if (plan.start !== null && !this.frames.has(plan.start) && !this.loading.has(plan.start)) {
+      if (primeFirstPlaybackHour && plan.start === this.base + 1) this.idlePrimeBase = this.base;
       this.failedUntil.delete(plan.start);
       this.mount(plan.start);
     }
@@ -1339,9 +1358,9 @@ export class ModelField {
     // Use coherent ECMWF model fields for actual cloud shape, precipitation
     // and snowfall instead of inflating low-resolution point forecasts.
     // Keep already-loaded tiles during gestures; load new coverage after idle.
-    const worldCompact = this.compactSpatialTiles && this.spatialBudget.reason === "world-scale";
-    const cloudOpts = spatialTileOptions("wx-clouds", this.compactSpatialTiles, worldCompact);
-    const rainOpts = spatialTileOptions("wx-model", this.compactSpatialTiles, worldCompact);
+    const physicalSize = spatialPhysicalTileSize(this.compactSpatialTiles, map.getZoom());
+    const cloudOpts = spatialTileOptions("wx-clouds", physicalSize);
+    const rainOpts = spatialTileOptions("wx-model", physicalSize);
     const renderUrl = (variable: string) => {
       const url = tileUrl(variable, step, this.pinnedRun);
       // The upstream Leaflet adapter draws an ImageBitmap of ANY size into

@@ -57,10 +57,11 @@ maxCacheBytes=384*1024*1024,maxCacheEntries=30000,now=()=>Date.now()}){
   try{return await fn();}
   finally{if(waiters.length)waiters.shift()();else active--;}
  }
- async function getTile(m,r){
+ async function getTile(m,r,cachedOnly){
   const relative=tilePath(m,r);
   const began=performance.now(),cached=await diskCache.read(relative);
   if(cached){stats.cacheHits++;record(cacheMs,performance.now()-began);return cached;}
+  if(cachedOnly)throw fail(404,'tile-not-prewarmed');
   if(inflight.has(relative))return inflight.get(relative);
   const task=limited(async()=>{
    // A coalesced request can finish while this task is in the render queue.
@@ -76,7 +77,7 @@ maxCacheBytes=384*1024*1024,maxCacheEntries=30000,now=()=>Date.now()}){
   }).finally(()=>inflight.delete(relative));
   inflight.set(relative,task);return task;
  }
- const server=createServer(async(req,res)=>{
+ const handle=async(req,res,cachedOnly=false)=>{
   const send=(status,body,type='application/json',cache='no-store')=>{
    res.writeHead(status,{'Content-Type':type,'Cache-Control':cache,'Access-Control-Allow-Origin':'*','Cross-Origin-Resource-Policy':'cross-origin','X-Content-Type-Options':'nosniff'});
    res.end(body);
@@ -84,7 +85,7 @@ maxCacheBytes=384*1024*1024,maxCacheEntries=30000,now=()=>Date.now()}){
   if(req.method!=='GET')return send(405,JSON.stringify({error:'method-not-allowed'}));
   const path=(req.url||'').split('?')[0];
   try{
-   if(path==='/v1/health')return send(200,JSON.stringify({ready:!!manifest,...stats,active,waiting:waiters.length,retainedRuns:retired.size,
+   if(!cachedOnly&&path==='/v1/health')return send(200,JSON.stringify({ready:!!manifest,...stats,active,waiting:waiters.length,retainedRuns:retired.size,
     diskCache:diskCache.snapshot(),cacheP95Ms:p95(cacheMs),renderP95Ms:p95(renderMs)}));
    if(path==='/v1/manifest.json')return send(200,JSON.stringify(await catalog()));
    const match=/^\/v1\/tiles\/([0-9]{8}T[0-9]{4}Z)\/(\d{1,3})\/(cloud_cover|precipitation|snowfall_water_equivalent)\/(\d{1,2})\/(\d{1,4})\/(\d{1,4})\.png$/.exec(path);
@@ -95,13 +96,14 @@ maxCacheBytes=384*1024*1024,maxCacheEntries=30000,now=()=>Date.now()}){
    const older=retired.get(r.runId);
    const selected=validTile(m,r)?m:(older&&now()<older.expires&&validTile(older.manifest,r)?older.manifest:null);
    if(!selected)return send(404,JSON.stringify({error:'tile-run-unavailable'}));
-   return send(200,await getTile(selected,r),'image/png','public, max-age=31536000, immutable');
+   return send(200,await getTile(selected,r,cachedOnly),'image/png','public, max-age=31536000, immutable');
   }catch(e){
    stats.failures++;
    const status=Number.isInteger(e?.status)?e.status:503;
    if(status>=500)res.setHeader('Retry-After','10');
    return send(status,JSON.stringify({error:status===503?'tile-service-unavailable':'tile-render-failed'}));
   }
- });
- return {server,catalog,stats};
+ };
+ const server=createServer((req,res)=>handle(req,res));
+ return {server,catalog,stats,servePrewarmed:(req,res)=>handle(req,res,true)};
 }

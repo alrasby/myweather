@@ -31,9 +31,9 @@
     </style>
 
     <style name="WidgetSettingsTheme" parent="Theme.AppCompat.Light.NoActionBar">
-        <item name="android:windowBackground">#F2F3F5</item>
-        <item name="android:statusBarColor">#F2F3F5</item>
-        <item name="android:navigationBarColor">#F2F3F5</item>
-        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowBackground">#081524</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
     </style>
 </resources>

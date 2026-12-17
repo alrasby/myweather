@@ -65,7 +65,7 @@ test("map playback header uses one centered time row with a dedicated value",()=
 test("source-clock correction runs AFTER engine sync and diagnostics describe actually visible opacity",()=>{
  const helper=map.indexOf("const refreshSourceClock = () => {");
  const sourceClock=map.indexOf("getMapClock(timeline)",helper);
- const sync=map.indexOf("modelRef.current?.sync(info.timeMs)");
+ const sync=map.indexOf("modelRef.current?.sync(info.timeMs,");
  const committed=map.indexOf("queueMicrotask",sync);
  const actual=map.indexOf("refreshSourceClock();",committed);
  assert.ok(helper>=0&&sourceClock>helper&&sync>sourceClock&&committed>sync&&actual>committed,

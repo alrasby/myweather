@@ -23,16 +23,15 @@ export function useCompactSpatialTiles(native: boolean, isolated: boolean): bool
 /** World views need smaller REAL tile footprints, not merely smaller
  * bitmap samples. A 1024px tile spans 90° at map zoom 4; after a pan its
  * cached canvas contains a huge formerly invisible region. A 512px tile
- * spans 45°, allowing a much smaller aligned .om source read and worker
- * cache. This changes no weather values, just the geographic tile grid. */
+ * also avoids unnecessary cropping overhead at regional zoom 6. Source
+ * values and the physical model grid are retained. */
 export function spatialPhysicalTileSize(compact: boolean, mapZoom: number): 512 | 1024 {
-  return compact && mapZoom > 5 ? COMPACT_SPATIAL_TILE_SIZE : 512;
+  return compact && mapZoom > 6 ? COMPACT_SPATIAL_TILE_SIZE : 512;
 }
 
 export function spatialTileOptions(
-  pane: "wx-clouds" | "wx-model", compact = false, world = false,
+  pane: "wx-clouds" | "wx-model", pixels: 512 | 1024 = 512,
 ) {
-  const pixels = compact && !world ? COMPACT_SPATIAL_TILE_SIZE : 512;
   return {
     pane,
     tileSize: pixels,
@@ -46,15 +45,15 @@ export function spatialTileOptions(
     // At low zoom the physical source crop covers the visible tile grid
     // exactly. Do not pre-decode offscreen rings of entire continents.
     // The aligned .om read covers current physical raster tiles only.
-    // On compact WORLD views a single Leaflet retention ring prevents
+    // With 512px tiles a single Leaflet retention ring prevents
     // previously decoded, georeferenced ECMWF tiles from being removed at
     // every short pan. This does NOT prefetch a new world ring: Leaflet's
     // keepBuffer retains already rendered tiles, while updateWhenIdle still
     // defers new network work until movement settles. Bounded to one ring
     // at 512px only: regional 1024px Android tiles stay at zero buffer to
     // avoid excessive WebView memory and previously partial raster reuse.
-    keepBuffer: compact && !world ? 0 : 1,
-    maxNativeZoom: compact && !world ? 13 : 12,
+    keepBuffer: pixels === 1024 ? 0 : 1,
+    maxNativeZoom: pixels === 1024 ? 13 : 12,
     maxZoom: 16,
   };
 }

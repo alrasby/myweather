@@ -7,12 +7,15 @@ import { FieldEngine, type FrameInfo } from "@/weather/glField";
 import { covers, fetchGrid } from "@/weather/grid";
 import { ModelField, type WeatherDiagnosticMode, type WeatherModelDiagnostics } from "@/weather/modelField";
 import { ReadyTileModel } from "@/weather/readyTileModel";
-import { readReadyTilePilotOrigin } from "@/weather/readyTilePilotConfig";
+import {
+  readReadyTilePilotOrigin, READY_TILES_PILOT_ENABLED, READY_TILES_PILOT_ORIGIN,
+} from "@/weather/readyTilePilotConfig";
 import { inspectMapTilerCatalog, type MapTilerPilotCatalog } from "@/weather/maptilerPilot";
 
 import { satelliteHandoffDecision, snapshotSatelliteRasterCoverage, type SatelliteRasterCoverage, type SatelliteRasterLayerLike, SATELLITE_UNDERLAY_NATIVE_ZOOM, SATELLITE_WORLD_PARENT_NATIVE_ZOOM } from "@/weather/satelliteBasemap";
 import { manageRasterZoomLabels } from "@/weather/rasterZoomLabels";
 import { estimateGrid } from "@/weather/estimate";
+import { mapCityPoints } from "@/weather/places-index";
 import { mapRainReading } from "@/weather/mapRainIndicator";
 import { viewportQaSnapshot } from "@/weather/viewportQa";
 import { formatClock, formatHour24, formatNumber, formatTemp, formatWind } from "@/weather/format";
@@ -100,6 +103,7 @@ export function MapScreen({ lang, active }: { lang: Lang; active: boolean }) {
   const place = activePlace({ places, activeId, peek });
   const hostRef = useRef<HTMLDivElement>(null);
   const coverageStatusRef = useRef<HTMLDivElement>(null);
+  const playbackWaitRef = useRef(0);
   const imageryRef = useRef<TileLayer | null>(null);
   const satelliteDiagnosticsRef = useRef<(() => {
     detail: SatelliteRasterCoverage; underlay: SatelliteRasterCoverage; worldParent: SatelliteRasterCoverage;
@@ -133,6 +137,7 @@ export function MapScreen({ lang, active }: { lang: Lang; active: boolean }) {
   const valueRef = useRef<HTMLSpanElement>(null);
   const clickTimer = useRef(0);
   const popupAbort = useRef<AbortController | null>(null);
+  const updateTemperatureLabelsRef = useRef<(() => void) | null>(null);
   const openRef = useRef<(lat: number, lon: number) => void>(() => undefined);
   const openSystemRef = useRef<(hit: PaintedSystem) => void>(() => undefined);
   const [ready, setReady] = useState(false);
@@ -148,6 +153,9 @@ export function MapScreen({ lang, active }: { lang: Lang; active: boolean }) {
   const [pilotResult, setPilotResult] = useState<MapTilerPilotCatalog | null>(null);
   const [pilotStatus, setPilotStatus] = useState("not-run");
   const [copyStatus, setCopyStatus] = useState("");
+  const readyTilesQaOrigin = import.meta.env.VITE_MYWEATHER_READY_TILES_QA_ORIGIN;
+  const readyTilesQaEnabled = !!readyTilesQaOrigin &&
+    readReadyTilePilotOrigin(window.localStorage) === readyTilesQaOrigin;
   const pilotRequestRef = useRef<AbortController | null>(null);
   useEffect(() => () => pilotRequestRef.current?.abort(), []);
   const checkPilot = () => {
@@ -212,6 +220,7 @@ export function MapScreen({ lang, active }: { lang: Lang; active: boolean }) {
     // Vite bundles constant-fold this condition out of the shipped app.
     let probeReported = false;
     const paint = (info: FrameInfo) => {
+      playbackWaitRef.current = info.playbackWaitingMs;
       timelineUtcRef.current = Number.isFinite(info.timeMs) ? info.timeMs : null;
       visualClockRef.current = kindRef.current === 2
         ? modelRef.current?.getMapClock(info.timeMs) ?? null : null;
@@ -230,11 +239,12 @@ export function MapScreen({ lang, active }: { lang: Lang; active: boolean }) {
         modelRef.current?.setSourceBackedFallback(needFallback);
         modelRef.current?.recordViewportCoverage(hasRealRain);
         modelRef.current?.setPlaybackActive(engine.playing);
-        modelRef.current?.sync(info.timeMs);
+        modelRef.current?.sync(info.timeMs, !prefsRef.current.dataSaver);
         // While the next spatial hour decodes, fetch ONE lightweight genuine
         // world fallback only if the user is actively waiting for playback.
         if (engine.playing && info.playbackWaitingMs >= 1800) rainPlaybackQuickRef.current?.();
       }
+      if (kindRef.current === 1) updateTemperatureLabelsRef.current?.();
       const now = performance.now();
       // Avoid formatting the clock, searching nearby forecast points and
       // rewriting slider labels 60 times/second while large ECMWF raster
@@ -1188,6 +1198,80 @@ export function MapScreen({ lang, active }: { lang: Lang; active: boolean }) {
   useEffect(() => {
     const map = mapRef.current;
     const L = leafletRef.current;
+    const engine = engineRef.current;
+    if (!ready || kind !== 1 || !map || !L || !engine) return;
+
+    const labels = L.layerGroup().addTo(map);
+    const pane = map.getPane("wx-temperatures") ?? map.createPane("wx-temperatures");
+    pane.style.zIndex = "425";
+    pane.style.pointerEvents = "none";
+    let positions: Array<{ lat: number; lon: number; name: string; node: HTMLSpanElement }> = [];
+    let lastUpdate = -Infinity;
+
+    const update = () => {
+      const now = performance.now();
+      if (now - lastUpdate < 350) return;
+      lastUpdate = now;
+      const grid = engine.activeGrid();
+      const backed = grid && !grid.id.startsWith("est|");
+      for (const { lat, lon, name, node } of positions) {
+        const sample = backed ? engine.sampleAt(lat, lon) : null;
+        const visible = sample != null && Number.isFinite(sample.temp);
+        node.hidden = !visible;
+        const text = visible ? `${name} · ${formatTemp(sample.temp, prefs.temp, lang)}` : "";
+        if (node.textContent !== text) node.textContent = text;
+      }
+    };
+
+    const rebuild = () => {
+      labels.clearLayers();
+      positions = [];
+      const zoom = map.getZoom();
+      const size = map.getSize();
+      const center = map.getCenter();
+      const fontSize = Math.max(11, Math.min(16, 11 + (zoom - 4) * 0.65));
+      const minPopulation = zoom < 4 ? 1_000_000 : zoom < 6 ? 300_000 : zoom < 8 ? 75_000 : 0;
+      const occupied: Array<{ x: number; y: number; width: number }> = [];
+      const candidates = [{ ...place, population: Infinity }, ...mapCityPoints];
+      for (const city of candidates) {
+        if (city.population < minPopulation || positions.length >= 22) break;
+        const lon = city.lon + Math.round((center.lng - city.lon) / 360) * 360;
+        const { x, y } = map.latLngToContainerPoint([city.lat, lon]);
+        const name = lang === "ar" ? city.name : city.nameEn ?? city.name;
+        const width = Math.min(200, fontSize * (name.length * 0.62 + 7));
+        if (x < width / 2 || x > size.x - width / 2 || y < 24 || y > size.y - 24 ||
+            occupied.some(other => Math.abs(x - other.x) < (width + other.width) / 2 + 8 &&
+              Math.abs(y - other.y) < fontSize + 12)) continue;
+        occupied.push({ x, y, width });
+        const node = document.createElement("span");
+        node.className = "wx-map-temperature-label";
+        node.dir = lang === "ar" ? "rtl" : "ltr";
+        node.style.fontSize = `${fontSize}px`;
+        node.hidden = true;
+        L.marker([city.lat, lon], {
+          interactive: false, keyboard: false, pane: "wx-temperatures",
+          icon: L.divIcon({ html: node, className: "", iconSize: [0, 0] }),
+        }).addTo(labels);
+        positions.push({ lat: city.lat, lon, name, node });
+      }
+      lastUpdate = -Infinity;
+      update();
+    };
+
+    updateTemperatureLabelsRef.current = update;
+    map.on("moveend resize", rebuild);
+    rebuild();
+    return () => {
+      updateTemperatureLabelsRef.current = null;
+      map.off("moveend resize", rebuild);
+      labels.remove();
+    };
+  }, [ready, kind, lang, prefs.temp, place]);
+
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const L = leafletRef.current;
     if (!map || !L || !ready) return;
     let dead = false;
     let group: LayerGroup | null = null;
@@ -1396,6 +1480,18 @@ export function MapScreen({ lang, active }: { lang: Lang; active: boolean }) {
             <strong>{lang === "ar" ? "تشخيص طبقات الطقس" : "Weather layer diagnostics"}</strong>
             <button type="button" className="rounded px-2 py-1 text-white" onClick={() => setWeatherDiagnosticsOpen(false)} aria-label={lang === "ar" ? "إغلاق التشخيص" : "Close diagnostics"}>✕</button>
           </div>
+          {readyTilesQaOrigin ? (
+            <button type="button" className="mb-2 rounded border border-white/35 px-2 py-1"
+              onClick={() => {
+                localStorage.setItem(READY_TILES_PILOT_ORIGIN, readyTilesQaOrigin);
+                localStorage.setItem(READY_TILES_PILOT_ENABLED, readyTilesQaEnabled ? "0" : "1");
+                window.location.reload();
+              }}>
+              {readyTilesQaEnabled
+                ? (lang === "ar" ? "العودة إلى معالجة ECMWF على الهاتف" : "Use on-device ECMWF processing")
+                : (lang === "ar" ? "جرّب البلاطات الجاهزة" : "Try prewarmed tiles")}
+            </button>
+          ) : null}
           <div className="mb-2 flex flex-wrap gap-1">
             {([
               ["all", lang === "ar" ? "الكل" : "All"],
@@ -1472,6 +1568,7 @@ export function MapScreen({ lang, active }: { lang: Lang; active: boolean }) {
                   ? new Date(liveClock.timeMs).toISOString() : null,
                 mapClockStatus: liveClock?.status ?? null,
                 mapClockGapMinutes: liveClock?.gapMinutes ?? null,
+                playbackWaitingMs: kindRef.current === 2 ? Math.round(playbackWaitRef.current) : 0,
                 satelliteRaster: satelliteDiagnosticsRef.current?.() ?? null,
                 ...report,
                 // Local point forecast vs global ECMWF can legitimately differ.
@@ -1773,7 +1870,7 @@ export function MapScreen({ lang, active }: { lang: Lang; active: boolean }) {
                 role="status">—</span>
             </div>
             <div ref={coverageStatusRef} hidden role="status"
-              className="mt-1 text-center text-xs text-muted" />
+              className="mt-1 text-center text-[0.625rem] text-muted" />
             <div className="mt-0.5 h-1 rounded-full" style={{ background: gradient }} />
             <div className="mt-0.5 flex justify-between text-[0.65rem] leading-none text-muted" dir="ltr">
               {ticks.map((tick) => <span key={tick}>{tickText(tick, kind, prefs, lang)}</span>)}
