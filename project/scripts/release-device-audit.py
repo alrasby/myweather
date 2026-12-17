@@ -107,12 +107,17 @@ snapshot('foreground-before')
 # rather than merely compiling an unused URL or validating a host-side request.
 tap('Home');time.sleep(18)
 found_tide=False
+# Android WebView can expose the span's title in place of its displayed text.
+eot20_labels = {
+    'Astronomical tide · PyFES / EOT20',
+    'DGFI-TUM EOT20 · Hart-Davis 2021 · CC BY 4.0 · Not for navigation',
+}
 width,height=map(int,re.findall(r'(\d+)x(\d+)',adb('shell','wm','size'))[-1])
 for step in range(14):
     visible_source=False
     for n in nodes():
         bounds=list(map(int,re.findall(r'\d+',n.get('bounds',''))))
-        if ('Astronomical tide · PyFES / EOT20' in (n.get('text',''),n.get('content-desc','')) and
+        if (eot20_labels.intersection((n.get('text',''),n.get('content-desc',''))) and
             len(bounds)==4 and bounds[2]>bounds[0] and bounds[3]>bounds[1]):visible_source=True
     if visible_source:
         found_tide=True;break
