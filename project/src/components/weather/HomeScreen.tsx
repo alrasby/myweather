@@ -142,27 +142,47 @@ export function HomeScreen({ lang, onOpenPlaces }: { lang: Lang; onOpenPlaces: (
     const gen = ++locateGen.current;
     let selectedId = useWeather.getState().activeId;
     let ticket = 0;
+    let appliedTicket = 0;
+    let namedTicket = 0;
     const names: Promise<void>[] = [];
+    const stillSelected = () =>
+      gen === locateGen.current && useWeather.getState().activeId === selectedId;
     const apply = (pos: { lat: number; lon: number }) => {
-      if (gen !== locateGen.current || useWeather.getState().activeId !== selectedId) return;
+      if (!stillSelected()) return;
       const mine = ++ticket;
+      const commit = (name: string, country: string, admin: string) => {
+        const next = placeFromCoords(pos.lat, pos.lon, name, country, admin);
+        setHere(next);
+        locatePlace(next);
+        selectedId = useWeather.getState().activeId;
+        appliedTicket = mine;
+      };
       const previous = useWeather.getState().here;
       const nearby = previous && Math.hypot(
         (previous.lat - pos.lat) * 111,
         (previous.lon - pos.lon) * 111 * Math.cos(pos.lat * Math.PI / 180),
       ) < 0.35;
-      const known = nearby && !/^[\d\s.,+−-]+$/.test(previous.name) ? previous : null;
-      const next = placeFromCoords(pos.lat, pos.lon,
-        known?.name || t(lang, "locate"), known?.country || "", known?.admin || "");
-      setHere(next);
-      locatePlace(next);
-      selectedId = useWeather.getState().activeId;
+      const previousName = previous?.name.trim();
+      if (nearby && previousName && !/^[\p{N}\s.,+−-]+$/u.test(previousName) &&
+          ![t(lang, "locate"), t("ar", "locate"), t("en", "locate")].includes(previousName)) {
+        commit(previousName, previous.country, previous.admin);
+      }
       names.push(lookupPlace(pos.lat, pos.lon, textBase()).then((rev) => {
-        if (!rev || mine !== ticket || gen !== locateGen.current ||
-            useWeather.getState().activeId !== selectedId) return;
-        const named = placeFromCoords(pos.lat, pos.lon, rev.name, rev.country, rev.admin);
-        setHere(named);
-        locatePlace(named);
+        if (!rev || !stillSelected()) return;
+        if (mine < appliedTicket) {
+          if (namedTicket >= mine) return;
+          const current = useWeather.getState().here;
+          // A finer nearby fix reused the cached name. Keep its coordinates.
+          if (!current || Math.hypot((current.lat - pos.lat) * 111,
+            (current.lon - pos.lon) * 111 * Math.cos(pos.lat * Math.PI / 180)) >= 0.35) return;
+          const named = placeFromCoords(current.lat, current.lon, rev.name, rev.country, rev.admin);
+          setHere(named);
+          locatePlace(named);
+          selectedId = useWeather.getState().activeId;
+        } else {
+          commit(rev.name, rev.country, rev.admin);
+        }
+        namedTicket = mine;
       }));
     };
     void readBestPosition(apply).then(() => Promise.all(names)).catch(() => undefined).finally(() => {

@@ -490,7 +490,7 @@ html:not(.light) .pop-chance {
 
 .cyclone-note {
   position: absolute;
-  top: calc(env(safe-area-inset-top, 0px) + 0.7rem);
+  top: calc(var(--safe-area-inset-top, env(safe-area-inset-top, 0px)) + 0.7rem);
   left: 50%;
   z-index: 12;
   display: flex;
@@ -633,7 +633,7 @@ html:not(.light) .pop-chance {
 }
 
 .safe-bottom {
-  padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
+  padding-bottom: max(0.65rem, var(--sab, env(safe-area-inset-bottom, 0px)));
 }
 
 .leaflet-container {
@@ -1303,7 +1303,7 @@ html:not(.light) .wx-city-search-wrap .wx-city-search-icon { color: #ffcf6b; }
    The fallback covers the 48px bar, its border/padding, margin and device inset.
    One pixel absorbs fractional scroll-height rounding so the visible gap stays >=2mm. */
 .wx-app {
-  --wx-nav-occupied: calc(62px + max(0.65rem, env(safe-area-inset-bottom, 0px)));
+  --wx-nav-occupied: calc(62px + max(0.65rem, var(--sab, env(safe-area-inset-bottom, 0px))));
   --wx-bottom-clearance: calc(var(--wx-nav-occupied) + 2mm + 1px);
 }
 .wx-bottom-clearance {
@@ -1353,4 +1353,17 @@ html:not(.light) .wx-city-search-wrap .wx-city-search-icon { color: #ffcf6b; }
   font-weight: 650;
   line-height: 1.25;
   pointer-events: none;
+}
+
+
+.wx-app {
+  --sat: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --sab: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --sal: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+  --sar: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+}
+
+.wx-safe-inline {
+  padding-left: var(--sal);
+  padding-right: var(--sar);
 }

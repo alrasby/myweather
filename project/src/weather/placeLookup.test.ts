@@ -20,7 +20,7 @@ test("an unresponsive provider cannot discard the other provider's successful na
     : Promise.resolve(new Response(JSON.stringify({ locality: "الخوض", countryName: "Oman" }))));
   const pending = lookupPlace(23.6, 58.1);
   await setImmediate();
-  t.mock.timers.tick(8000);
+  // The working provider should resolve without advancing to the deadline.
   assert.equal((await pending)?.name, "الخوض");
 });
 

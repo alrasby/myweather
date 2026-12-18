@@ -263,7 +263,7 @@ export function WeatherApp() {
         animateClouds={tab === "home" && !placesOpen && sky !== null}
         celestial={celestial} />
       <div className="wx-status-scrim" aria-hidden="true" />
-      <div className="relative z-10 mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col">
+      <div className="wx-safe-inline relative z-10 mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col">
         <section className={`under-status mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col ${tab === "map" ? "hidden" : ""}`}>
           <div className="min-h-0 flex-1">
             {placesOpen ? (
@@ -283,7 +283,7 @@ export function WeatherApp() {
           ) : null}
         </section>
       </div>
-      <nav ref={navigationRef} aria-label={lang === "ar" ? "التنقل الرئيسي" : "Main navigation"} className="safe-bottom pointer-events-none absolute inset-x-0 bottom-0 z-40 flex justify-center">
+      <nav ref={navigationRef} aria-label={lang === "ar" ? "التنقل الرئيسي" : "Main navigation"} className="wx-safe-inline safe-bottom pointer-events-none absolute inset-x-0 bottom-0 z-40 flex justify-center">
         <div className="glass-bar wx-bottom-nav pointer-events-auto mb-1.5 flex rounded-full">
           {(
             [

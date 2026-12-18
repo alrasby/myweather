@@ -1,0 +1,84 @@
+"""Bind and render the actual signed widget in an Android AppWidgetHost."""
+import re
+import subprocess
+import time
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+
+def adb(*args):
+    return subprocess.check_output(['adb', *args], text=True, timeout=25).strip()
+
+
+def inspect():
+    adb('shell', 'rm', '-f', '/sdcard/widget-audit.xml')
+    adb('shell', 'uiautomator', 'dump', '/sdcard/widget-audit.xml')
+    xml = adb('shell', 'cat', '/sdcard/widget-audit.xml')
+    (out / 'window.xml').write_text(xml)
+    return list(ET.fromstring(xml).iter('node'))
+
+
+def wait_for(predicate, label, scroll=False):
+    for _ in range(16):
+        try:
+            for node in inspect():
+                if predicate(node):
+                    return node
+        except (ET.ParseError, subprocess.CalledProcessError):
+            pass
+        if scroll:
+            adb('shell', 'input', 'swipe', str(width // 2), str(int(height * .80)),
+                str(width // 2), str(int(height * .28)), '430')
+        time.sleep(.5)
+    raise AssertionError(f'Widget audit could not find {label}')
+
+
+def tap(label, scroll=False):
+    node = wait_for(lambda node: node.get('text') == label, label, scroll)
+    x1, y1, x2, y2 = map(int, re.findall(r'\d+', node.get('bounds', '')))
+    adb('shell', 'input', 'tap', str((x1 + x2) // 2), str((y1 + y2) // 2))
+
+
+def screenshot(name):
+    (out / f'{name}.png').write_bytes(
+        subprocess.check_output(['adb', 'exec-out', 'screencap', '-p'], timeout=15))
+
+
+app = 'net.nabdhserv.myweather'
+host = 'net.nabdhserv.widgetaudit'
+sdk = adb('shell', 'getprop', 'ro.build.version.sdk')
+out = Path(f'release-device-audit/widget-api-{sdk}')
+out.mkdir(parents=True, exist_ok=True)
+width, height = map(int, re.findall(r'(\d+)x(\d+)', adb('shell', 'wm', 'size'))[-1])
+try:
+    adb('shell', 'settings', 'put', 'system', 'system_locales', 'en-US')
+    adb('shell', 'am', 'start', '-W', '-n', f'{app}/.MainActivity')
+    wait_for(lambda n: n.get('content-desc') == 'Settings' or n.get('text') == 'Settings', 'app navigation')
+    screenshot('app-portrait')
+    adb('shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0')
+    adb('shell', 'settings', 'put', 'system', 'user_rotation', '1')
+    time.sleep(2)
+    wait_for(lambda n: n.get('content-desc') == 'Settings' or n.get('text') == 'Settings', 'landscape navigation')
+    screenshot('app-landscape')
+    adb('shell', 'settings', 'put', 'system', 'user_rotation', '0')
+    adb('install', '-r', '/tmp/myweather-widget-audit/host.apk')
+    adb('shell', 'cmd', 'appwidget', 'grantbind', '--package', host, '--user', '0')
+    adb('shell', 'am', 'start', '-W', '-n', f'{host}/.WidgetHostActivity')
+    tap('Configure widget')
+    tap('Weather and clock', scroll=True)
+    tap('12 hours', scroll=True)
+    screenshot('widget-settings')
+    tap('Done', scroll=True)
+    wait_for(lambda n: n.get('resource-id') == f'{app}:id/city' and n.get('text'), 'widget city')
+    wait_for(lambda n: n.get('resource-id') == f'{app}:id/temp' and re.search(r'\d+°', n.get('text', '')), 'widget temperature')
+    wait_for(lambda n: n.get('resource-id') == f'{app}:id/clock' and re.search(r'\b(?:AM|PM)\b', n.get('text', ''), re.I), 'widget 12-hour clock')
+    screenshot('widget-12-hour')
+    tap('Configure widget')
+    tap('24 hours', scroll=True)
+    tap('Done', scroll=True)
+    wait_for(lambda n: n.get('resource-id') == f'{app}:id/clock' and re.fullmatch(r'\d{2}:\d{2}', n.get('text', '')), 'widget 24-hour clock')
+    screenshot('widget-24-hour')
+    (out / 'result.txt').write_text(f'PASS: signed app and bound widget on API {sdk}\n')
+finally:
+    screenshot('last-screen')
+    (out / 'logcat.txt').write_text(adb('logcat', '-d', '-t', '1200'))

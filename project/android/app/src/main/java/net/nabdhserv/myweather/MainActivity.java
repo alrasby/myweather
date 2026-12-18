@@ -13,9 +13,8 @@ import android.os.Looper;
 import android.view.Surface;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
-import androidx.core.view.ViewCompat;
+import androidx.activity.EdgeToEdge;
 import androidx.core.view.WindowCompat;
-import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.BridgeActivity;
 import java.util.Locale;
 
@@ -31,13 +30,8 @@ public class MainActivity extends BridgeActivity {
         if (getBridge() != null && getBridge().getWebView() != null) {
             getBridge().getWebView().setBackgroundColor(0xFF0C1424);
         }
-        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        EdgeToEdge.enable(this);
         applyStatusBarContrast();
-        ViewCompat.setOnApplyWindowInsetsListener(getWindow().getDecorView(), (view, insets) -> {
-            pushStatusInset();
-            return insets;
-        });
-        ViewCompat.requestApplyInsets(getWindow().getDecorView());
     }
 
     @Override
@@ -66,7 +60,6 @@ public class MainActivity extends BridgeActivity {
         ensureCompass();
         if (compass != null) compass.onHostResume();
         ensureWidget();
-        pushStatusInset();
         if (returnHome) {
             returnHome = false;
             showHome();
@@ -115,7 +108,6 @@ public class MainActivity extends BridgeActivity {
             web.removeJavascriptInterface("AndroidCompass");
             web.removeJavascriptInterface("AndroidWidget");
         }
-        ViewCompat.setOnApplyWindowInsetsListener(getWindow().getDecorView(), null);
         compassBound = false;
         widgetBound = false;
         super.onDestroy();
@@ -136,24 +128,6 @@ public class MainActivity extends BridgeActivity {
             web.addJavascriptInterface(compass, "AndroidCompass");
             compassBound = true;
         }
-    }
-
-    private void pushStatusInset() {
-        if (getBridge() == null || getBridge().getWebView() == null) return;
-        int top = 0;
-        WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(getWindow().getDecorView());
-        if (insets != null) top = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top;
-        if (top <= 0) {
-            int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
-            if (id > 0) top = getResources().getDimensionPixelSize(id);
-        }
-        float density = getResources().getDisplayMetrics().density;
-        float dip = density > 0 ? top / density : 0;
-        String js = "(function(){var s=function(){document.documentElement.style.setProperty('--sat','"
-            + String.format(Locale.US, "%.1f", dip)
-            + "px')};if(document.documentElement)s();else document.addEventListener('DOMContentLoaded',s);})()";
-        WebView web = getBridge().getWebView();
-        web.post(() -> web.evaluateJavascript(js, null));
     }
 
     public static final class CompassBridge implements SensorEventListener {

@@ -72,11 +72,12 @@ export async function lookupPlace(lat: number, lon: number, lang = "ar"): Promis
   const deadline = new Promise<null>((resolve) => {
     timer = setTimeout(() => { controller.abort(); resolve(null); }, 8000);
   });
-  const work = Promise.all([
-    Promise.race([fromNominatim(lat, lon, lang, controller.signal).catch(() => null), deadline]),
-    Promise.race([fromBigData(lat, lon, lang, controller.signal).catch(() => null), deadline]),
-  ]).then(([precise, fast]) => {
-    const value = precise || fast;
+  const candidates = [fromNominatim, fromBigData].map(async (provider) => {
+    const value = await provider(lat, lon, lang, controller.signal);
+    if (!value?.name.trim()) throw new Error("No place name");
+    return value;
+  });
+  const work = Promise.race([Promise.any(candidates).catch(() => null), deadline]).then((value) => {
     if (value) {
       placeNames.set(key, { at: Date.now(), value });
       if (placeNames.size > 64) placeNames.delete(placeNames.keys().next().value!);
@@ -84,6 +85,7 @@ export async function lookupPlace(lat: number, lon: number, lang = "ar"): Promis
     return value;
   }).finally(() => {
     clearTimeout(timer!);
+    controller.abort();
     pendingNames.delete(key);
   });
   pendingNames.set(key, work);

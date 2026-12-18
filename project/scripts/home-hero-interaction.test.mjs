@@ -100,11 +100,11 @@ test("15-day card receives subtle polish without changing its structure or basel
   assert.match(effectiveGlass, /\.wx-card\s*\{[^}]*backdrop-filter:\s*none/s);
 });
 
-test("visible version stays 1.0.0 while upgrade-safe Android code advances to 98", () => {
+test("visible version stays 1.0.0 while upgrade-safe Android code advances to 99", () => {
   const gradle = read("project/android/app/build.gradle");
   const workflow = read(".github/workflows/android-play-candidate.yml");
-  assert.ok(gradle.includes('versionCode 98') && gradle.includes('versionName "1.0.0"'));
-  assert.ok(workflow.includes("versionCode='98' versionName='1.0.0'"));
+  assert.ok(gradle.includes('versionCode 99') && gradle.includes('versionName "1.0.0"'));
+  assert.ok(workflow.includes("versionCode='99' versionName='1.0.0'"));
 });
 
 test("Android Auto weather uses trusted Car App templates and the existing forecast snapshot", () => {

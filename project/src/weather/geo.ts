@@ -63,7 +63,7 @@ export async function readBestPosition(onFix: (fix: Fix) => void): Promise<Fix |
     best = fix;
     onFix(fix);
   };
-  const coarse = readFix(false, 2800, 8_000).then(take).catch(() => undefined);
+  const coarse = readFix(false, 2800, 30_000).then(take).catch(() => undefined);
   const fine = readFix(true, 12000, 0).then(take).catch(() => undefined);
   // Keep both fixes owned by the operation until their callbacks finish.
   await Promise.all([coarse, fine]);
