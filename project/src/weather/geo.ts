@@ -1,4 +1,4 @@
-type Fix = { lat: number; lon: number; accuracy: number };
+type Fix = { lat: number; lon: number; accuracy: number; timestamp: number };
 
 function nativePlatform(): boolean {
   const cap = (globalThis as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
@@ -38,12 +38,12 @@ async function readFix(high: boolean, timeout: number, maximumAge: number): Prom
     if (nativePlatform()) {
       const { Geolocation } = await import("@capacitor/geolocation");
       const pos = await Geolocation.getCurrentPosition({ enableHighAccuracy: high, timeout, maximumAge });
-      return { lat: pos.coords.latitude, lon: pos.coords.longitude, accuracy: pos.coords.accuracy ?? (high ? 25 : 1500) };
+      return { lat: pos.coords.latitude, lon: pos.coords.longitude, accuracy: pos.coords.accuracy ?? (high ? 25 : 1500), timestamp: pos.timestamp };
     }
     if (!navigator.geolocation) throw new Error("no-geo");
     return new Promise<Fix>((resolve, reject) => {
       navigator.geolocation.getCurrentPosition(
-        (pos) => resolve({ lat: pos.coords.latitude, lon: pos.coords.longitude, accuracy: pos.coords.accuracy ?? (high ? 25 : 1500) }),
+        (pos) => resolve({ lat: pos.coords.latitude, lon: pos.coords.longitude, accuracy: pos.coords.accuracy ?? (high ? 25 : 1500), timestamp: pos.timestamp }),
         (err) => reject(err),
         { enableHighAccuracy: high, timeout, maximumAge },
       );
@@ -56,15 +56,26 @@ async function readFix(high: boolean, timeout: number, maximumAge: number): Prom
 export async function readBestPosition(onFix: (fix: Fix) => void): Promise<Fix | null> {
   await ensurePermission();
   let best: Fix | null = null;
-  const take = (fix: Fix) => {
+  let acceptedFreshRequest = false;
+  const take = (fix: Fix, freshRequest: boolean) => {
     if (!Number.isFinite(fix.lat) || !Number.isFinite(fix.lon)) return;
     if (Math.abs(fix.lat) > 90 || Math.abs(fix.lon) > 180) return;
-    if (best && fix.accuracy >= best.accuracy - 15) return;
+    if (best) {
+      if (fix.timestamp < best.timestamp) return;
+      const moved = Math.hypot(
+        (fix.lat - best.lat) * 111_000,
+        (fix.lon - best.lon) * 111_000 * Math.cos(fix.lat * Math.PI / 180),
+      );
+      const replacesCachedFix = freshRequest && !acceptedFreshRequest && fix.timestamp > best.timestamp
+        && fix.accuracy <= best.accuracy + 15 && moved > Math.max(30, best.accuracy, fix.accuracy);
+      if (fix.accuracy >= best.accuracy - 15 && !replacesCachedFix) return;
+    }
     best = fix;
+    acceptedFreshRequest = freshRequest;
     onFix(fix);
   };
-  const coarse = readFix(false, 2800, 30_000).then(take).catch(() => undefined);
-  const fine = readFix(true, 12000, 0).then(take).catch(() => undefined);
+  const coarse = readFix(false, 2800, 30_000).then((fix) => take(fix, false)).catch(() => undefined);
+  const fine = readFix(true, 12000, 0).then((fix) => take(fix, true)).catch(() => undefined);
   // Keep both fixes owned by the operation until their callbacks finish.
   await Promise.all([coarse, fine]);
   return best;

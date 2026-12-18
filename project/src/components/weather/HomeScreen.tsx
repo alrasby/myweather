@@ -156,6 +156,7 @@ export function HomeScreen({ lang, onOpenPlaces }: { lang: Lang; onOpenPlaces: (
         locatePlace(next);
         selectedId = useWeather.getState().activeId;
         appliedTicket = mine;
+        setLocating(false);
       };
       const previous = useWeather.getState().here;
       const nearby = previous && Math.hypot(

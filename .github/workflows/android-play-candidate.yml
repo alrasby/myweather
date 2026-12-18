@@ -7,6 +7,7 @@ on:
       # Workflow-only maintenance must not start a signing run.
       - project/android/app/build.gradle
       - project/src/weather/buildInfo.ts
+      - project/src/weather/geo.ts
       - project/distribution/**
       - project/scripts/verify-play-candidate.mjs
       - project/scripts/release-device-audit.py
@@ -172,7 +173,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
-          target: google_apis
+          target: default
           arch: x86_64
           ram-size: 2048M
           heap-size: 256M
@@ -185,7 +186,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 36
-          target: google_apis
+          target: default
           arch: x86_64
           ram-size: 2048M
           heap-size: 256M
