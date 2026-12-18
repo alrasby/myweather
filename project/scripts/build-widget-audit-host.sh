@@ -9,6 +9,9 @@ tools="$sdk/build-tools/36.0.0"
 cat > "$output/AndroidManifest.xml" <<'XML'
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="net.nabdhserv.widgetaudit">
     <uses-sdk android:minSdkVersion="35" android:targetSdkVersion="36" />
+    <queries>
+        <package android:name="net.nabdhserv.myweather" />
+    </queries>
     <application android:label="Widget audit" android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity android:name=".WidgetHostActivity" android:exported="true" />
     </application>
