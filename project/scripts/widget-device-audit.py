@@ -34,7 +34,7 @@ def wait_for(predicate, label, scroll=False):
 
 
 def tap(label, scroll=False):
-    node = wait_for(lambda node: node.get('text') == label, label, scroll)
+    node = wait_for(lambda node: node.get('text', '').casefold() == label.casefold(), label, scroll)
     x1, y1, x2, y2 = map(int, re.findall(r'\d+', node.get('bounds', '')))
     adb('shell', 'input', 'tap', str((x1 + x2) // 2), str((y1 + y2) // 2))
 
@@ -62,7 +62,8 @@ try:
     screenshot('app-landscape')
     adb('shell', 'settings', 'put', 'system', 'user_rotation', '0')
     adb('install', '-r', '/tmp/myweather-widget-audit/host.apk')
-    adb('shell', 'cmd', 'appwidget', 'grantbind', '--package', host, '--user', '0')
+    binding_grant = adb('shell', 'appwidget', 'grantbind', '--package', host, '--user', '0')
+    assert not binding_grant, f'Could not grant widget fixture binding: {binding_grant}'
     adb('shell', 'am', 'start', '-W', '-n', f'{host}/.WidgetHostActivity')
     tap('Configure widget')
     tap('Weather and clock', scroll=True)
