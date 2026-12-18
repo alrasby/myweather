@@ -39,7 +39,7 @@ def wait_for(predicate, label, scroll=False):
 def tap(label, scroll=False):
     def visible_label(node):
         bounds = list(map(int, re.findall(r'\d+', node.get('bounds', ''))))
-        return (node.get('text', '').casefold() == label.casefold()
+        return (node.get('clickable') == 'true' and node.get('text', '').casefold() == label.casefold()
                 and len(bounds) == 4 and bounds[3] - bounds[1] >= 24)
 
     node = wait_for(visible_label, label, scroll)
