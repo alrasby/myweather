@@ -19,7 +19,7 @@ def inspect():
 
 
 def wait_for(predicate, label, scroll=False):
-    for _ in range(16):
+    for attempt in range(16):
         try:
             for node in inspect():
                 if predicate(node):
@@ -27,14 +27,22 @@ def wait_for(predicate, label, scroll=False):
         except (ET.ParseError, subprocess.CalledProcessError):
             pass
         if scroll:
-            adb('shell', 'input', 'swipe', str(width // 2), str(int(height * .80)),
-                str(width // 2), str(int(height * .28)), '430')
+            # Short drags keep newly revealed controls from being skipped by
+            # a swipe larger than the viewport portion occupied by settings.
+            start, end = (.69, .51) if attempt < 8 else (.51, .69)
+            adb('shell', 'input', 'swipe', str(width // 2), str(int(height * start)),
+                str(width // 2), str(int(height * end)), '450')
         time.sleep(.5)
     raise AssertionError(f'Widget audit could not find {label}')
 
 
 def tap(label, scroll=False):
-    node = wait_for(lambda node: node.get('text', '').casefold() == label.casefold(), label, scroll)
+    def visible_label(node):
+        bounds = list(map(int, re.findall(r'\d+', node.get('bounds', ''))))
+        return (node.get('text', '').casefold() == label.casefold()
+                and len(bounds) == 4 and bounds[3] - bounds[1] >= 24)
+
+    node = wait_for(visible_label, label, scroll)
     x1, y1, x2, y2 = map(int, re.findall(r'\d+', node.get('bounds', '')))
     adb('shell', 'input', 'tap', str((x1 + x2) // 2), str((y1 + y2) // 2))
 
