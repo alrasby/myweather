@@ -81,6 +81,12 @@ public class WeatherWidget extends AppWidgetProvider {
     @Override
     public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
         for (int id : ids) render(context, manager, id);
+        WidgetTemperatureJob.schedule(context);
+    }
+
+    @Override
+    public void onDisabled(Context context) {
+        WidgetTemperatureJob.cancel(context);
     }
 
     @Override
@@ -221,9 +227,13 @@ public class WeatherWidget extends AppWidgetProvider {
         // The secondary text is small and sits over translucent wallpaper.
         int muted = "adaptive".equals(tint) ? fg
             : dark ? 0xFFE1E9F0 : 0xFF192E40;
-        views.setTextViewText(R.id.city, data.optString("city", context.getString(R.string.app_name)));
+        JSONObject reading = WidgetTemperatureJob.effective(prefs(context), data);
+        String time = WidgetTemperatureJob.timeLabel(reading, data);
+        String name = data.optString("city", context.getString(R.string.app_name));
+        views.setTextViewText(R.id.city, time.isEmpty() ? name : name + " · " + time);
         views.setTextColor(R.id.city, muted);
-        views.setTextViewText(R.id.temp, data.optString("temp", "--°"));
+        views.setTextViewText(R.id.temp, WidgetTemperatureJob.temperature(reading, data,
+            root.optString("unit", "c"), root.optString("locale", "en")));
         views.setTextColor(R.id.temp, fg);
         float density = densityOf(context);
         int iconDp = iconDp(w, h, wide, tall);
@@ -506,6 +516,19 @@ public class WeatherWidget extends AppWidgetProvider {
 
         Bridge(Context context) {
             this.context = context.getApplicationContext();
+        }
+
+        @JavascriptInterface
+        public void configureRefresh(int minutes, boolean wifiOnly) {
+            if (minutes == 0 || minutes == 15 || minutes == 30 || minutes == 60
+                    || minutes == 180 || minutes == 360) {
+                WidgetTemperatureJob.configure(context, minutes, wifiOnly);
+            }
+        }
+
+        @JavascriptInterface
+        public String backgroundTemperature() {
+            return WidgetTemperatureJob.readingJson(prefs(context));
         }
 
         @JavascriptInterface

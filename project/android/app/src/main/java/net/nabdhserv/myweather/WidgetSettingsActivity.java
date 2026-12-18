@@ -237,8 +237,10 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         previewScheduled = false;
         if (preview.getWidth() == 0 || preview.getHeight() == 0) return;
         float density = getResources().getDisplayMetrics().density;
-        JSONObject data = WeatherWidget.pickCity(
-            WeatherWidget.readPayload(WeatherWidget.prefs(this)), placeId);
+        SharedPreferences prefs = WeatherWidget.prefs(this);
+        JSONObject payload = WeatherWidget.readPayload(prefs);
+        JSONObject data = WeatherWidget.pickCity(payload, placeId);
+        JSONObject reading = WidgetTemperatureJob.effective(prefs, data);
         boolean darkGlass = WeatherWidget.isDarkGlass(this, tint, dark);
         int color = WeatherWidget.widgetTextColor(this, tint, darkGlass);
         float scale = font / 100f;
@@ -252,8 +254,11 @@ public class WidgetSettingsActivity extends AppCompatActivity {
 
         ImageView icon = preview.findViewById(R.id.icon_a);
         icon.setImageResource(WeatherWidget.iconOf(data.optString("icon", "cloud")));
-        bindPreviewText(R.id.city, data.optString("city", getString(R.string.app_name)), color, 15 * scale);
-        bindPreviewText(R.id.temp, data.optString("temp", "--°"), color, 40 * scale);
+        String updated = WidgetTemperatureJob.timeLabel(reading, data);
+        String city = data.optString("city", getString(R.string.app_name));
+        bindPreviewText(R.id.city, updated.isEmpty() ? city : city + " · " + updated, color, 15 * scale);
+        bindPreviewText(R.id.temp, WidgetTemperatureJob.temperature(reading, data,
+            payload.optString("unit", "c"), payload.optString("locale", "en")), color, 40 * scale);
         bindPreviewText(R.id.condition, data.optString("condition"), color, 14 * scale);
         bindPreviewText(R.id.hilo, data.optString("hilo"), color, 13 * scale);
 

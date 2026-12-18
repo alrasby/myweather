@@ -1,3 +1,4 @@
+import { sharedTemperature } from "@/weather/widget";
 import { ChevronDown, MapPin, SunMedium, Sunrise, Sunset, Thermometer, Umbrella, Wind, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { DetailCards, QiblaCard } from "@/components/weather/SkyCards";
@@ -45,6 +46,16 @@ export function HomeScreen({ lang, onOpenPlaces }: { lang: Lang; onOpenPlaces: (
   const [qiblaFix, setQiblaFix] = useState<{ lat: number; lon: number; accuracy: number } | null>(null);
   const place = activePlace({ places, activeId, peek });
   const bundle = weatherBundle?.placeId === place.id ? weatherBundle : null;
+  const nativeWidget = (typeof window === "undefined" ? undefined : (window as Window & {
+    AndroidWidget?: { backgroundTemperature?: () => string };
+  }).AndroidWidget);
+  const temperature = bundle && sharedTemperature(bundle, place, nativeWidget?.backgroundTemperature?.());
+  const temperatureTime = temperature && Number.isFinite(temperature.updatedAt)
+    ? new Intl.DateTimeFormat("en-GB", {
+        timeZone: bundle?.timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+      }).format(temperature.updatedAt)
+    : "";
+
   // A GPS fix remains a preview, not a saved city. Include it in gesture
   // navigation when distinct from saved locations, without modifying places.
   const gpsPreview = here && !places.some((p) => {
@@ -332,7 +343,7 @@ export function HomeScreen({ lang, onOpenPlaces }: { lang: Lang; onOpenPlaces: (
               <span>
                 <span className="block text-sm font-medium text-fg">{t(lang, "morningBody")}</span>
                 <span className="block text-sm text-muted">
-                  {t(lang, weatherKey(bundle.current.code))} · {formatTemp(bundle.current.temp, prefs.temp, lang)} · {formatWind(bundle.current.wind, prefs.wind, lang)}
+                  {t(lang, weatherKey(bundle.current.code))} · {formatTemp(temperature?.celsius ?? bundle.current.temp, prefs.temp, lang)} · {formatWind(bundle.current.wind, prefs.wind, lang)}
                 </span>
               </span>
             </button>
@@ -341,7 +352,7 @@ export function HomeScreen({ lang, onOpenPlaces }: { lang: Lang; onOpenPlaces: (
           <div className="temp-under-orb relative z-[1] px-1 text-on-sky" data-sky-hero="">
             <div className="relative z-[1]">
             <div className="flex items-end justify-between gap-3">
-              <p className="text-5xl font-medium leading-none tracking-tight">{formatTemp(bundle.current.temp, prefs.temp, lang)}</p>
+              <p className="text-5xl font-medium leading-none tracking-tight">{formatTemp(temperature?.celsius ?? bundle.current.temp, prefs.temp, lang)}</p>
               <div className="min-w-0 max-w-[54%] pb-0.5 text-end">
                 <p className="text-base font-semibold leading-tight">{t(lang, weatherKey(bundle.current.code))}</p>
                 <p className="text-sm font-medium leading-tight">
@@ -349,6 +360,11 @@ export function HomeScreen({ lang, onOpenPlaces }: { lang: Lang; onOpenPlaces: (
                 </p>
               </div>
             </div>
+            {temperatureTime && !estimated ? (
+              <p className="mt-1 text-start text-xs">
+                {lang === "ar" ? "آخر تحديث للحرارة" : "Temperature updated"} · <bdi>{temperatureTime}</bdi>
+              </p>
+            ) : null}
             <p className="mt-2 text-start text-sm font-medium" data-sky-anchor="">
               <span aria-hidden="true" className="text-[#ef7a32]">•</span> {t(lang, "hi")} {formatTemp(bundle.daily[0]?.tmax ?? bundle.current.temp, prefs.temp, lang)}
               <span className="ms-3"><span aria-hidden="true" className="text-[#ef7a32]">•</span> {t(lang, "lo")} {formatTemp(bundle.daily[0]?.tmin ?? bundle.current.temp, prefs.temp, lang)}</span>

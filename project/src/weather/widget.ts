@@ -1,6 +1,7 @@
 import { readCacheFile } from "@/weather/api";
 import { formatDayLabel, formatTemp, placeTitle } from "@/weather/format";
 import { t, weatherKey } from "@/weather/i18n";
+import { localeFor } from "@/weather/locale";
 import type { Lang, Place, TempUnit, WeatherBundle } from "@/weather/types";
 
 export function widgetIcon(code: number, isDay = true): string {
@@ -19,6 +20,12 @@ function citySnap(bundle: WeatherBundle, place: Place, lang: Lang, unit: TempUni
   const lo = formatTemp(bundle.daily[0]?.tmin ?? bundle.current.temp, unit, lang);
   return {
     id: place.id,
+    locationId: place.id,
+    lat: place.lat,
+    lon: place.lon,
+    timezone: bundle.timezone,
+    observedAt: bundle.current.t,
+    updatedAt: bundle.fetchedAt,
     city: placeTitle(place, lang),
     temp: formatTemp(bundle.current.temp, unit, lang),
     condition: t(lang, weatherKey(bundle.current.code)),
@@ -53,5 +60,21 @@ export function widgetPayload(
     return citySnap(source, item, lang, unit);
   });
   const hereSnap = here ? { ...citySnap(here.bundle, here.place, lang, unit), id: WIDGET_HERE } : null;
-  return { ...citySnap(bundle, place, lang, unit), rtl, cities, here: hereSnap };
+  return { ...citySnap(bundle, place, lang, unit), rtl, unit, locale: localeFor(lang), cities, here: hereSnap };
+}
+
+export function sharedTemperature(bundle: WeatherBundle, place: Place, nativeReading?: string) {
+  const current = { celsius: bundle.current.temp, updatedAt: bundle.fetchedAt };
+  if (!nativeReading) return current;
+  try {
+    const reading = JSON.parse(nativeReading);
+    if (reading?.locationId !== place.id || reading.lat !== place.lat || reading.lon !== place.lon ||
+        !Number.isFinite(reading.celsius) || !Number.isFinite(reading.observedAt) ||
+        !Number.isFinite(reading.updatedAt)) return current;
+    if (reading.observedAt > bundle.current.t ||
+        (reading.observedAt === bundle.current.t && reading.updatedAt > bundle.fetchedAt)) {
+      return { celsius: reading.celsius as number, updatedAt: reading.updatedAt as number };
+    }
+  } catch { /* Older native bridge or malformed cache. */ }
+  return current;
 }

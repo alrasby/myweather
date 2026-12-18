@@ -20,7 +20,7 @@ import { warmSpatialMetadata } from "@/weather/spatialMetadataWarmup";
 
 function androidWidget() {
   return (window as Window & {
-    AndroidWidget?: { push?: (json: string) => void; selectedPlace?: () => string };
+    AndroidWidget?: { push?: (json: string) => void; selectedPlace?: () => string; configureRefresh?: (minutes: number, wifiOnly: boolean) => void };
   }).AndroidWidget;
 }
 
@@ -141,6 +141,10 @@ export function WeatherApp() {
     bridge.push(json);
     lastWidgetPayload.current = json;
   }, [bundle, estimated, place, places, lang, prefs.temp, ui.dir, here, herePack, widgetForecastRevision]);
+
+  useEffect(() => {
+    if (hydrated) androidWidget()?.configureRefresh?.(prefs.refreshMin, prefs.wifiOnly);
+  }, [hydrated, prefs.refreshMin, prefs.wifiOnly]);
 
   useEffect(() => {
     if (!hydrated || !prefs.refreshMin) return;
