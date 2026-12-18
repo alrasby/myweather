@@ -170,10 +170,10 @@ jobs:
       - name: Enable emulator acceleration
         run: |
           if [ -e /dev/kvm ]; then sudo chmod 666 /dev/kvm; fi
-      - name: Exercise exact signed APK and widget on Android 15
+      - name: Exercise exact signed APK and widget on Android 16
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: 36
           target: default
           arch: x86_64
           ram-size: 2048M
@@ -183,10 +183,10 @@ jobs:
           script: |
             adb install project/android/app/build/outputs/play-candidate/MyWeather-1.0.0-build99.apk
             python3 project/scripts/widget-device-audit.py
-      - name: Exercise exact signed APK and widget on Android 16
+      - name: Exercise exact signed APK and widget on Android 15
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 36
+          api-level: 35
           target: default
           arch: x86_64
           ram-size: 2048M

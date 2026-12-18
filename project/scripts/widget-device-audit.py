@@ -22,6 +22,8 @@ def wait_for(predicate, label, scroll=False):
     for attempt in range(16):
         try:
             for node in inspect():
+                if node.get('text') == "Couldn't add widget.":
+                    raise AssertionError('Android AppWidgetHostView rejected the widget RemoteViews')
                 if predicate(node):
                     return node
         except (ET.ParseError, subprocess.CalledProcessError):
@@ -59,6 +61,7 @@ out = Path(f'release-device-audit/widget-api-{sdk}')
 out.mkdir(parents=True, exist_ok=True)
 width, height = map(int, re.findall(r'(\d+)x(\d+)', adb('shell', 'wm', 'size'))[-1])
 try:
+    adb('logcat', '-c')
     adb('shell', 'settings', 'put', 'system', 'system_locales', 'en-US')
     adb('shell', 'am', 'start', '-W', '-n', f'{app}/.MainActivity')
     wait_for(lambda n: n.get('content-desc') == 'Settings' or n.get('text') == 'Settings', 'app navigation')
@@ -91,3 +94,5 @@ try:
 finally:
     screenshot('last-screen')
     (out / 'logcat.txt').write_text(adb('logcat', '-d', '-t', '1200'))
+    (out / 'widget-render-logcat.txt').write_text(adb('logcat', '-d', '-s',
+        'AppWidgetHostView:V', 'AppWidgetServiceImpl:V', 'RemoteViews:V', 'AndroidRuntime:E'))
