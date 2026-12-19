@@ -49,7 +49,9 @@ final class WidgetForecast {
             if (day == null || day.optString("dateKey").compareTo(today) < 0) continue;
             var column = new RemoteViews(context.getPackageName(), strip
                 ? R.layout.widget_forecast_short_column : R.layout.widget_forecast_day_column);
-            text(column, R.id.forecast_weekday, day.optString(strip || detail && width < 340 ? "short" : "weekday"),
+            String weekday = strip || detail && width < 340 ? "short"
+                : !detail && width < 195 ? "abbreviated" : "weekday";
+            text(column, R.id.forecast_weekday, day.optString(weekday, day.optString("weekday")),
                 color, 11 * scale);
             if (!strip) {
                 text(column, R.id.forecast_day, day.optString("date"), color, 15 * scale);

@@ -43,6 +43,7 @@ function citySnap(bundle: WeatherBundle, place: Place, lang: Lang, unit: TempUni
     forecast: daily.slice(0, 6).map((day) => ({
       weekday: format(day.t, { weekday: "long" }),
       short: format(day.t, { weekday: "narrow" }),
+      abbreviated: format(day.t, { weekday: "short" }),
       date: format(day.t, { day: "numeric" }),
       today: dayKey(day.t, timeZone) === today,
       high: formatTemp(day.tmax, unit, lang),
