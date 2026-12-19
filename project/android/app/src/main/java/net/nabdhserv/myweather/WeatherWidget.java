@@ -71,6 +71,7 @@ public class WeatherWidget extends AppWidgetProvider {
     }
 
     static final String KEY_CLOCK = "clock";
+    static String forecastKey(int id) { return id <= 0 ? "forecast" : "forecast." + id; }
     static final String KEY_PLACE = "place";
 
     private static final int[] ROWS = { R.id.row0, R.id.row1, R.id.row2, R.id.row3 };
@@ -92,7 +93,7 @@ public class WeatherWidget extends AppWidgetProvider {
     @Override
     public void onDeleted(Context context, int[] ids) {
         SharedPreferences.Editor editor = prefs(context).edit();
-        for (int id : ids) editor.remove(widgetFontKey(id)).remove(clockFormatKey(id));
+        for (int id : ids) editor.remove(widgetFontKey(id)).remove(clockFormatKey(id)).remove(forecastKey(id));
         editor.apply();
         super.onDeleted(context, ids);
     }
@@ -101,8 +102,11 @@ public class WeatherWidget extends AppWidgetProvider {
     public void onRestored(Context context, int[] oldIds, int[] newIds) {
         SharedPreferences prefs = prefs(context);
         SharedPreferences.Editor editor = prefs.edit();
-        for (int oldId : oldIds) editor.remove(widgetFontKey(oldId)).remove(clockFormatKey(oldId));
+        for (int oldId : oldIds) editor.remove(widgetFontKey(oldId)).remove(clockFormatKey(oldId)).remove(forecastKey(oldId));
         for (int i = 0; i < Math.min(oldIds.length, newIds.length); i++) {
+            if (prefs.contains(forecastKey(oldIds[i]))) {
+                editor.putBoolean(forecastKey(newIds[i]), prefs.getBoolean(forecastKey(oldIds[i]), false));
+            }
             if (prefs.contains(clockFormatKey(oldIds[i]))) {
                 editor.putBoolean(clockFormatKey(newIds[i]), uses12Hour(prefs, oldIds[i]));
             }
@@ -172,12 +176,13 @@ public class WeatherWidget extends AppWidgetProvider {
         return size > 0 ? size : fallback;
     }
 
-    record WidgetAppearance(boolean clock, boolean twelveHour, int font, boolean dark,
+    record WidgetAppearance(boolean forecast, boolean clock, boolean twelveHour, int font, boolean dark,
                             String tint, int tone, int strength, int opacity, String city) {}
 
     private static RemoteViews buildWidget(Context context, int id, int w, int h) {
         SharedPreferences sp = prefs(context);
-        WidgetAppearance appearance = new WidgetAppearance(sp.getBoolean(KEY_CLOCK, false),
+        WidgetAppearance appearance = new WidgetAppearance(sp.getBoolean(forecastKey(id), sp.getBoolean(forecastKey(-1), false)),
+            sp.getBoolean(KEY_CLOCK, false),
             uses12Hour(sp, id), widgetFont(sp, id), sp.getBoolean(KEY_DARK, false),
             sp.getString(KEY_TINT, "ocean"), sp.getInt(KEY_TONE, 50),
             sp.getInt(KEY_STRENGTH, 75), sp.getInt(KEY_ALPHA, 60), sp.getString(KEY_PLACE, ""));
@@ -191,6 +196,9 @@ public class WeatherWidget extends AppWidgetProvider {
     }
 
     static RemoteViews widgetSurface(Context context, int w, int h, WidgetAppearance appearance) {
+        if (appearance.forecast() && (h >= 105 || w >= 220 && h >= 64)) {
+            return WidgetForecast.render(context, w, h, appearance);
+        }
         boolean wide = w >= 230;
         boolean clock = appearance.clock();
         boolean tall = h >= (clock ? 144 : 106);

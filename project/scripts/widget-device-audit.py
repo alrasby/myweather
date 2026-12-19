@@ -90,6 +90,17 @@ try:
     tap('Done', scroll=True)
     wait_for(lambda n: n.get('resource-id') == f'{app}:id/clock' and re.fullmatch(r'\d{2}:\d{2}', n.get('text', '')), 'widget 24-hour clock')
     screenshot('widget-24-hour')
+    tap('Configure widget')
+    tap('Forecast', scroll=True)
+    tap('Done', scroll=True)
+    for label, expected_id in [('strip', 'forecast_temp'), ('compact', 'forecast_low'),
+                               ('detail', 'forecast_conditions')]:
+        tap('Resize fixture')
+        wait_for(lambda n: n.get('resource-id') == f'{app}:id/{expected_id}' and n.get('text'),
+                 f'{label} forecast content')
+        wait_for(lambda n: n.get('resource-id') == f'{app}:id/forecast_high'
+                 and re.search(r'\d+°', n.get('text', '')), f'{label} high temperature')
+        screenshot(f'widget-forecast-{label}')
     (out / 'result.txt').write_text(f'PASS: signed app and bound widget on API {sdk}\n')
 finally:
     screenshot('last-screen')

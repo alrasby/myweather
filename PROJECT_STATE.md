@@ -615,3 +615,9 @@ Physical launcher verification remains pending.
 Android build/unit tests and matching QA23 signature passed.
 Drive ID 11yZRmbr0kLXQ3TpCCV0Xe5rf6UeYHNoz
 SHA256 f5f5f28f1ddc3a39bac676a8ec76d63761fba889eced92ba624a48e4c2b67892.
+
+## Build 100 candidate
+Build 99 (1.0.0) was accepted as an Alpha draft after signed CI run 50325073947.
+The next candidate preserves versionName 1.0.0 and adds an optional forecast
+widget with compact, horizontal, and detailed layouts. Signed device evidence
+and Play Console acceptance for build 100 are pending.

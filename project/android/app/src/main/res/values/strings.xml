@@ -46,4 +46,6 @@
     <string name="widget_clock_format">Clock format</string>
     <string name="widget_clock_12">12 hours</string>
     <string name="widget_clock_24">24 hours</string>
+    <string name="widget_style_forecast">Forecast</string>
+    <string name="widget_forecast_wait">Open the app to load the forecast</string>
 </resources>

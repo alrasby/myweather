@@ -42,4 +42,6 @@
     <string name="widget_clock_format">نظام عرض الوقت</string>
     <string name="widget_clock_12">12 ساعة</string>
     <string name="widget_clock_24">24 ساعة</string>
+    <string name="widget_style_forecast">التوقعات</string>
+    <string name="widget_forecast_wait">افتح التطبيق لتحميل التوقعات</string>
 </resources>

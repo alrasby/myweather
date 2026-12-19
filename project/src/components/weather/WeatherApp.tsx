@@ -136,11 +136,11 @@ export function WeatherApp() {
     const location = here?.id === bundle.placeId
       ? { place: here, bundle }
       : herePack?.place.id === here?.id ? herePack : null;
-    const json = JSON.stringify(widgetPayload(bundle, place, places, lang, prefs.temp, ui.dir === "rtl", location));
+    const json = JSON.stringify(widgetPayload(bundle, place, places, lang, prefs.temp, ui.dir === "rtl", location, prefs.wind));
     if (json === lastWidgetPayload.current) return;
     bridge.push(json);
     lastWidgetPayload.current = json;
-  }, [bundle, estimated, place, places, lang, prefs.temp, ui.dir, here, herePack, widgetForecastRevision]);
+  }, [bundle, estimated, place, places, lang, prefs.temp, prefs.wind, ui.dir, here, herePack, widgetForecastRevision]);
 
   useEffect(() => {
     if (hydrated) androidWidget()?.configureRefresh?.(prefs.refreshMin, prefs.wifiOnly);

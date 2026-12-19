@@ -1,1 +1,1 @@
-MyWeather and its widget show the latest temperature and update time for the same location. The widget refreshes in the background using your refresh interval and Wi-Fi preference, and keeps the latest reading when offline.
+Three new widget forecast layouts adapt to widget size. Faster location names on refresh and improved display on Android 15 and 16.

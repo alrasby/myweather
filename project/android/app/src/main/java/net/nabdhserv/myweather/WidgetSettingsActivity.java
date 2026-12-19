@@ -40,6 +40,7 @@ public class WidgetSettingsActivity extends AppCompatActivity {
     private int font;
     private boolean dark;
     private boolean clock;
+    private boolean forecast;
     private boolean twelveHour;
     private String placeId = "";
     private LinearLayout cities;
@@ -83,6 +84,7 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         strength = Math.max(0, Math.min(100, sp.getInt(WeatherWidget.KEY_STRENGTH, 75)));
         dark = sp.getBoolean(WeatherWidget.KEY_DARK, false);
         clock = sp.getBoolean(WeatherWidget.KEY_CLOCK, false);
+        forecast = sp.getBoolean(WeatherWidget.forecastKey(widgetId), sp.getBoolean(WeatherWidget.forecastKey(-1), false));
         twelveHour = WeatherWidget.uses12Hour(sp, widgetId);
         placeId = sp.getString(WeatherWidget.KEY_PLACE, "");
 
@@ -188,13 +190,16 @@ public class WidgetSettingsActivity extends AppCompatActivity {
             @Override public void onStopTrackingTouch(SeekBar seekBar) { save(); }
         });
         findViewById(R.id.styleWeather).setOnClickListener(v -> {
+            forecast = false;
             clock = false;
             save();
         });
         findViewById(R.id.styleClock).setOnClickListener(v -> {
+            forecast = false;
             clock = true;
             save();
         });
+        findViewById(R.id.styleForecast).setOnClickListener(v -> { forecast = true; save(); });
         findViewById(R.id.clock12).setOnClickListener(v -> saveClockFormat(true));
         findViewById(R.id.clock24).setOnClickListener(v -> saveClockFormat(false));
         findViewById(R.id.done).setOnClickListener(v -> finishOk());
@@ -238,6 +243,20 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         previewScheduled = false;
         if (preview.getWidth() == 0 || preview.getHeight() == 0) return;
         float density = getResources().getDisplayMetrics().density;
+        if (forecast) {
+            int width = Math.round(preview.getWidth() / density);
+            int height = Math.round(preview.getHeight() / density);
+            var appearance = new WeatherWidget.WidgetAppearance(true, clock, twelveHour, font, dark,
+                tint, tone, strength, alpha, placeId);
+            View forecastPreview = WidgetForecast.render(this, width, height, appearance).apply(this, preview);
+            preview.removeAllViews();
+            preview.addView(forecastPreview);
+            return;
+        }
+        if (preview.findViewById(R.id.clock) == null) {
+            preview.removeAllViews();
+            getLayoutInflater().inflate(R.layout.widget_4x2_clock, preview, true);
+        }
         SharedPreferences prefs = WeatherWidget.prefs(this);
         JSONObject payload = WeatherWidget.readPayload(prefs);
         JSONObject data = WeatherWidget.pickCity(payload, placeId);
@@ -304,13 +323,14 @@ public class WidgetSettingsActivity extends AppCompatActivity {
     }
 
     private void paintChips() {
-        findViewById(R.id.clockOptions).setVisibility(clock ? View.VISIBLE : View.GONE);
+        findViewById(R.id.clockOptions).setVisibility(clock && !forecast ? View.VISIBLE : View.GONE);
         chip(R.id.clock12, twelveHour);
         chip(R.id.clock24, !twelveHour);
         chip(R.id.light, !dark);
         chip(R.id.dark, dark);
-        chip(R.id.styleWeather, !clock);
-        chip(R.id.styleClock, clock);
+        chip(R.id.styleWeather, !clock && !forecast);
+        chip(R.id.styleClock, clock && !forecast);
+        chip(R.id.styleForecast, forecast);
         tintChip(R.id.tintAdaptive, "adaptive");
         tintChip(R.id.tintWhite, "white");
         tintChip(R.id.tintBlack, "black");
@@ -366,6 +386,7 @@ public class WidgetSettingsActivity extends AppCompatActivity {
             .putInt(WeatherWidget.KEY_STRENGTH, strength)
             .putBoolean(WeatherWidget.KEY_DARK, dark)
             .putBoolean(WeatherWidget.KEY_CLOCK, clock)
+            .putBoolean(WeatherWidget.forecastKey(widgetId), forecast)
             .putString(WeatherWidget.KEY_PLACE, placeId == null ? "" : placeId)
             .commit();
         paintChips();

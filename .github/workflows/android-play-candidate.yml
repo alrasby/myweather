@@ -29,7 +29,7 @@ on:
 
 permissions:
   contents: read
-  actions: read # download the pinned same-repository build98 upgrade baseline
+  actions: read # download the pinned same-repository build99 upgrade baseline
 
 concurrency:
   group: myweather-play-candidate-${{ github.ref }}
@@ -128,29 +128,29 @@ jobs:
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK" > /tmp/myweather-apk-certificate.txt
           grep -qi "$EXPECTED" /tmp/myweather-apk-certificate.txt
           BADGING="$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK")"
-          printf '%s\n' "$BADGING" | grep -F "name='net.nabdhserv.myweather' versionCode='99' versionName='1.0.0'"
+          printf '%s\n' "$BADGING" | grep -F "name='net.nabdhserv.myweather' versionCode='100' versionName='1.0.0'"
           printf '%s\n' "$BADGING" | grep -F "targetSdkVersion:'36'"
           "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 -v 4 "$APK" >/dev/null
           mkdir -p app/build/outputs/play-candidate
-          cp "$AAB" app/build/outputs/play-candidate/MyWeather-1.0.0-build99-upload.aab
-          cp "$APK" app/build/outputs/play-candidate/MyWeather-1.0.0-build99.apk
+          cp "$AAB" app/build/outputs/play-candidate/MyWeather-1.0.0-build100-upload.aab
+          cp "$APK" app/build/outputs/play-candidate/MyWeather-1.0.0-build100.apk
           (
             cd app/build/outputs/play-candidate
             sha256sum *.aab *.apk > SHA256SUMS.txt
-            printf 'GitHub SHA: %s\npackage: net.nabdhserv.myweather\nversion: 1.0.0\nversionCode: 99\ntargetSdk: 36\nAAB+APK signer SHA256: %s\nPyFES: EOT20 managed HTTPS gateway\nPlay upload: not automatic\n' "$GITHUB_SHA" "$EXPECTED" > RELEASE_INFO.txt
+            printf 'GitHub SHA: %s\npackage: net.nabdhserv.myweather\nversion: 1.0.0\nversionCode: 100\ntargetSdk: 36\nAAB+APK signer SHA256: %s\nPyFES: EOT20 managed HTTPS gateway\nPlay upload: not automatic\n' "$GITHUB_SHA" "$EXPECTED" > RELEASE_INFO.txt
           )
-      - name: Download verified build 98 upgrade baseline
+      - name: Download verified build 99 upgrade baseline
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api repos/alrasby/myweather/actions/artifacts/17202217181/zip > /tmp/myweather98.zip
-          echo '6304b3736ce115cf68e77c0321999c8826e447425bc221621bf476e239a01249  /tmp/myweather98.zip' | sha256sum -c -
-          mkdir -p /tmp/myweather98
-          unzip -q /tmp/myweather98.zip -d /tmp/myweather98
-          (cd /tmp/myweather98 && sha256sum -c SHA256SUMS.txt)
+          gh api repos/alrasby/myweather/actions/artifacts/17239059217/zip > /tmp/myweather99.zip
+          echo 'e6e315f53d2faef04f7a0b5b6229c93c135e340a07dc7dea277e4102a7798c1d  /tmp/myweather99.zip' | sha256sum -c -
+          mkdir -p /tmp/myweather99
+          unzip -q /tmp/myweather99.zip -d /tmp/myweather99
+          (cd /tmp/myweather99 && sha256sum -c SHA256SUMS.txt)
       - name: Verify release manifest and native security flags
         run: |
-          APK=project/android/app/build/outputs/play-candidate/MyWeather-1.0.0-build99.apk
+          APK=project/android/app/build/outputs/play-candidate/MyWeather-1.0.0-build100.apk
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" > /tmp/release-badging.txt
           ! grep -q application-debuggable /tmp/release-badging.txt
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump xmltree "$APK" AndroidManifest.xml > /tmp/release-manifest.txt
@@ -182,7 +182,7 @@ jobs:
           cores: 2
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
-            adb install project/android/app/build/outputs/play-candidate/MyWeather-1.0.0-build99.apk
+            adb install project/android/app/build/outputs/play-candidate/MyWeather-1.0.0-build100.apk
             python3 project/scripts/widget-device-audit.py
       - name: Exercise exact signed APK and widget on Android 15
         uses: reactivecircus/android-emulator-runner@v2
@@ -195,9 +195,9 @@ jobs:
           cores: 2
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
-            adb install project/android/app/build/outputs/play-candidate/MyWeather-1.0.0-build99.apk
+            adb install project/android/app/build/outputs/play-candidate/MyWeather-1.0.0-build100.apk
             python3 project/scripts/widget-device-audit.py
-      - name: Exercise exact signed APK and update from build 98
+      - name: Exercise exact signed APK and update from build 99
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -208,12 +208,12 @@ jobs:
           cores: 2
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
-            python3 project/scripts/release-device-audit.py /tmp/myweather98/MyWeather-1.0.0-build98.apk project/android/app/build/outputs/play-candidate/MyWeather-1.0.0-build99.apk
+            python3 project/scripts/release-device-audit.py /tmp/myweather99/MyWeather-1.0.0-build99.apk project/android/app/build/outputs/play-candidate/MyWeather-1.0.0-build100.apk
       - name: Save release audit evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: MyWeather-Release99-Audit
+          name: MyWeather-Release100-Audit
           path: |
             release-device-audit/
             /tmp/release-manifest.txt
@@ -223,7 +223,7 @@ jobs:
       - name: Save private testing artifacts (does not publish to Google Play)
         uses: actions/upload-artifact@v4
         with:
-          name: MyWeather-PlayCandidate-1.0.0-Build99
+          name: MyWeather-PlayCandidate-1.0.0-Build100
           path: project/android/app/build/outputs/play-candidate/
           if-no-files-found: error
           retention-days: 30
@@ -242,9 +242,9 @@ jobs:
         with:
           serviceAccountJsonPlainText: ${{ secrets.MYWEATHER_GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: net.nabdhserv.myweather
-          releaseFiles: project/android/app/build/outputs/play-candidate/MyWeather-1.0.0-build99-upload.aab
+          releaseFiles: project/android/app/build/outputs/play-candidate/MyWeather-1.0.0-build100-upload.aab
           tracks: internal
           status: draft
-          releaseName: MyWeather 1.0.0 (Build 99)
+          releaseName: MyWeather 1.0.0 (Build 100)
           changesNotSentForReview: true
           whatsNewDirectory: project/distribution/whatsnew

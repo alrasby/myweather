@@ -98,6 +98,11 @@
                     android:textColor="#142D40"
                     android:textSize="14sp" />
             </LinearLayout>
+            <TextView android:id="@+id/styleForecast"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="6dp" android:minHeight="48dp" android:gravity="center"
+                android:focusable="true" android:background="@drawable/widget_chip"
+                android:text="@string/widget_style_forecast" android:textSize="14sp" />
             <LinearLayout
                 android:id="@+id/clockOptions"
                 android:layout_width="match_parent"

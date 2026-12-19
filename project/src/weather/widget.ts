@@ -1,8 +1,8 @@
 import { readCacheFile } from "@/weather/api";
-import { formatDayLabel, formatTemp, placeTitle } from "@/weather/format";
+import { dayKey, formatDayLabel, formatPercent, formatTemp, formatWind, placeTitle } from "@/weather/format";
 import { t, weatherKey } from "@/weather/i18n";
 import { localeFor } from "@/weather/locale";
-import type { Lang, Place, TempUnit, WeatherBundle } from "@/weather/types";
+import type { Lang, Place, TempUnit, WeatherBundle, WindUnit } from "@/weather/types";
 
 export function widgetIcon(code: number, isDay = true): string {
   if (code === 0) return isDay ? "sun" : "moon";
@@ -14,11 +14,42 @@ export function widgetIcon(code: number, isDay = true): string {
   return "cloud";
 }
 
-function citySnap(bundle: WeatherBundle, place: Place, lang: Lang, unit: TempUnit) {
+function citySnap(bundle: WeatherBundle, place: Place, lang: Lang, unit: TempUnit, windUnit: WindUnit) {
   const now = Date.now();
   const hi = formatTemp(bundle.daily[0]?.tmax ?? bundle.current.temp, unit, lang);
   const lo = formatTemp(bundle.daily[0]?.tmin ?? bundle.current.temp, unit, lang);
+  const locale = localeFor(lang);
+  const timeZone = bundle.timezone;
+  const format = (ms: number, options: Intl.DateTimeFormatOptions) =>
+    Number.isFinite(ms) && ms > 0 ? new Intl.DateTimeFormat(locale, { timeZone, ...options }).format(ms) : "—";
+  const time = (ms: number) => format(ms, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const today = dayKey(now, timeZone);
+  const daily = bundle.daily.filter((day) => dayKey(day.t, timeZone) >= today);
+  const solar = daily[0];
+  const daylight = solar && solar.sunrise > 0 && solar.sunset > solar.sunrise
+    ? Math.round((solar.sunset - solar.sunrise) / 60_000) : null;
+  const detail = lang.toLowerCase().split("-")[0] === "ar";
   return {
+    snapshotDateKey: today,
+    dateLabel: format(now, { weekday: "long", month: "long", day: "numeric" }),
+    conditionsLabel: detail
+      ? `الرطوبة ${formatPercent(bundle.current.humidity, lang)} · الرياح ${formatWind(bundle.current.wind, windUnit, lang)}`
+      : `Humidity ${formatPercent(bundle.current.humidity, lang)} · Wind ${formatWind(bundle.current.wind, windUnit, lang)}`,
+    sunLabel: detail ? `الشروق ${time(solar?.sunrise ?? 0)} · الغروب ${time(solar?.sunset ?? 0)}`
+      : `Sunrise ${time(solar?.sunrise ?? 0)} · Sunset ${time(solar?.sunset ?? 0)}`,
+    extraLabel: (detail ? `الإحساس ${formatTemp(bundle.current.feels, unit, lang)}`
+      : `Feels like ${formatTemp(bundle.current.feels, unit, lang)}`)
+      + (daylight === null ? "" : ` · ${detail ? "مدة النهار" : "Daylight"} ${Math.floor(daylight / 60)}:${String(daylight % 60).padStart(2, "0")}`),
+    forecast: daily.slice(0, 6).map((day) => ({
+      weekday: format(day.t, { weekday: "long" }),
+      short: format(day.t, { weekday: "narrow" }),
+      date: format(day.t, { day: "numeric" }),
+      today: dayKey(day.t, timeZone) === today,
+      high: formatTemp(day.tmax, unit, lang),
+      low: formatTemp(day.tmin, unit, lang),
+      icon: widgetIcon(day.code, true),
+      dateKey: dayKey(day.t, timeZone),
+    })),
     id: place.id,
     locationId: place.id,
     lat: place.lat,
@@ -49,6 +80,7 @@ export function widgetPayload(
   unit: TempUnit,
   rtl: boolean,
   here: { place: Place; bundle: WeatherBundle } | null,
+  windUnit: WindUnit = "kmh",
 ) {
   const entries = readCacheFile().entries;
   const list = places.length ? places : [place];
@@ -57,10 +89,10 @@ export function widgetPayload(
     if (!source) {
       return { id: item.id, city: placeTitle(item, lang), temp: "--°", condition: "", hilo: "", icon: "cloud", days: [] };
     }
-    return citySnap(source, item, lang, unit);
+    return citySnap(source, item, lang, unit, windUnit);
   });
-  const hereSnap = here ? { ...citySnap(here.bundle, here.place, lang, unit), id: WIDGET_HERE } : null;
-  return { ...citySnap(bundle, place, lang, unit), rtl, unit, locale: localeFor(lang), cities, here: hereSnap };
+  const hereSnap = here ? { ...citySnap(here.bundle, here.place, lang, unit, windUnit), id: WIDGET_HERE } : null;
+  return { ...citySnap(bundle, place, lang, unit, windUnit), rtl, unit, locale: localeFor(lang), cities, here: hereSnap };
 }
 
 export function sharedTemperature(bundle: WeatherBundle, place: Place, nativeReading?: string) {
