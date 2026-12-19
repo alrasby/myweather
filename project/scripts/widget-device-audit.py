@@ -92,6 +92,9 @@ try:
     screenshot('widget-24-hour')
     tap('Configure widget')
     tap('Forecast', scroll=True)
+    wait_for(lambda n: n.get('resource-id') == f'{app}:id/forecast_high'
+             and re.search(r'\d+°', n.get('text', '')), 'forecast settings preview', scroll=True)
+    screenshot('widget-forecast-settings')
     tap('Done', scroll=True)
     for label, expected_id in [('strip', 'forecast_temp'), ('compact', 'forecast_low'),
                                ('detail', 'forecast_conditions')]:

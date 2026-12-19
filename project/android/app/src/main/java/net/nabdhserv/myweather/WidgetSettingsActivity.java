@@ -248,7 +248,11 @@ public class WidgetSettingsActivity extends AppCompatActivity {
             int height = Math.round(preview.getHeight() / density);
             var appearance = new WeatherWidget.WidgetAppearance(true, clock, twelveHour, font, dark,
                 tint, tone, strength, alpha, placeId);
-            View forecastPreview = WidgetForecast.render(this, width, height, appearance).apply(this, preview);
+            // AppCompat's activity inflater replaces framework views with subclasses
+            // that lack RemoteViews annotations on their overridden methods.
+            Context frameworkContext = getApplicationContext();
+            View forecastPreview = WidgetForecast.render(this, width, height, appearance)
+                .apply(frameworkContext, preview);
             preview.removeAllViews();
             preview.addView(forecastPreview);
             return;
