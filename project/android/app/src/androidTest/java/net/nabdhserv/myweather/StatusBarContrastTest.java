@@ -64,7 +64,7 @@ public class StatusBarContrastTest {
             for (int tab : new int[] {0, 2, 1}) {
                 evaluate("setTimeout(()=>document.querySelectorAll('.wx-bottom-nav button')[" + tab + "].click(),0);true");
                 String surface = tab == 0 ? ".wx-home" : tab == 2 ? ".wx-settings" : ".map-stage";
-                awaitScript("!!document.querySelector('" + surface + "') && getComputedStyle(document.querySelector('.wx-status-scrim')).height!=='0px'");
+                awaitScript("!!document.querySelector('" + surface + "')");
                 instrumentation.runOnMainSync(() -> {
                     assertFalse("Dark icons disappear on the dark sky surface",
                         WindowCompat.getInsetsController(activity.getWindow(), activity.getWindow().getDecorView()).isAppearanceLightStatusBars());
@@ -77,9 +77,19 @@ public class StatusBarContrastTest {
                 assertEquals("rgb(12, 20, 36)", box.getString(3));
                 assertEquals("none", box.getString(4));
                 AtomicReference<Integer> nativeTop = new AtomicReference<>(0);
-                instrumentation.runOnMainSync(() -> nativeTop.set(ViewCompat.getRootWindowInsets(activity.getWindow().getDecorView()).getInsets(WindowInsetsCompat.Type.statusBars()).top));
-                assertEquals("Backdrop must cover exactly the status area",
-                    nativeTop.get().doubleValue(), box.getDouble(1) * box.getDouble(2), 2.0);
+                AtomicReference<Integer> decorPadding = new AtomicReference<>(0);
+                instrumentation.runOnMainSync(() -> {
+                    android.view.View decor = activity.getWindow().getDecorView();
+                    nativeTop.set(ViewCompat.getRootWindowInsets(decor)
+                        .getInsets(WindowInsetsCompat.Type.statusBars()).top);
+                    decorPadding.set(decor.getPaddingTop());
+                });
+                // Capacitor reserves native space on older WebViews and passes
+                // the inset through to CSS on WebViews with safe-area support.
+                assertTrue("The emulator must report a status-bar inset", nativeTop.get() > 0);
+                assertEquals("Native and CSS insets must cover the status area exactly once",
+                    nativeTop.get().doubleValue(),
+                    decorPadding.get() + box.getDouble(1) * box.getDouble(2), 2.0);
                 instrumentation.waitForIdleSync();
                 SystemClock.sleep(500); // Let WebView commit the selected tab before capturing pixels.
                 Bitmap image = instrumentation.getUiAutomation().takeScreenshot();
