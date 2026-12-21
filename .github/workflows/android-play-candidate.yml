@@ -56,13 +56,13 @@ jobs:
             [[ "$GITHUB_REF" == refs/heads/main && "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ && "$EXPECTED_SHA" == "$GITHUB_SHA" ]] ||
               { echo "::error::Approved revision is no longer main; request again"; exit 1; }
           fi
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: '22'
           cache: npm
           cache-dependency-path: project/package-lock.json
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6.3.0
         with:
           distribution: temurin
           java-version: '21'
@@ -172,7 +172,7 @@ jobs:
         run: |
           if [ -e /dev/kvm ]; then sudo chmod 666 /dev/kvm; fi
       - name: Exercise exact signed APK and widget on Android 16
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@v2.38.0
         with:
           api-level: 36
           target: default
@@ -185,7 +185,7 @@ jobs:
             adb install project/android/app/build/outputs/play-candidate/MyWeather-1.0.0-build100.apk
             python3 project/scripts/widget-device-audit.py
       - name: Exercise exact signed APK and widget on Android 15
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@v2.38.0
         with:
           api-level: 35
           target: default
@@ -198,7 +198,7 @@ jobs:
             adb install project/android/app/build/outputs/play-candidate/MyWeather-1.0.0-build100.apk
             python3 project/scripts/widget-device-audit.py
       - name: Exercise exact signed APK and update from build 99
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@v2.38.0
         with:
           api-level: 34
           target: default
@@ -211,7 +211,7 @@ jobs:
             python3 project/scripts/release-device-audit.py /tmp/myweather99/MyWeather-1.0.0-build99.apk project/android/app/build/outputs/play-candidate/MyWeather-1.0.0-build100.apk
       - name: Save release audit evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: MyWeather-Release100-Audit
           path: |
@@ -221,7 +221,7 @@ jobs:
             project/android/app/build/outputs/mapping/release/mapping.txt
           retention-days: 30
       - name: Save private testing artifacts (does not publish to Google Play)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: MyWeather-PlayCandidate-1.0.0-Build100
           path: project/android/app/build/outputs/play-candidate/
@@ -238,7 +238,7 @@ jobs:
           fi
       - name: Create Google Play INTERNAL testing DRAFT only (never production)
         if: github.event_name == 'workflow_dispatch' && inputs.upload_internal_draft
-        uses: r0adkll/upload-google-play@v1.1.4
+        uses: r0adkll/upload-google-play@v1.1.5
         with:
           serviceAccountJsonPlainText: ${{ secrets.MYWEATHER_GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: net.nabdhserv.myweather
