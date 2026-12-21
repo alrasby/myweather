@@ -19,17 +19,17 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
       - name: Check source and release identity
         run: node scripts/verify-import.mjs
       - name: Validate Google Play build identity, API 36, and source-pilot isolation
         run: node project/scripts/verify-play-candidate.mjs
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: '22'
           cache: npm
           cache-dependency-path: project/package-lock.json
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6.3.0
         with:
           distribution: temurin
           java-version: '21'
@@ -99,7 +99,7 @@ jobs:
           node scripts/sky-visual-qa.mjs
       - name: Upload sky rendering evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: MyWeather-Sky-Visual-QA
           path: project/sky-qa/
@@ -163,7 +163,7 @@ jobs:
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | head -1 | grep "name='net.nabdhserv.myweather' versionCode='98' versionName='1.0.0'"
           "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 -v 4 "$APK"
           cp "$APK" app/build/outputs/apk/release/MyWeather.apk
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         if: success() && (((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main') || ((github.event_name == 'pull_request' && github.event.pull_request.number == 77 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'fix/ux-stability-no-design-20261112') || ((github.event_name == 'pull_request' && github.event.pull_request.number == 78 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/android-auto-weather-20261112') || ((github.event_name == 'push' && github.ref == 'refs/heads/feature/android-auto-weather-20261112') || ((github.event_name == 'push' && github.ref == 'refs/heads/perf/spatial-engine-diagnostics-20261112') || ((github.event_name == 'push' && github.ref == 'refs/heads/fix/home-sky-gps-spatial-playback-20261112') || ((github.event_name == 'push' && github.ref == 'refs/heads/fix/map-render-source-coherence-20261112') || ((github.event_name == 'push' && github.ref == 'refs/heads/fix/map-particle-coverage-precip-fidelity-20261112') || ((github.event_name == 'push' && github.ref == 'refs/heads/fix/map-gentle-tiles-efficient-viewport-20261112') || ((github.event_name == 'push' && github.ref == 'refs/heads/fix/map-final-zoom-label-loading-20261112') || (github.event_name == 'push' && github.ref == 'refs/heads/fix/cloud-unification-and-weather-tile-consistency-20261112'))))))))))) || (github.event_name == 'push' && github.ref == 'refs/heads/fix/hero-precipitation-and-spatial-coverage-20261112') || (github.event_name == 'push' && github.ref == 'refs/heads/feature/ready-weather-tiles-smart-pipeline-20261113') || (success() && github.event_name == 'pull_request' && github.event.pull_request.number == 89 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/ready-weather-tiles-smart-pipeline-20261113') || (success() && (github.event_name == 'pull_request' && github.event.pull_request.number == 90 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/ecmwf-offdevice-qa-hardening-20261114')) || (success() && (github.event_name == 'pull_request' && github.event.pull_request.number == 91 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/design-weather-release-quality-gate-20261115')) || (success() && (github.event_name == 'pull_request' && github.event.pull_request.number == 92 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/calm-glass-compact-settings-fast-city-search-20261115')) || (success() && (github.event_name == 'pull_request' && github.event.pull_request.number == 93 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/production-geocoder-ecmwf-startup-resource-safety-20261115') || (github.event_name == 'pull_request' && github.event.pull_request.number == 94 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/myweather10-viewport-release-gates-20261115') || (github.event_name == 'pull_request' && github.event.pull_request.number == 95 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/myweather10-rain-map-firstpaint-20261115') || (github.event_name == 'pull_request' && github.event.pull_request.number == 96 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'fix/myweather10-ecmwf-clock-audit-20261115') || (github.event_name == 'pull_request' && github.event.pull_request.number == 97 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'qa/myweather-final-source-acceptance-20261115'))
         with:
           name: MyWeather

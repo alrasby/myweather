@@ -17,6 +17,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
       - name: Verify real Railway index and live city responses (no mocks)
         run: python3 project/scripts/geocoder-live-smoke.py

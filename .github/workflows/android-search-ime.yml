@@ -20,13 +20,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: '22'
           cache: npm
           cache-dependency-path: project/package-lock.json
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6.3.0
         with:
           distribution: temurin
           java-version: '21'
@@ -47,7 +47,7 @@ jobs:
         run: |
           if [ -e /dev/kvm ]; then sudo chmod 666 /dev/kvm; fi
       - name: Verify native city input and status-bar contrast in both device themes
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@v2.38.0
         with:
           api-level: 34
           target: default
@@ -69,7 +69,7 @@ jobs:
             adb logcat -d -v threadtime > native-status-dark-logcat.txt
             adb pull /sdcard/Android/data/net.nabdhserv.myweather/files/statusbar-qa native-statusbar-evidence
             grep -F 'OK (1 test)' native-status-dark-result.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
           name: native-city-search-ime-evidence
