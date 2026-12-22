@@ -1,8 +1,9 @@
 import { TemperatureAnniversary } from "@/components/weather/TemperatureAnniversary";
 import { previousYearDate } from "@/weather/temperatureAnniversary";
-import { sharedTemperature } from "@/weather/widget";
+import { todayForecast } from "@/weather/todayForecast";
+import { readWidgetTemperature, sharedTemperature, subscribeWidgetTemperature } from "@/weather/widget";
 import { ChevronDown, MapPin, SunMedium, Sunrise, Sunset, Thermometer, Umbrella, Wind, X } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { DetailCards, QiblaCard } from "@/components/weather/SkyCards";
 import { citySwipeOrder, citySwipeTarget } from "@/weather/citySwipe";
 import { useDeviceCompass } from "@/weather/deviceHeading";
@@ -27,7 +28,7 @@ import { lookupPlace } from "@/weather/placeLookup";
 import { pinWeatherAlerts } from "@/weather/pinnedAlerts";
 import { suppressCityOnRefresh, visibleWeatherNotices } from "@/weather/alertVisibility";
 import { activePlace, useWeather } from "@/weather/store";
-import type { DayPoint, HourPoint, Lang, QuietHours, WeatherBundle } from "@/weather/types";
+import type { DayPoint, HourPoint, Lang, Prefs, QuietHours, WeatherBundle } from "@/weather/types";
 
 export function HomeScreen({ lang, onOpenPlaces }: { lang: Lang; onOpenPlaces: () => void }) {
   const places = useWeather((s) => s.places);
@@ -53,10 +54,8 @@ export function HomeScreen({ lang, onOpenPlaces }: { lang: Lang; onOpenPlaces: (
   const todayDate = bundle && today ? dayKey(today.t, bundle.timezone) : "";
   const anniversary = bundle && todayDate && todayDate === dayKey(Date.now(), bundle.timezone)
     ? previousYearDate(todayDate) : null;
-  const nativeWidget = (typeof window === "undefined" ? undefined : (window as Window & {
-    AndroidWidget?: { backgroundTemperature?: () => string };
-  }).AndroidWidget);
-  const temperature = bundle && sharedTemperature(bundle, place, nativeWidget?.backgroundTemperature?.());
+  const widgetReading = useSyncExternalStore(subscribeWidgetTemperature, readWidgetTemperature, () => undefined);
+  const temperature = bundle && sharedTemperature(bundle, place, widgetReading);
   const temperatureTime = temperature && Number.isFinite(temperature.updatedAt)
     ? new Intl.DateTimeFormat("en-GB", {
         timeZone: bundle?.timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23",
@@ -126,6 +125,11 @@ export function HomeScreen({ lang, onOpenPlaces }: { lang: Lang; onOpenPlaces: (
     }
   });
   const now = Date.now();
+  const minute = Math.floor(now / 60_000) * 60_000;
+  const forecastSummary = useMemo(
+    () => bundle && !estimated && !stale ? todayForecast(bundle, minute) : null,
+    [bundle, estimated, stale, minute],
+  );
 
   const locateCompass = () => {
     if (compassLocating) return;
@@ -405,6 +409,14 @@ export function HomeScreen({ lang, onOpenPlaces }: { lang: Lang; onOpenPlaces: (
             </div>
           </div>
 
+          {forecastSummary && bundle && (
+            <p className="wx-card mt-3 px-3 py-2.5 text-sm leading-relaxed text-fg">
+              <span className="font-semibold">{lang === "ar" ? "ملخص اليوم" : "Today’s outlook"}</span>
+              {" · "}
+              <TodayForecastText summary={forecastSummary} timezone={bundle.timezone} lang={lang} prefs={prefs} />
+            </p>
+          )}
+
           {prefs.showTemperatureComparison && anniversary && !estimated && !stale && today && Number.isFinite(today.tmax) && (
             <TemperatureAnniversary latitude={place.lat} longitude={place.lon}
               timezone={bundle.timezone} date={anniversary} high={today.tmax} unit={prefs.temp} lang={lang}
@@ -470,6 +482,31 @@ export function HomeScreen({ lang, onOpenPlaces }: { lang: Lang; onOpenPlaces: (
       ) : null}
     </div>
   );
+}
+
+function TodayForecastText({ summary, timezone, lang, prefs }: {
+  summary: NonNullable<ReturnType<typeof todayForecast>>;
+  timezone: string;
+  lang: Lang;
+  prefs: Pick<Prefs, "temp" | "wind">;
+}) {
+  if (summary.kind === "daily") {
+    return <>{t(lang, weatherKey(summary.code))} · {lang === "ar" ? "العظمى" : "High"} <bdi>{formatTemp(summary.high, prefs.temp, lang)}</bdi></>;
+  }
+
+  const time = <bdi>{formatHour24(summary.time, timezone)}</bdi>;
+  if (summary.kind === "gust") {
+    const speed = <bdi>{formatWind(summary.speed, prefs.wind, lang)}</bdi>;
+    return lang === "ar" ? <>هبّات تصل إلى {speed} قرب {time}</> : <>Gusts up to {speed} around {time}</>;
+  }
+
+  const weather = {
+    ar: { rain: "أمطار متوقعة", snow: "ثلوج متوقعة", storm: "عواصف رعدية متوقعة" },
+    en: { rain: "Rain expected", snow: "Snow expected", storm: "Thunderstorms expected" },
+  };
+  return lang === "ar"
+    ? <>{weather.ar[summary.kind]} قرب {time}</>
+    : <>{weather.en[summary.kind]} around {time}</>;
 }
 
 function TemperatureUpdateNotice({ time, lang }: { time: string; lang: Lang }) {

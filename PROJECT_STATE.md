@@ -637,3 +637,13 @@ under Settings > Appearance to restore the card. The temperature update line
 automatically hides five seconds after display. The comparison still uses
 daily highs and skips the archive request while the card is disabled.
 This follow-up is separate from the previously signed Build 101 package.
+
+### Today’s outlook and widget reading on resume
+Home summarizes the remaining local day from the selected city's real forecast:
+the next precipitating hour, a strong gust, or the daily conditions and high.
+The existing widget bridge still publishes the refreshed forecast snapshot;
+Home also rereads the native temperature snapshot on visibility/focus changes
+and keeps the existing location and freshness comparisons. Launcher/device
+verification belongs to the next Android build.
+Chromium with controlled forecasts and an Android bridge mock verified the
+summary, pull-to-refresh publication, and resume-time temperature and timestamp.
