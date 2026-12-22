@@ -12,3 +12,7 @@ Preferred Codex model: GPT-6.2 Sol, Medium reasoning, Standard speed; select it 
 - Arabic/English and RTL, accessibility, device diversity, performance and privacy remain release requirements where affected. Avoid ADB-dependent instructions for ordinary end users.
 
 Use project/ for the Android/Capacitor application. Preserve working weather providers, map layers, time/location handling and adaptive icon identity. Read docs/DEVELOPMENT.md for current build commands.
+
+## Nabdh Resource-Efficient Engineering (NREE)
+
+Follow the owner-approved [NREE standard](.github/NREE.md) for CI, testing, build, signing, upgrade, release, and cost optimization. Preserve all project-specific acceptance gates. Do not change billing or remove required checks to reduce consumption.

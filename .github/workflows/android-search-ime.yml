@@ -13,8 +13,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: native-city-ime-${{ github.ref }}
-  cancel-in-progress: true
+  group: native-city-ime-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   composing-city-names:
     runs-on: ubuntu-latest

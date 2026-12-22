@@ -7,10 +7,9 @@ on:
 permissions:
   contents: read
 concurrency:
-  # Keep the isolated tester RC independent of an orphaned pre-RC runner.
-  # All other PRs/branches retain their original cancellation group.
-  group: ${{ github.event.pull_request.number == 90 && format('android-qa-basemap-{0}', github.ref) || format('android-{0}-{1}', github.workflow, github.ref) }}
-  cancel-in-progress: true
+  # Preserve the isolated PR 90 group; cancel only superseded PR verification.
+  group: ${{ github.event_name == 'pull_request' && (github.event.pull_request.number == 90 && format('android-qa-basemap-{0}', github.ref) || format('android-{0}-{1}', github.workflow, github.ref)) || format('android-{0}-run-{1}', github.workflow, github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   android:
     runs-on: ubuntu-latest
