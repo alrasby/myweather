@@ -73,8 +73,10 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void applyStatusBarContrast() {
-        // The WebView paints a dark status-only backdrop on every tab.
-        // Icon contrast must follow that surface, not the phone's day/night theme.
+        // Capacitor paints the status area natively on WebViews without
+        // viewport-fit safe-area support, and via CSS on newer WebViews.
+        // Both paths need the same dark backdrop and light icons.
+        getWindow().getDecorView().setBackgroundColor(0xFF0C1424);
         WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView())
             .setAppearanceLightStatusBars(false);
     }

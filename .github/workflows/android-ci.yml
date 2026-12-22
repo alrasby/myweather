@@ -7,10 +7,9 @@ on:
 permissions:
   contents: read
 concurrency:
-  # Keep the isolated tester RC independent of an orphaned pre-RC runner.
-  # All other PRs/branches retain their original cancellation group.
-  group: ${{ github.event.pull_request.number == 90 && format('android-qa-basemap-{0}', github.ref) || format('android-{0}-{1}', github.workflow, github.ref) }}
-  cancel-in-progress: true
+  # Preserve the isolated PR 90 group; cancel only superseded PR verification.
+  group: ${{ github.event_name == 'pull_request' && (github.event.pull_request.number == 90 && format('android-qa-basemap-{0}', github.ref) || format('android-{0}-{1}', github.workflow, github.ref)) || format('android-{0}-run-{1}', github.workflow, github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   android:
     runs-on: ubuntu-latest
@@ -160,7 +159,7 @@ jobs:
           test -s "$APK"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK" | tee /tmp/myweather-apksigner.txt
           grep -qi '3beb5ef19402c3411be1ad094a9f51fea80d3a35e5b92971b47f5f84169a0e91' /tmp/myweather-apksigner.txt
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | head -1 | grep "name='net.nabdhserv.myweather' versionCode='98' versionName='1.0.0'"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | head -1 | grep "name='net.nabdhserv.myweather' versionCode='100' versionName='1.0.0'"
           "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 -v 4 "$APK"
           cp "$APK" app/build/outputs/apk/release/MyWeather.apk
       - uses: actions/upload-artifact@v4
