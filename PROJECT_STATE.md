@@ -628,3 +628,10 @@ contrast fixes, locked npm updates and CI changes from PR 138. It adds a
 home-screen comparison between the selected city's forecast daily maximum
 and the archived maximum for the same calendar date one year earlier.
 The CI upgrade audit uses the signed Build 100 candidate artifact as baseline.
+
+### Temperature comparison card copy and dismissal
+The Home card uses simpler comparison copy, removes the visible provider
+label, and offers an accessible close button at the physical top left in
+Arabic and English. Dismissal is local to the mounted card and keyed to the
+location and date. The daily-high comparison and data request are unchanged.
+This follow-up is separate from the previously signed Build 101 package.
