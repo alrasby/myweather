@@ -621,3 +621,10 @@ Build 99 (1.0.0) was accepted as an Alpha draft after signed CI run 50325073947.
 The next candidate preserves versionName 1.0.0 and adds an optional forecast
 widget with compact, horizontal, and detailed layouts. Signed device evidence
 and Play Console acceptance for build 100 are pending.
+
+## Build 101 candidate
+Build 101 (1.0.0) is based on main commit 1062f7f, carrying the status-bar
+contrast fixes, locked npm updates and CI changes from PR 138. It adds a
+home-screen comparison between the selected city's forecast daily maximum
+and the archived maximum for the same calendar date one year earlier.
+The CI upgrade audit uses the signed Build 100 candidate artifact as baseline.

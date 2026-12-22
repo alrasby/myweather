@@ -1,3 +1,5 @@
+import { TemperatureAnniversary } from "@/components/weather/TemperatureAnniversary";
+import { previousYearDate } from "@/weather/temperatureAnniversary";
 import { sharedTemperature } from "@/weather/widget";
 import { ChevronDown, MapPin, SunMedium, Sunrise, Sunset, Thermometer, Umbrella, Wind, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -46,6 +48,10 @@ export function HomeScreen({ lang, onOpenPlaces }: { lang: Lang; onOpenPlaces: (
   const [qiblaFix, setQiblaFix] = useState<{ lat: number; lon: number; accuracy: number } | null>(null);
   const place = activePlace({ places, activeId, peek });
   const bundle = weatherBundle?.placeId === place.id ? weatherBundle : null;
+  const today = bundle?.daily[0];
+  const todayDate = bundle && today ? dayKey(today.t, bundle.timezone) : "";
+  const anniversary = bundle && todayDate && todayDate === dayKey(Date.now(), bundle.timezone)
+    ? previousYearDate(todayDate) : null;
   const nativeWidget = (typeof window === "undefined" ? undefined : (window as Window & {
     AndroidWidget?: { backgroundTemperature?: () => string };
   }).AndroidWidget);
@@ -399,6 +405,11 @@ export function HomeScreen({ lang, onOpenPlaces }: { lang: Lang; onOpenPlaces: (
             ) : null}
             </div>
           </div>
+
+          {anniversary && !estimated && !stale && today && Number.isFinite(today.tmax) && (
+            <TemperatureAnniversary latitude={place.lat} longitude={place.lon}
+              timezone={bundle.timezone} date={anniversary} high={today.tmax} unit={prefs.temp} lang={lang} />
+          )}
 
           <section className="wx-card mt-4 overflow-hidden py-2">
             <HourRibbon bundle={bundle} lang={lang} />
