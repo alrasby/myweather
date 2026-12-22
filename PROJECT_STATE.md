@@ -1,5 +1,10 @@
 # Project state — 2026-12-03
 
+## NREE phase 3 — proposed tooling checkpoint (2026-12-22)
+
+Review-only proposal from main `95a76904a2c9512a8b663b9f81878754bdcc030c`: add offline measurement script, its tests, exact-attempt evidence and policy; see [NREE phase 3](.github/NREE-phase3.md). Exact attempt-1 Jobs API main Android CI: 215s. This is a post-merge baseline, not a matched saving estimate. Maven 429 recovery is allowed only for the documented dependency resolution condition; no retry inference from this success. Local tooling: 20 tests passed, included records validated. No app/source release, workflow or signature changes; no new build. Next: naturally occurring matched runs and owner review before merge. Existing product acceptance status below is unchanged.
+
+
 Verified application release: 1.0.0 / build96, net.nabdhserv.myweather.
 Product changes merged in PR134 (security/resource audit) and PR135 (EOT20);
 application code since66c954 is unchanged. Tested release revision:

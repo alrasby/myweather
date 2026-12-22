@@ -1,0 +1,46 @@
+{
+  "expected": {
+    "repository": "alrasby/myweather",
+    "id": 51000128826,
+    "run_attempt": 1,
+    "workflow_id": 410825502,
+    "head_sha": "95a76904a2c9512a8b663b9f81878754bdcc030c",
+    "event": "push",
+    "scope": "MyWeather Android CI main push",
+    "required_jobs": [
+      "android"
+    ],
+    "extra_required_jobs": []
+  },
+  "run": {
+    "id": 51000128826,
+    "run_attempt": 1,
+    "workflow_id": 410825502,
+    "head_sha": "95a76904a2c9512a8b663b9f81878754bdcc030c",
+    "event": "push",
+    "repository": {
+      "full_name": "alrasby/myweather"
+    },
+    "status": "completed",
+    "conclusion": "success"
+  },
+  "jobs": {
+    "total_count": 1,
+    "jobs": [
+      {
+        "id": 157450967059,
+        "name": "android",
+        "head_sha": "95a76904a2c9512a8b663b9f81878754bdcc030c",
+        "run_id": 51000128826,
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "labels": [
+          "ubuntu-latest"
+        ],
+        "started_at": "2026-12-22T07:26:27Z",
+        "completed_at": "2026-12-22T07:30:02Z"
+      }
+    ]
+  }
+}
