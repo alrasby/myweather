@@ -15,3 +15,7 @@ Owner-approved engineering standard (2026-12-22).
 ## Project-specific phase 1
 
 Keep all existing Android CI branches/paths and the isolated PR #90 grouping. Limit cancellation of Android CI and native city-search IME to the same PR; independent main/push/manual runs no longer cancel each other. Do not alter signed Play-candidate, device-perf, forecast/tide/geocoding or other live/offline QA, exact signed upgrade or review gates. Next: examine whether historic feature-branch push subscriptions are still needed; remove only with evidence and review.
+
+### Existing release identity mismatch
+
+The base main Android CI run 50454589424 and this PR's first run 50963393957 failed at the source import identity check. The checked-in Gradle versionCode, buildInfo.ts and the independent Play preflight all require build 100; align the stale import assertion (96) and signed APK badging assertion (98) to 100, avoiding a known false rejection while retaining exact application ID, version, certificate and alignment gates. No app version or release secret changed. Signed APK verification remains required on its configured release events; the PR does not publish a release.
