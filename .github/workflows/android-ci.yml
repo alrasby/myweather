@@ -111,7 +111,17 @@ jobs:
           set -o pipefail
           ./gradlew --no-daemon :app:testDebugUnitTest 2>&1 | tee /tmp/myweather-gradle-test.log && exit 0
           # Retry only transient upstream download failures; never hide compilation or test failures.
-          if grep -Eq 'Received status code (502|503|504)|Gateway Time-out|Connection timed out|Read timed out' /tmp/myweather-gradle-test.log; then
+          # The first attempt of run 50967128413 hit Maven Central's rate limit
+          # while resolving the unit-test classpath (before test execution).
+          # Do not refresh all dependencies when the server is rate limiting.
+          if grep -Fq "Execution failed for task ':app:compileDebugUnitTestJavaWithJavac'." /tmp/myweather-gradle-test.log &&
+             grep -Fq "Could not resolve all files for configuration ':app:debugUnitTestCompileClasspath'." /tmp/myweather-gradle-test.log &&
+             grep -Eq "^[[:space:]]*> Could not (GET|HEAD) 'https://repo[.]maven[.]apache[.]org/maven2/[^']+'[.] Received status code 429 from server: Too Many Requests" /tmp/myweather-gradle-test.log &&
+             ! grep -Fq "Execution failed for task ':app:testDebugUnitTest'." /tmp/myweather-gradle-test.log; then
+            echo 'Maven Central rate-limited unit-test dependency resolution; retrying the same task once'
+            sleep 45
+            ./gradlew --no-daemon :app:testDebugUnitTest
+          elif grep -Eq 'Received status code (502|503|504)|Gateway Time-out|Connection timed out|Read timed out' /tmp/myweather-gradle-test.log; then
             echo 'Transient dependency download failure; retrying once after a short delay'
             sleep 20
             ./gradlew --no-daemon --refresh-dependencies :app:testDebugUnitTest
