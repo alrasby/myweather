@@ -647,3 +647,9 @@ and keeps the existing location and freshness comparisons. Launcher/device
 verification belongs to the next Android build.
 Chromium with controlled forecasts and an Android bridge mock verified the
 summary, pull-to-refresh publication, and resume-time temperature and timestamp.
+
+Today’s outlook can be dismissed for its current city, date, and summary.
+A changed outlook becomes visible again. Live Open-Meteo forecasts and archive
+responses verified the cards while switching Muscat → London → Muscat in
+Chromium. A controlled forecast change verified that the dismissed card
+reappears. No Android package was built.

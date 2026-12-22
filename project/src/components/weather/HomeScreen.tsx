@@ -46,6 +46,7 @@ export function HomeScreen({ lang, onOpenPlaces }: { lang: Lang; onOpenPlaces: (
   const setActive = useWeather((s) => s.setActive);
   const locatePlace = useWeather((s) => s.locatePlace);
   const setHere = useWeather((s) => s.setHere);
+  const [dismissedSummary, setDismissedSummary] = useState<string | null>(null);
   const [compassLocating, setCompassLocating] = useState(false);
   const [qiblaFix, setQiblaFix] = useState<{ lat: number; lon: number; accuracy: number } | null>(null);
   const place = activePlace({ places, activeId, peek });
@@ -130,6 +131,7 @@ export function HomeScreen({ lang, onOpenPlaces }: { lang: Lang; onOpenPlaces: (
     () => bundle && !estimated && !stale ? todayForecast(bundle, minute) : null,
     [bundle, estimated, stale, minute],
   );
+  const summaryKey = forecastSummary ? JSON.stringify([place.id, todayDate, forecastSummary]) : null;
 
   const locateCompass = () => {
     if (compassLocating) return;
@@ -409,12 +411,20 @@ export function HomeScreen({ lang, onOpenPlaces }: { lang: Lang; onOpenPlaces: (
             </div>
           </div>
 
-          {forecastSummary && bundle && (
-            <p className="wx-card mt-3 px-3 py-2.5 text-sm leading-relaxed text-fg">
+          {forecastSummary && bundle && summaryKey !== dismissedSummary && (
+            <aside className="wx-card relative mt-3 min-h-11 py-3 pl-14 pr-3 text-sm leading-relaxed text-fg">
+              <button
+                type="button"
+                aria-label={lang === "ar" ? "إخفاء ملخص اليوم" : "Hide today’s outlook"}
+                onClick={() => setDismissedSummary(summaryKey)}
+                className="absolute left-1 top-1 grid size-11 place-items-center rounded-full text-muted transition-colors hover:bg-current/5 hover:text-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px]"
+              >
+                <X aria-hidden="true" className="size-4" />
+              </button>
               <span className="font-semibold">{lang === "ar" ? "ملخص اليوم" : "Today’s outlook"}</span>
               {" · "}
               <TodayForecastText summary={forecastSummary} timezone={bundle.timezone} lang={lang} prefs={prefs} />
-            </p>
+            </aside>
           )}
 
           {prefs.showTemperatureComparison && anniversary && !estimated && !stale && today && Number.isFinite(today.tmax) && (
