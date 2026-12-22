@@ -61,6 +61,8 @@ function readPrefs(): Prefs {
       ...DEFAULT_PREFS,
       ...raw,
       showTemperatureComparison: raw.showTemperatureComparison !== false,
+      dismissedTodayOutlooks: raw.dismissedTodayOutlooks && typeof raw.dismissedTodayOutlooks === "object" &&
+        !Array.isArray(raw.dismissedTodayOutlooks) ? raw.dismissedTodayOutlooks : {},
       storms: stormsSet ? raw.storms !== false : true,
       stormsSet,
       mapHours,

@@ -653,3 +653,7 @@ A changed outlook becomes visible again. Live Open-Meteo forecasts and archive
 responses verified the cards while switching Muscat → London → Muscat in
 Chromium. A controlled forecast change verified that the dismissed card
 reappears. No Android package was built.
+
+Daily outlook dismissals now persist per city. The card returns when the
+summary changes or the city's local date advances. The archived high caption
+is centered and uses the same gold accent as the hourly weather icons.

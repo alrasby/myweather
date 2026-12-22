@@ -28,6 +28,7 @@ import { lookupPlace } from "@/weather/placeLookup";
 import { pinWeatherAlerts } from "@/weather/pinnedAlerts";
 import { suppressCityOnRefresh, visibleWeatherNotices } from "@/weather/alertVisibility";
 import { activePlace, useWeather } from "@/weather/store";
+import { MAX_CACHED_PLACES } from "@/weather/types";
 import type { DayPoint, HourPoint, Lang, Prefs, QuietHours, WeatherBundle } from "@/weather/types";
 
 export function HomeScreen({ lang, onOpenPlaces }: { lang: Lang; onOpenPlaces: () => void }) {
@@ -46,7 +47,6 @@ export function HomeScreen({ lang, onOpenPlaces }: { lang: Lang; onOpenPlaces: (
   const setActive = useWeather((s) => s.setActive);
   const locatePlace = useWeather((s) => s.locatePlace);
   const setHere = useWeather((s) => s.setHere);
-  const [dismissedSummary, setDismissedSummary] = useState<string | null>(null);
   const [compassLocating, setCompassLocating] = useState(false);
   const [qiblaFix, setQiblaFix] = useState<{ lat: number; lon: number; accuracy: number } | null>(null);
   const place = activePlace({ places, activeId, peek });
@@ -131,7 +131,25 @@ export function HomeScreen({ lang, onOpenPlaces }: { lang: Lang; onOpenPlaces: (
     () => bundle && !estimated && !stale ? todayForecast(bundle, minute) : null,
     [bundle, estimated, stale, minute],
   );
-  const summaryKey = forecastSummary ? JSON.stringify([place.id, todayDate, forecastSummary]) : null;
+  const summaryKey = forecastSummary && bundle
+    ? JSON.stringify([dayKey(minute, bundle.timezone), forecastSummary]) : null;
+  const dismissedSummaries = prefs.dismissedTodayOutlooks;
+  const dismissedSummary = dismissedSummaries[place.id];
+
+  useEffect(() => {
+    if (!summaryKey || !dismissedSummary || summaryKey === dismissedSummary) return;
+    const next = { ...dismissedSummaries };
+    delete next[place.id];
+    setPrefs({ dismissedTodayOutlooks: next });
+  }, [summaryKey, dismissedSummary, dismissedSummaries, place.id, setPrefs]);
+
+  const dismissSummary = () => {
+    if (!summaryKey) return;
+    const next = { ...dismissedSummaries };
+    delete next[place.id];
+    const recent = Object.entries(next).slice(1 - MAX_CACHED_PLACES);
+    setPrefs({ dismissedTodayOutlooks: Object.fromEntries([...recent, [place.id, summaryKey]]) });
+  };
 
   const locateCompass = () => {
     if (compassLocating) return;
@@ -416,7 +434,7 @@ export function HomeScreen({ lang, onOpenPlaces }: { lang: Lang; onOpenPlaces: (
               <button
                 type="button"
                 aria-label={lang === "ar" ? "إخفاء ملخص اليوم" : "Hide today’s outlook"}
-                onClick={() => setDismissedSummary(summaryKey)}
+                onClick={dismissSummary}
                 className="absolute left-1 top-1 grid size-11 place-items-center rounded-full text-muted transition-colors hover:bg-current/5 hover:text-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px]"
               >
                 <X aria-hidden="true" className="size-4" />

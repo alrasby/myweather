@@ -58,7 +58,7 @@ export function TemperatureAnniversary({ latitude, longitude, timezone, date, hi
       : <>Today’s temperature is <bdi>{amount}</bdi> {arrowText} than this day last year</>;
 
   return (
-    <aside className="wx-card relative mt-3 py-3 pl-14 pr-3 text-sm text-fg">
+    <aside className="wx-card relative mt-3 px-3 py-3 text-sm text-fg">
       <button
         type="button"
         aria-label={lang === "ar" ? "إخفاء مقارنة درجات الحرارة" : "Hide temperature comparison"}
@@ -67,8 +67,8 @@ export function TemperatureAnniversary({ latitude, longitude, timezone, date, hi
       >
         <X aria-hidden="true" className="size-4" />
       </button>
-      <p className="font-semibold leading-relaxed">{summary}</p>
-      <p className="mt-1 text-xs text-muted">
+      <p className="pl-11 font-semibold leading-relaxed">{summary}</p>
+      <p className="mt-1 text-center text-xs font-semibold text-accent">
         {lang === "ar" ? "عظمى العام الماضي" : "Last year’s high"} <bdi>{formatTemp(previous, unit, lang)}</bdi>
       </p>
     </aside>
