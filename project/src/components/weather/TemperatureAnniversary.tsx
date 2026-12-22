@@ -7,7 +7,7 @@ import type { Lang, TempUnit } from "@/weather/types";
 
 const archiveCache = new Map<string, number>();
 
-export function TemperatureAnniversary({ latitude, longitude, timezone, date, high, unit, lang }: {
+export function TemperatureAnniversary({ latitude, longitude, timezone, date, high, unit, lang, onDismiss }: {
   latitude: number;
   longitude: number;
   timezone: string;
@@ -15,6 +15,7 @@ export function TemperatureAnniversary({ latitude, longitude, timezone, date, hi
   high: number;
   unit: TempUnit;
   lang: Lang;
+  onDismiss: () => void;
 }) {
   const url = new URL("https://archive-api.open-meteo.com/v1/archive");
   url.search = new URLSearchParams({
@@ -23,8 +24,6 @@ export function TemperatureAnniversary({ latitude, longitude, timezone, date, hi
   }).toString();
   const key = url.href;
   const [loaded, setLoaded] = useState<{ key: string; high: number } | null>(null);
-
-  const [dismissedKey, setDismissedKey] = useState<string | null>(null);
 
   useEffect(() => {
     if (archiveCache.has(key)) return;
@@ -44,7 +43,7 @@ export function TemperatureAnniversary({ latitude, longitude, timezone, date, hi
   }, [date, key]);
 
   const previous = loaded?.key === key ? loaded.high : archiveCache.get(key);
-  if (previous === undefined || dismissedKey === key) return null;
+  if (previous === undefined) return null;
 
   const delta = (high - previous) * (unit === "f" ? 1.8 : 1);
   const magnitude = Math.round(Math.abs(delta) * 10) / 10;
@@ -63,7 +62,7 @@ export function TemperatureAnniversary({ latitude, longitude, timezone, date, hi
       <button
         type="button"
         aria-label={lang === "ar" ? "إخفاء مقارنة درجات الحرارة" : "Hide temperature comparison"}
-        onClick={() => setDismissedKey(key)}
+        onClick={onDismiss}
         className="absolute left-1 top-1 grid size-11 place-items-center rounded-full text-muted transition-colors hover:bg-current/5 hover:text-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px]"
       >
         <X aria-hidden="true" className="size-4" />

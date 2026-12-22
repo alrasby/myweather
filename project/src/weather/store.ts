@@ -60,6 +60,7 @@ function readPrefs(): Prefs {
     return {
       ...DEFAULT_PREFS,
       ...raw,
+      showTemperatureComparison: raw.showTemperatureComparison !== false,
       storms: stormsSet ? raw.storms !== false : true,
       stormsSet,
       mapHours,

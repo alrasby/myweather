@@ -35,6 +35,7 @@ export function HomeScreen({ lang, onOpenPlaces }: { lang: Lang; onOpenPlaces: (
   const peek = useWeather((s) => s.peek);
   const here = useWeather((s) => s.here);
   const prefs = useWeather((s) => s.prefs);
+  const setPrefs = useWeather((s) => s.setPrefs);
   const weatherBundle = useWeather((s) => s.bundle);
   const loading = useWeather((s) => s.loading);
   const error = useWeather((s) => s.error);
@@ -387,11 +388,9 @@ export function HomeScreen({ lang, onOpenPlaces }: { lang: Lang; onOpenPlaces: (
                 </p>
               </div>
             </div>
-            {temperatureTime && !estimated ? (
-              <p className="mt-1 text-start text-xs">
-                {lang === "ar" ? "آخر تحديث للحرارة" : "Temperature updated"} · <bdi>{temperatureTime}</bdi>
-              </p>
-            ) : null}
+            {temperature && temperatureTime && !estimated && (
+              <TemperatureUpdateNotice key={`${place.id}:${temperature.updatedAt}`} time={temperatureTime} lang={lang} />
+            )}
             <p className="mt-2 text-start text-sm font-medium" data-sky-anchor="">
               <span aria-hidden="true" className="text-[#ef7a32]">•</span> {t(lang, "hi")} {formatTemp(bundle.daily[0]?.tmax ?? bundle.current.temp, prefs.temp, lang)}
               <span className="ms-3"><span aria-hidden="true" className="text-[#ef7a32]">•</span> {t(lang, "lo")} {formatTemp(bundle.daily[0]?.tmin ?? bundle.current.temp, prefs.temp, lang)}</span>
@@ -406,9 +405,10 @@ export function HomeScreen({ lang, onOpenPlaces }: { lang: Lang; onOpenPlaces: (
             </div>
           </div>
 
-          {anniversary && !estimated && !stale && today && Number.isFinite(today.tmax) && (
+          {prefs.showTemperatureComparison && anniversary && !estimated && !stale && today && Number.isFinite(today.tmax) && (
             <TemperatureAnniversary latitude={place.lat} longitude={place.lon}
-              timezone={bundle.timezone} date={anniversary} high={today.tmax} unit={prefs.temp} lang={lang} />
+              timezone={bundle.timezone} date={anniversary} high={today.tmax} unit={prefs.temp} lang={lang}
+              onDismiss={() => setPrefs({ showTemperatureComparison: false })} />
           )}
 
           <section className="wx-card mt-4 overflow-hidden py-2">
@@ -469,6 +469,23 @@ export function HomeScreen({ lang, onOpenPlaces }: { lang: Lang; onOpenPlaces: (
         </div>
       ) : null}
     </div>
+  );
+}
+
+function TemperatureUpdateNotice({ time, lang }: { time: string; lang: Lang }) {
+  const [visible, setVisible] = useState(true);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setVisible(false), 5_000);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  if (!visible) return null;
+
+  return (
+    <p className="mt-1 text-start text-xs">
+      {lang === "ar" ? "آخر تحديث للحرارة" : "Temperature updated"} · <bdi>{time}</bdi>
+    </p>
   );
 }
 

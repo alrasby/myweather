@@ -632,6 +632,8 @@ The CI upgrade audit uses the signed Build 100 candidate artifact as baseline.
 ### Temperature comparison card copy and dismissal
 The Home card uses simpler comparison copy, removes the visible provider
 label, and offers an accessible close button at the physical top left in
-Arabic and English. Dismissal is local to the mounted card and keyed to the
-location and date. The daily-high comparison and data request are unchanged.
+Arabic and English. Dismissal persists in weather preferences, with a switch
+under Settings > Appearance to restore the card. The temperature update line
+automatically hides five seconds after display. The comparison still uses
+daily highs and skips the archive request while the card is disabled.
 This follow-up is separate from the previously signed Build 101 package.
