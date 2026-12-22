@@ -19,3 +19,7 @@ Keep all existing Android CI branches/paths and the isolated PR #90 grouping. Li
 ### Existing release identity mismatch
 
 The base main Android CI run 50454589424 and this PR's first run 50963393957 failed at the source import identity check. The checked-in Gradle versionCode, buildInfo.ts and the independent Play preflight all require build 100; align the stale import assertion (96) and signed APK badging assertion (98) to 100, avoiding a known false rejection while retaining exact application ID, version, certificate and alignment gates. No app version or release secret changed. Signed APK verification remains required on its configured release events; the PR does not publish a release.
+
+## Phase 2 — security-first verification (2026-12-22)
+
+The prior audit reported eight vulnerable nodes (one critical, five high, one moderate and one low); patch Vite, minimatch, semver and plist without downgrading Capacitor. Local npm audit on the regenerated lock reports zero; Android CI and native IME/status-bar checks remain mandatory. The status inset is allocated by either native Capacitor SystemBars or the modern WebView CSS path; verify actual screenshot, icons, exact combined inset and both app modes. Reuse a build only when variant, source, signing identity, environment and artifact SHA are identical; do not reuse a debug package as a signed candidate. Measure setup/build times from these runs before changing the build graph.
