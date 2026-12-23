@@ -44,4 +44,14 @@
     <string name="widget_clock_24">24 ساعة</string>
     <string name="widget_style_forecast">التوقعات</string>
     <string name="widget_forecast_wait">افتح التطبيق لتحميل التوقعات</string>
+    <string name="widget_glass_midnight">أزرق منتصف الليل</string>
+    <string name="widget_glass_aurora">شفق قطبي</string>
+    <string name="widget_glass_gradient">اتجاه التدرّج</string>
+    <string name="widget_glass_gradient_auto">تلقائي</string>
+    <string name="widget_glass_gradient_horizontal">أفقي</string>
+    <string name="widget_glass_gradient_vertical">عمودي</string>
+    <string name="widget_glass_shape">شكل الزجاج</string>
+    <string name="widget_glass_shape_rounded">مستدير</string>
+    <string name="widget_glass_shape_soft">زوايا ناعمة</string>
+    <string name="widget_glass_shape_capsule">كبسولة</string>
 </resources>

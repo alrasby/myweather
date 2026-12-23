@@ -668,3 +668,12 @@ Type check, widget/Home source contracts, XML parsing and a simulated distant
 cached fix were checked. Android launcher rendering is pending a device build.
 The weather alerts currently render inside Home; Android system notifications
 are not implemented.
+
+### Widget glass appearance
+Added Midnight Blue and Aurora, persistent horizontal/vertical gradient
+controls, and rounded, soft-corner, and capsule profiles. The widget and its
+settings preview share the renderer. Automatic direction preserves legacy
+palettes and places Midnight Blue vertically. Widget source contracts and
+Arabic/English XML resources passed checks. Android rendering remains
+unverified on a launcher. The supplied Glassify archive was unavailable in
+the workspace, so the reference screenshot guided the appearance.

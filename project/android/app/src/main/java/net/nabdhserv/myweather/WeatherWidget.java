@@ -53,6 +53,8 @@ public class WeatherWidget extends AppWidgetProvider {
 
     static final String KEY_ALPHA = "alpha";
     static final String KEY_TINT = "tint";
+    static final String KEY_GRADIENT = "gradientDirection";
+    static final String KEY_GLASS_SHAPE = "glassShape";
     static final String KEY_TONE = "tone";
     static final String KEY_STRENGTH = "strength";
     static final String KEY_DARK = "dark";
@@ -177,7 +179,7 @@ public class WeatherWidget extends AppWidgetProvider {
     }
 
     record WidgetAppearance(boolean forecast, boolean clock, boolean twelveHour, int font, boolean dark,
-                            String tint, int tone, int strength, int opacity, String city) {}
+                            String tint, int tone, int strength, int opacity, String city, String gradient, String shape) {}
 
     private static RemoteViews buildWidget(Context context, int id, int w, int h) {
         SharedPreferences sp = prefs(context);
@@ -185,7 +187,8 @@ public class WeatherWidget extends AppWidgetProvider {
             sp.getBoolean(KEY_CLOCK, false),
             uses12Hour(sp, id), widgetFont(sp, id), sp.getBoolean(KEY_DARK, false),
             sp.getString(KEY_TINT, "ocean"), sp.getInt(KEY_TONE, 50),
-            sp.getInt(KEY_STRENGTH, 75), sp.getInt(KEY_ALPHA, 60), sp.getString(KEY_PLACE, ""));
+            sp.getInt(KEY_STRENGTH, 75), sp.getInt(KEY_ALPHA, 60), sp.getString(KEY_PLACE, ""),
+            sp.getString(KEY_GRADIENT, "auto"), sp.getString(KEY_GLASS_SHAPE, "rounded"));
         RemoteViews views = widgetSurface(context, w, h, appearance);
         Intent open = new Intent(context, MainActivity.class);
         open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -282,7 +285,7 @@ public class WeatherWidget extends AppWidgetProvider {
         int wPx = Math.max(1, Math.round(w * rasterDensity));
         int hPx = Math.max(1, Math.round(h * rasterDensity));
         views.setImageViewBitmap(R.id.bg, glass(wPx, hPx, appearance.opacity(), dark,
-            rasterDensity, tint, appearance.tone(), appearance.strength(), context));
+            rasterDensity, tint, appearance.tone(), appearance.strength(), appearance.gradient(), appearance.shape(), context));
         return views;
     }
 
@@ -391,7 +394,7 @@ public class WeatherWidget extends AppWidgetProvider {
     }
 
     static boolean isDarkGlass(Context context, String choice, boolean requestedDark) {
-        if ("black".equals(choice)) return true;
+        if ("black".equals(choice) || "midnight".equals(choice) || "aurora".equals(choice)) return true;
         if ("white".equals(choice)) return false;
         if ("adaptive".equals(choice)) {
             return (context.getResources().getConfiguration().uiMode &
@@ -443,6 +446,8 @@ public class WeatherWidget extends AppWidgetProvider {
         if ("black".equals(choice)) return 0xFF111926;
         int base;
         switch (choice == null ? "" : choice) {
+            case "midnight": base = 0xFF253C59; break;
+            case "aurora": base = 0xFF245752; break;
             case "blue":   base = Color.parseColor(dark ? "#1D60C3" : "#75B8FA"); break;
             case "teal":   base = Color.parseColor(dark ? "#17474B" : "#80DDD1"); break;
             case "violet": base = Color.parseColor(dark ? "#433C85" : "#B8A9F8"); break;
@@ -478,18 +483,33 @@ public class WeatherWidget extends AppWidgetProvider {
      * opaque black or white layer. No timers, bitmap animation or battery cost.
      */
     static Bitmap glass(int w, int h, int alphaPct, boolean dark,
-                        float density, String tintName, int tone, int strength, Context context) {
+                        float density, String tintName, int tone, int strength, String gradient, String shape, Context context) {
         int a = Math.round(255f * Math.max(10, Math.min(92, alphaPct)) / 100f);
         int tint = glassTint(context, tintName, dark, tone, strength);
         int topRgb = mixRgb(tint, Color.WHITE, dark ? 0.16f : 0.27f);
         int bottomRgb = mixRgb(tint, dark ? Color.BLACK : Color.WHITE, dark ? 0.17f : 0.07f);
+        boolean midnight = "midnight".equals(tintName);
+        boolean aurora = "aurora".equals(tintName);
+        if (midnight || aurora) {
+            float weight = Math.max(0, Math.min(100, strength)) / 100f;
+            topRgb = mixRgb(topRgb, midnight ? 0xFF465362 : 0xFF205950, weight);
+            bottomRgb = mixRgb(bottomRgb, midnight ? 0xFF122C50 : 0xFF39325F, weight);
+        }
         Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bmp);
-        float r = Math.min(Math.min(w, h) * 0.42f, 25f * density);
+        float shortEdge = Math.min(w, h);
+        float r = switch (shape) {
+            case "capsule" -> shortEdge * 0.5f;
+            case "soft" -> Math.min(shortEdge * 0.42f, 14f * density);
+            default -> Math.min(shortEdge * 0.42f, 25f * density);
+        };
         float inset = Math.max(0.75f, density);
         RectF box = new RectF(inset, inset, w - inset, h - inset);
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-        paint.setShader(new LinearGradient(0, 0, w * 0.22f, h,
+        boolean horizontal = "horizontal".equals(gradient);
+        boolean vertical = "vertical".equals(gradient) || ("auto".equals(gradient) && midnight);
+        paint.setShader(new LinearGradient(0, 0, horizontal ? w : vertical ? 0 : w * 0.22f,
+            horizontal ? 0 : h,
             Color.argb(a, Color.red(topRgb), Color.green(topRgb), Color.blue(topRgb)),
             Color.argb(a, Color.red(bottomRgb), Color.green(bottomRgb), Color.blue(bottomRgb)),
             Shader.TileMode.CLAMP));

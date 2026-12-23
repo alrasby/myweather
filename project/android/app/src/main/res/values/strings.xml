@@ -48,4 +48,14 @@
     <string name="widget_clock_24">24 hours</string>
     <string name="widget_style_forecast">Forecast</string>
     <string name="widget_forecast_wait">Open the app to load the forecast</string>
+    <string name="widget_glass_midnight">Midnight Blue</string>
+    <string name="widget_glass_aurora">Aurora</string>
+    <string name="widget_glass_gradient">Gradient direction</string>
+    <string name="widget_glass_gradient_auto">Auto</string>
+    <string name="widget_glass_gradient_horizontal">Horizontal</string>
+    <string name="widget_glass_gradient_vertical">Vertical</string>
+    <string name="widget_glass_shape">Glass shape</string>
+    <string name="widget_glass_shape_rounded">Rounded</string>
+    <string name="widget_glass_shape_soft">Soft corners</string>
+    <string name="widget_glass_shape_capsule">Capsule</string>
 </resources>

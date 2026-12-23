@@ -32,6 +32,8 @@ public class WidgetSettingsActivity extends AppCompatActivity {
     private boolean configuring;
     private int alpha = 60;
     private String tint = "ocean";
+    private String gradient = "auto";
+    private String shape = "rounded";
     private int tone = 50;
     private int strength = 75;
     private FrameLayout preview;
@@ -80,6 +82,8 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         font = WeatherWidget.widgetFont(sp, widgetId);
         alpha = sp.getInt(WeatherWidget.KEY_ALPHA, 60);
         tint = sp.getString(WeatherWidget.KEY_TINT, "ocean");
+        gradient = sp.getString(WeatherWidget.KEY_GRADIENT, "auto");
+        shape = sp.getString(WeatherWidget.KEY_GLASS_SHAPE, "rounded");
         tone = Math.max(0, Math.min(100, sp.getInt(WeatherWidget.KEY_TONE, 50)));
         strength = Math.max(0, Math.min(100, sp.getInt(WeatherWidget.KEY_STRENGTH, 75)));
         dark = sp.getBoolean(WeatherWidget.KEY_DARK, false);
@@ -169,6 +173,14 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         bindTint(R.id.tintTeal, "teal");
         bindTint(R.id.tintViolet, "violet");
         bindTint(R.id.tintRose, "rose");
+        bindTint(R.id.tintMidnight, "midnight");
+        bindTint(R.id.tintAurora, "aurora");
+        bindAppearance(R.id.gradientAuto, "auto", true);
+        bindAppearance(R.id.gradientHorizontal, "horizontal", true);
+        bindAppearance(R.id.gradientVertical, "vertical", true);
+        bindAppearance(R.id.shapeRounded, "rounded", false);
+        bindAppearance(R.id.shapeSoft, "soft", false);
+        bindAppearance(R.id.shapeCapsule, "capsule", false);
         SeekBar toneBar = findViewById(R.id.tone);
         toneBar.setProgress(tone);
         toneBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
@@ -247,7 +259,7 @@ public class WidgetSettingsActivity extends AppCompatActivity {
             int width = Math.round(preview.getWidth() / density);
             int height = Math.round(preview.getHeight() / density);
             var appearance = new WeatherWidget.WidgetAppearance(true, clock, twelveHour, font, dark,
-                tint, tone, strength, alpha, placeId);
+                tint, tone, strength, alpha, placeId, gradient, shape);
             // AppCompat's activity inflater replaces framework views with subclasses
             // that lack RemoteViews annotations on their overridden methods.
             Context frameworkContext = getApplicationContext();
@@ -274,7 +286,7 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         glass.setImageBitmap(WeatherWidget.glass(
             Math.max(1, Math.round(preview.getWidth() * bitmapScale)),
             Math.max(1, Math.round(preview.getHeight() * bitmapScale)),
-            alpha, darkGlass, density * bitmapScale, tint, tone, strength, this));
+            alpha, darkGlass, density * bitmapScale, tint, tone, strength, gradient, shape, this));
 
         ImageView icon = preview.findViewById(R.id.icon_a);
         icon.setImageResource(WeatherWidget.iconOf(data.optString("icon", "cloud")));
@@ -344,6 +356,14 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         tintChip(R.id.tintTeal, "teal");
         tintChip(R.id.tintViolet, "violet");
         tintChip(R.id.tintRose, "rose");
+        tintChip(R.id.tintMidnight, "midnight");
+        tintChip(R.id.tintAurora, "aurora");
+        chip(R.id.gradientAuto, "auto".equals(gradient));
+        chip(R.id.gradientHorizontal, "horizontal".equals(gradient));
+        chip(R.id.gradientVertical, "vertical".equals(gradient));
+        chip(R.id.shapeRounded, "rounded".equals(shape));
+        chip(R.id.shapeSoft, "soft".equals(shape));
+        chip(R.id.shapeCapsule, "capsule".equals(shape));
     }
 
     private void chip(int id, boolean on) {
@@ -351,6 +371,14 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         view.setSelected(on);
         view.setBackgroundResource(on ? R.drawable.widget_chip_on : R.drawable.widget_chip);
         view.setTextColor(on ? 0xFFFFFFFF : 0xFF1C1C1E);
+    }
+
+    private void bindAppearance(int id, String value, boolean isGradient) {
+        findViewById(id).setOnClickListener(v -> {
+            if (isGradient) gradient = value;
+            else shape = value;
+            save();
+        });
     }
 
     private void bindTint(int id, String name) {
@@ -386,6 +414,8 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         WeatherWidget.prefs(this).edit()
             .putInt(WeatherWidget.KEY_ALPHA, alpha)
             .putString(WeatherWidget.KEY_TINT, tint)
+            .putString(WeatherWidget.KEY_GRADIENT, gradient)
+            .putString(WeatherWidget.KEY_GLASS_SHAPE, shape)
             .putInt(WeatherWidget.KEY_TONE, tone)
             .putInt(WeatherWidget.KEY_STRENGTH, strength)
             .putBoolean(WeatherWidget.KEY_DARK, dark)

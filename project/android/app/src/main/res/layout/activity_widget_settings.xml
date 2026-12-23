@@ -365,6 +365,56 @@
             </LinearLayout>
 
 
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="horizontal" android:layout_marginTop="4dp">
+                <TextView android:id="@+id/tintMidnight" android:layout_width="0dp" android:layout_height="wrap_content"
+                    android:minHeight="48dp" android:focusable="true" android:layout_weight="1"
+                    android:layout_marginHorizontal="2dp" android:gravity="center" android:padding="4dp"
+                    android:textSize="12sp" android:text="@string/widget_glass_midnight"/>
+                <TextView android:id="@+id/tintAurora" android:layout_width="0dp" android:layout_height="wrap_content"
+                    android:minHeight="48dp" android:focusable="true" android:layout_weight="1"
+                    android:layout_marginHorizontal="2dp" android:gravity="center" android:padding="4dp"
+                    android:textSize="12sp" android:text="@string/widget_glass_aurora"/>
+            </LinearLayout>
+
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:paddingTop="10dp" android:textColor="#142D40" android:textStyle="bold"
+                android:text="@string/widget_glass_gradient"/>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="horizontal" android:layout_marginTop="4dp">
+                <TextView android:id="@+id/gradientAuto" android:layout_width="0dp" android:layout_height="wrap_content"
+                    android:minHeight="48dp" android:focusable="true" android:layout_weight="1"
+                    android:layout_marginHorizontal="2dp" android:gravity="center" android:padding="4dp"
+                    android:textSize="12sp" android:text="@string/widget_glass_gradient_auto"/>
+                <TextView android:id="@+id/gradientHorizontal" android:layout_width="0dp" android:layout_height="wrap_content"
+                    android:minHeight="48dp" android:focusable="true" android:layout_weight="1"
+                    android:layout_marginHorizontal="2dp" android:gravity="center" android:padding="4dp"
+                    android:textSize="12sp" android:text="@string/widget_glass_gradient_horizontal"/>
+                <TextView android:id="@+id/gradientVertical" android:layout_width="0dp" android:layout_height="wrap_content"
+                    android:minHeight="48dp" android:focusable="true" android:layout_weight="1"
+                    android:layout_marginHorizontal="2dp" android:gravity="center" android:padding="4dp"
+                    android:textSize="12sp" android:text="@string/widget_glass_gradient_vertical"/>
+            </LinearLayout>
+
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:paddingTop="10dp" android:textColor="#142D40" android:textStyle="bold"
+                android:text="@string/widget_glass_shape"/>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="horizontal" android:layout_marginTop="4dp">
+                <TextView android:id="@+id/shapeRounded" android:layout_width="0dp" android:layout_height="wrap_content"
+                    android:minHeight="48dp" android:focusable="true" android:layout_weight="1"
+                    android:layout_marginHorizontal="2dp" android:gravity="center" android:padding="4dp"
+                    android:textSize="12sp" android:text="@string/widget_glass_shape_rounded"/>
+                <TextView android:id="@+id/shapeSoft" android:layout_width="0dp" android:layout_height="wrap_content"
+                    android:minHeight="48dp" android:focusable="true" android:layout_weight="1"
+                    android:layout_marginHorizontal="2dp" android:gravity="center" android:padding="4dp"
+                    android:textSize="12sp" android:text="@string/widget_glass_shape_soft"/>
+                <TextView android:id="@+id/shapeCapsule" android:layout_width="0dp" android:layout_height="wrap_content"
+                    android:minHeight="48dp" android:focusable="true" android:layout_weight="1"
+                    android:layout_marginHorizontal="2dp" android:gravity="center" android:padding="4dp"
+                    android:textSize="12sp" android:text="@string/widget_glass_shape_capsule"/>
+            </LinearLayout>
+
             <TextView
                 android:id="@+id/labelTone"
                 android:layout_width="match_parent"
