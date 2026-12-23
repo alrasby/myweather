@@ -61,3 +61,12 @@ test("a fast city-level response cannot outrank a later village name", async (t)
   t.mock.timers.tick(150);
   assert.equal((await pending)?.name, "الخوض");
 });
+
+test("a named suburb in Al Seeb outranks a numbered neighborhood block", async (t) => {
+  t.mock.method(globalThis, "fetch", async (url: URL) => url.hostname.includes("nominatim")
+    ? new Response(JSON.stringify({ address: {
+        neighbourhood: "مجمع 380", suburb: "المعبيلة الجنوبية", city: "ولاية السيب", country: "عمان",
+      } }))
+    : new Response(JSON.stringify({ locality: "ولاية السيب", city: "ولاية السيب" })));
+  assert.equal((await lookupPlace(23.605, 58.129))?.name, "المعبيلة الجنوبية");
+});

@@ -18,8 +18,11 @@ async function fromNominatim(lat: number, lon: number, lang: string, signal: Abo
   if (!res.ok) return null;
   const json = (await res.json()) as { address?: Record<string, string | undefined> };
   const address = json.address ?? {};
-  const local = [address.neighbourhood, address.quarter, address.suburb, address.village,
-    address.hamlet, address.isolated_dwelling, address.city_district].find((name) => name?.trim());
+  const localNames = [address.neighbourhood, address.quarter, address.suburb, address.village,
+    address.hamlet, address.isolated_dwelling, address.city_district]
+    .map((name) => name?.trim()).filter((name): name is string => Boolean(name));
+  const numberedBlock = /^(?:(?:block|sector|مجمع|مربع|بلوك)\s*)?[\p{Nd}\s-]+$/iu;
+  const local = localNames.find((name) => !numberedBlock.test(name)) ?? localNames[0];
   const name = local || address.town || address.city || address.municipality || address.county || address.state;
   if (!name?.trim()) return null;
   return {

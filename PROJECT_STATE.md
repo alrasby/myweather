@@ -692,3 +692,9 @@ same coordinates. Reverse lookup asks for more local detail, prefers
 neighborhood/village results over early city-level responses, and only
 caches broad fallback names for five minutes. Forecast loading remains
 independent of reverse lookup. Build 111 predates this change.
+
+For a public coordinate in Al Seeb, the live reverse lookup returned
+Al Maabilah South and a numbered block. The named suburb now takes priority.
+The Build 112 web assets passed a Chromium geolocation test: tapping My
+Location showed Al Maabilah South, requested its coordinates, and retained
+the name across reload. Geolocation was simulated; the address response was live.
