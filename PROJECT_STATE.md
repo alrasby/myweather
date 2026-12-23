@@ -685,3 +685,10 @@ Appearance changes are staged until Apply; Back discards the draft. The
 launcher no longer prints the temperature update time next to the city.
 Temperature timestamps remain in the shared snapshot for freshness ordering.
 Test packaging uses the existing separate Test application ID.
+
+### GPS locality names
+GPS previews have a separate identity from saved cities, including at the
+same coordinates. Reverse lookup asks for more local detail, prefers
+neighborhood/village results over early city-level responses, and only
+caches broad fallback names for five minutes. Forecast loading remains
+independent of reverse lookup. Build 111 predates this change.

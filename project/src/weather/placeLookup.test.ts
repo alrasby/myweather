@@ -44,3 +44,20 @@ test("failed lookups can recover and invalid coordinates never start network wor
   assert.equal(await lookupPlace(Number.NaN, 58), null);
   assert.equal(fetch.mock.callCount(), count);
 });
+
+test("a fast city-level response cannot outrank a later village name", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  t.mock.method(globalThis, "fetch", (url: URL) => {
+    if (url.hostname.includes("nominatim")) {
+      assert.equal(url.searchParams.get("zoom"), "16");
+      return new Promise<Response>((resolve) => setTimeout(() => resolve(new Response(JSON.stringify({
+        address: { village: "الخوض", county: "ولاية السيب", country: "عُمان" },
+      }))), 150));
+    }
+    return Promise.resolve(new Response(JSON.stringify({ locality: "السيب", city: "السيب", principalSubdivision: "مسقط" })));
+  });
+  const pending = lookupPlace(23.604, 58.129);
+  await setImmediate();
+  t.mock.timers.tick(150);
+  assert.equal((await pending)?.name, "الخوض");
+});

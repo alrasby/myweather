@@ -24,6 +24,7 @@ import {
 } from "@/weather/format";
 import { t, weatherKey, type CopyKey } from "@/weather/i18n";
 import { textBase } from "@/weather/locale";
+import { GPS_PREVIEW_PREFIX } from "@/weather/lastViewedPlace";
 import { lookupPlace } from "@/weather/placeLookup";
 import { pinWeatherAlerts } from "@/weather/pinnedAlerts";
 import { suppressCityOnRefresh, visibleWeatherNotices } from "@/weather/alertVisibility";
@@ -179,7 +180,8 @@ export function HomeScreen({ lang, onOpenPlaces }: { lang: Lang; onOpenPlaces: (
       if (!stillSelected()) return;
       const mine = ++ticket;
       const commit = (name: string, country = "", admin = "") => {
-        const next = placeFromCoords(pos.lat, pos.lon, name, country, admin);
+        const point = placeFromCoords(pos.lat, pos.lon, name, country, admin);
+        const next = { ...point, id: GPS_PREVIEW_PREFIX + point.id };
         setHere(next);
         locatePlace(next);
         selectedId = useWeather.getState().activeId;

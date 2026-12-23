@@ -221,11 +221,6 @@ export const useWeather = create<WeatherState>((set, get) => ({
     set({ peek: place, activeId: place.id, revision: get().revision + 1 });
   },
   locatePlace: (place) => {
-    const saved = get().places.find((p) => sameSpot(p, place));
-    if (saved) {
-      get().setActive(saved.id);
-      return;
-    }
     if (get().activeId === place.id && get().peek?.id === place.id) {
       saveLastViewed(place);
       set({ peek: place });
