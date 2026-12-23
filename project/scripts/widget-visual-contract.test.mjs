@@ -93,3 +93,19 @@ test("pinning snapshots the draft into the new launcher widget only", () => {
   assert.ok(panel.includes("@+id/" + slider + "Minus"));
  }
 });
+
+test("studio designs share the pinned renderer and carry separate profile choices", () => {
+ const base = "project/android/app/src/main/java/net/nabdhserv/myweather/";
+ const widget = read(base + "WeatherWidget.java");
+ const studio = read(base + "WidgetStudio.java");
+ const config = read(base + "WidgetSettingsActivity.java");
+ assert.match(widget, /WidgetStudio\.render\(context, w, h, appearance\)/);
+ for (const key of ["design", "secondCity", "metric"]) {
+  assert.ok(widget.includes('.put("' + key + '"'));
+  assert.ok(widget.includes('json.optString("' + key + '"'));
+ }
+ for (const design of ["horizon", "timeline", "ring", "weekly", "detail", "mini", "dual",
+  "week_ranges", "calendar", "detail_ranges"]) assert.ok(studio.includes('case "' + design + '"'));
+ assert.match(config, /while \(preview\.getChildCount\(\) > 1\) preview\.removeViewAt\(0\)/);
+ assert.match(widget, /if \(a == 0\) return bmp/);
+});

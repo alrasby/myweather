@@ -1,20 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widgetSettings"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_settings_sky"
-    android:fillViewport="true">
+    android:orientation="vertical">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="18dp">
+        android:paddingHorizontal="18dp">
 
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center_vertical">
+            <Button android:id="@+id/studioBack" android:layout_width="48dp" android:layout_height="48dp"
+                android:text="‹" android:contentDescription="@string/widget_studio_back"/>
         <TextView
             android:id="@+id/title"
-            android:layout_width="match_parent"
+            android:layout_width="0dp" android:layout_weight="1"
             android:layout_height="wrap_content"
             android:gravity="start"
             android:paddingTop="10dp"
@@ -22,6 +26,9 @@
             android:textSize="26sp"
             android:textStyle="bold" />
 
+            <Button android:id="@+id/studioSave" android:layout_width="48dp" android:layout_height="48dp"
+                android:text="✓" android:contentDescription="@string/widget_done"/>
+        </LinearLayout>
         <TextView
             android:id="@+id/hint"
             android:layout_width="match_parent"
@@ -66,6 +73,20 @@
                 android:layout_height="match_parent" />
         </FrameLayout>
 
+    </LinearLayout>
+    <ScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:fillViewport="true" android:clipToPadding="false" android:paddingHorizontal="18dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical">
+        <Button android:id="@+id/studioGalleryToggle" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:text="@string/widget_studio_gallery"/>
+        <LinearLayout android:id="@+id/studioGallery" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone"
+            android:padding="6dp" android:background="@drawable/widget_settings_card"/>
+        <Button android:id="@+id/studioSecondary" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:text="@string/widget_studio_second" android:visibility="gone"/>
+        <Button android:id="@+id/studioMetric" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:text="@string/widget_studio_metric" android:visibility="gone"/>
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -549,7 +570,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:max="80" />
+                    android:max="100" />
                 <TextView android:id="@+id/alphaPlus" android:layout_width="40dp"
                     android:layout_height="48dp" android:focusable="true" android:gravity="center"
                     android:contentDescription="@string/widget_step_alpha_plus"
@@ -612,4 +633,5 @@
             android:textSize="16sp"
             android:textStyle="bold" />
     </LinearLayout>
-</ScrollView>
+    </ScrollView>
+</LinearLayout>

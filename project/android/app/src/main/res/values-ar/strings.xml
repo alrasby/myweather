@@ -68,4 +68,30 @@
     <string name="widget_step_strength_plus">زيادة شدة اللون</string>
     <string name="widget_step_alpha_minus">تقليل شفافية الخلفية</string>
     <string name="widget_step_alpha_plus">زيادة شفافية الخلفية</string>
+    <string name="widget_studio_gallery">معرض التصاميم</string>
+    <string name="widget_studio_second">المدينة الثانية</string>
+    <string name="widget_studio_metric">مؤشر الحلقة</string>
+    <string name="widget_studio_discard">تجاهل التغييرات؟</string>
+    <string name="widget_studio_discard_action">تجاهل</string>
+    <string name="widget_studio_back">رجوع</string>
+    <string-array name="widget_studio_designs">
+        <item>الكلاسيكي</item>
+        <item>الأفق</item>
+        <item>المسار الزمني</item>
+        <item>الدائري</item>
+        <item>الزجاجي</item>
+        <item>الأسبوعي</item>
+        <item>التفصيلي</item>
+        <item>المصغّر</item>
+        <item>مدينتان</item>
+        <item>الطقس الحي</item>
+        <item>نطاقات الأسبوع</item>
+        <item>طقس التواريخ</item>
+        <item>التفاصيل والنطاقات</item>
+    </string-array>
+    <string-array name="widget_studio_metrics">
+        <item>الرطوبة</item>
+        <item>احتمال المطر</item>
+        <item>مؤشر الأشعة</item>
+    </string-array>
 </resources>

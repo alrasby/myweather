@@ -60,7 +60,7 @@ public class MainActivity extends BridgeActivity {
         ensureCompass();
         if (compass != null) compass.onHostResume();
         ensureWidget();
-        if (returnHome) {
+        if (returnHome || getIntent().hasExtra(WeatherWidget.OPEN_CITY)) {
             returnHome = false;
             showHome();
         }
@@ -84,8 +84,13 @@ public class MainActivity extends BridgeActivity {
     private void showHome() {
         if (getBridge() == null || getBridge().getWebView() == null) return;
         WebView web = getBridge().getWebView();
+        String city = getIntent().getStringExtra(WeatherWidget.OPEN_CITY);
+        getIntent().removeExtra(WeatherWidget.OPEN_CITY);
+        String argument = org.json.JSONObject.quote(city == null ? "" : city);
         web.post(() -> web.evaluateJavascript(
-            "(function(){try{sessionStorage.setItem('myweather-home','1')}catch(e){}if(window.__wxHome)window.__wxHome()})()",
+            "(function(){var city=" + argument + ";try{sessionStorage.setItem('myweather-home','1');"
+                + "if(city)sessionStorage.setItem('myweather-widget-city',city)}catch(e){}"
+                + "if(window.__wxHome)window.__wxHome(city||undefined)})()",
             null
         ));
     }

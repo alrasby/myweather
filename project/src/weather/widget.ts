@@ -31,6 +31,20 @@ function citySnap(bundle: WeatherBundle, place: Place, lang: Lang, unit: TempUni
   const detail = lang.toLowerCase().split("-")[0] === "ar";
   return {
     snapshotDateKey: today,
+    feels: formatTemp(bundle.current.feels, unit, lang),
+    humidity: formatPercent(bundle.current.humidity, lang),
+    humidityValue: Number.isFinite(bundle.current.humidity) ? bundle.current.humidity : null,
+    windLabel: formatWind(bundle.current.wind, windUnit, lang),
+    windDirection: Number.isFinite(bundle.current.dir) ? Math.round(bundle.current.dir) : null,
+    pressureLabel: Number.isFinite(bundle.current.pressure) ? `${Math.round(bundle.current.pressure)} hPa` : "",
+    visibilityLabel: Number.isFinite(bundle.current.visibility) ? `${(bundle.current.visibility / 1000).toFixed(1)} km` : "",
+    rainValue: Number.isFinite(solar?.pop) ? solar?.pop : null,
+    uvValue: Number.isFinite(solar?.uv) ? solar?.uv : null,
+    isDay: bundle.current.isDay,
+    hourly: bundle.hourly.filter((hour) => hour.t >= now - 3_600_000).slice(0, 18).map(hour => ({
+      time: hour.t, label: time(hour.t), temp: formatTemp(hour.temp, unit, lang),
+      rain: formatPercent(hour.pop, lang), icon: widgetIcon(hour.code, hour.isDay),
+    })),
     dateLabel: format(now, { weekday: "long", month: "long", day: "numeric" }),
     conditionsLabel: detail
       ? `الرطوبة ${formatPercent(bundle.current.humidity, lang)} · الرياح ${formatWind(bundle.current.wind, windUnit, lang)}`
@@ -40,7 +54,7 @@ function citySnap(bundle: WeatherBundle, place: Place, lang: Lang, unit: TempUni
     extraLabel: (detail ? `الإحساس ${formatTemp(bundle.current.feels, unit, lang)}`
       : `Feels like ${formatTemp(bundle.current.feels, unit, lang)}`)
       + (daylight === null ? "" : ` · ${detail ? "مدة النهار" : "Daylight"} ${Math.floor(daylight / 60)}:${String(daylight % 60).padStart(2, "0")}`),
-    forecast: daily.slice(0, 6).map((day) => ({
+    forecast: daily.slice(0, 7).map((day) => ({
       weekday: format(day.t, { weekday: "long" }),
       short: format(day.t, { weekday: "narrow" }),
       abbreviated: format(day.t, { weekday: "short" }),
@@ -50,6 +64,9 @@ function citySnap(bundle: WeatherBundle, place: Place, lang: Lang, unit: TempUni
       low: formatTemp(day.tmin, unit, lang),
       icon: widgetIcon(day.code, true),
       dateKey: dayKey(day.t, timeZone),
+      rain: formatPercent(day.pop, lang),
+      min: Number.isFinite(day.tmin) ? day.tmin : null,
+      max: Number.isFinite(day.tmax) ? day.tmax : null,
     })),
     id: place.id,
     locationId: place.id,

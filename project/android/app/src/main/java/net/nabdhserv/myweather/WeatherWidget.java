@@ -54,10 +54,11 @@ public class WeatherWidget extends AppWidgetProvider {
     }
 
     static final String PREFS = "myweather_widget";
+    static final String OPEN_CITY = "widgetOpenCity";
     static final String KEY_JSON = "payload";
     static final String KEY_FONT = "font_percent";
-    static final int MIN_FONT = 85;
-    static final int MAX_FONT = 120;
+    static final int MIN_FONT = 80;
+    static final int MAX_FONT = 160;
 
     static int fontPercent(int value) {
         return Math.max(MIN_FONT, Math.min(MAX_FONT, value));
@@ -204,11 +205,12 @@ public class WeatherWidget extends AppWidgetProvider {
     }
 
     record WidgetAppearance(boolean forecast, boolean clock, boolean twelveHour, int font, boolean dark,
-                            String tint, int tone, int strength, int opacity, String city, String gradient, String shape) {
+                            String tint, int tone, int strength, int opacity, String city, String gradient, String shape, String design, String secondCity, String metric) {
         JSONObject toJson() throws org.json.JSONException {
             return new JSONObject().put("forecast", forecast).put("clock", clock).put("twelveHour", twelveHour)
                 .put("font", font).put("dark", dark).put("tint", tint).put("tone", tone).put("strength", strength)
-                .put("opacity", opacity).put("city", city).put("gradient", gradient).put("shape", shape);
+                .put("opacity", opacity).put("city", city).put("gradient", gradient).put("shape", shape).put("design", design)
+                .put("secondCity", secondCity).put("metric", metric);
         }
 
         static WidgetAppearance fromJson(JSONObject json) {
@@ -216,7 +218,8 @@ public class WeatherWidget extends AppWidgetProvider {
                 json.optBoolean("twelveHour"), fontPercent(json.optInt("font", 100)), json.optBoolean("dark"),
                 json.optString("tint", "ocean"), json.optInt("tone", 50), json.optInt("strength", 75),
                 json.optInt("opacity", 60), json.optString("city"), json.optString("gradient", "auto"),
-                json.optString("shape", "rounded"));
+                json.optString("shape", "rounded"), json.optString("design", "classic"),
+                json.optString("secondCity"), json.optString("metric", "humidity"));
         }
     }
 
@@ -236,7 +239,7 @@ public class WeatherWidget extends AppWidgetProvider {
             sp.getBoolean(KEY_CLOCK, false), uses12Hour(sp, id), widgetFont(sp, id), sp.getBoolean(KEY_DARK, false),
             sp.getString(KEY_TINT, "ocean"), sp.getInt(KEY_TONE, 50), sp.getInt(KEY_STRENGTH, 75),
             sp.getInt(KEY_ALPHA, 60), sp.getString(KEY_PLACE, ""), sp.getString(KEY_GRADIENT, "auto"),
-            sp.getString(KEY_GLASS_SHAPE, "rounded"));
+            sp.getString(KEY_GLASS_SHAPE, "rounded"), "classic", "", "humidity");
     }
 
     static void saveAppearance(Context context, int id, WidgetAppearance appearance) {
@@ -258,7 +261,7 @@ public class WeatherWidget extends AppWidgetProvider {
     private static RemoteViews buildWidget(Context context, int id, int w, int h) {
         WidgetAppearance appearance = readAppearance(prefs(context), id);
         RemoteViews views = widgetSurface(context, w, h, appearance);
-        Intent open = new Intent(context, MainActivity.class);
+        Intent open = new Intent(context, MainActivity.class).putExtra(OPEN_CITY, appearance.city());
         open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent pi = PendingIntent.getActivity(context, id + 17, open,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
@@ -267,6 +270,7 @@ public class WeatherWidget extends AppWidgetProvider {
     }
 
     static RemoteViews widgetSurface(Context context, int w, int h, WidgetAppearance appearance) {
+        if (!"classic".equals(appearance.design())) return WidgetStudio.render(context, w, h, appearance);
         if (appearance.forecast() && (h >= 105 || w >= 220 && h >= 64)) {
             return WidgetForecast.render(context, w, h, appearance);
         }
@@ -551,7 +555,7 @@ public class WeatherWidget extends AppWidgetProvider {
      */
     static Bitmap glass(int w, int h, int alphaPct, boolean dark,
                         float density, String tintName, int tone, int strength, String gradient, String shape, Context context) {
-        int a = Math.round(255f * Math.max(10, Math.min(92, alphaPct)) / 100f);
+        int a = Math.round(255f * Math.max(0, Math.min(100, alphaPct)) / 100f);
         int tint = glassTint(context, tintName, dark, tone, strength);
         int topRgb = mixRgb(tint, Color.WHITE, dark ? 0.16f : 0.27f);
         int bottomRgb = mixRgb(tint, dark ? Color.BLACK : Color.WHITE, dark ? 0.17f : 0.07f);
@@ -563,6 +567,7 @@ public class WeatherWidget extends AppWidgetProvider {
             bottomRgb = mixRgb(bottomRgb, midnight ? 0xFF122C50 : 0xFF39325F, weight);
         }
         Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        if (a == 0) return bmp;
         Canvas canvas = new Canvas(bmp);
         float shortEdge = Math.min(w, h);
         float r = switch (shape) {

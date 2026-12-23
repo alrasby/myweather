@@ -1,0 +1,16 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/studio_tile" android:layout_width="0dp" android:layout_height="match_parent"
+    android:layout_weight="1" android:orientation="vertical" android:gravity="center"
+    android:paddingHorizontal="2dp">
+    <TextView android:id="@+id/studio_label" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end"
+        android:gravity="center" android:includeFontPadding="false"/>
+    <ImageView android:id="@+id/studio_glyph" android:layout_width="24dp" android:layout_height="24dp"
+        android:contentDescription="@null" android:layout_marginVertical="2dp"/>
+    <TextView android:id="@+id/studio_value" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end"
+        android:gravity="center" android:textStyle="bold" android:includeFontPadding="false"/>
+    <TextView android:id="@+id/studio_note" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end"
+        android:gravity="center" android:includeFontPadding="false"/>
+</LinearLayout>

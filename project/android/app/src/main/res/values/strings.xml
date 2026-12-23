@@ -72,4 +72,30 @@
     <string name="widget_step_strength_plus">Increase color intensity</string>
     <string name="widget_step_alpha_minus">Decrease opacity</string>
     <string name="widget_step_alpha_plus">Increase opacity</string>
+    <string name="widget_studio_gallery">Design gallery</string>
+    <string name="widget_studio_second">Second city</string>
+    <string name="widget_studio_metric">Ring metric</string>
+    <string name="widget_studio_discard">Discard changes?</string>
+    <string name="widget_studio_discard_action">Discard</string>
+    <string name="widget_studio_back">Back</string>
+    <string-array name="widget_studio_designs">
+        <item>Classic</item>
+        <item>Horizon</item>
+        <item>Timeline</item>
+        <item>Circular</item>
+        <item>Glass</item>
+        <item>Weekly</item>
+        <item>Detailed</item>
+        <item>Mini</item>
+        <item>Two cities</item>
+        <item>Live weather</item>
+        <item>Week ranges</item>
+        <item>Calendar weather</item>
+        <item>Details and ranges</item>
+    </string-array>
+    <string-array name="widget_studio_metrics">
+        <item>Humidity</item>
+        <item>Rain chance</item>
+        <item>UV index</item>
+    </string-array>
 </resources>

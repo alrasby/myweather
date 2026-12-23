@@ -1,0 +1,289 @@
+package net.nabdhserv.myweather;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.graphics.Shader;
+import android.util.TypedValue;
+import android.view.View;
+import android.widget.RemoteViews;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+import java.util.TimeZone;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+final class WidgetStudio {
+    private WidgetStudio() {}
+
+    static final String[] DESIGNS = {"classic", "horizon", "timeline", "ring", "glass", "weekly",
+        "detail", "mini", "dual", "live", "week_ranges", "calendar", "detail_ranges"};
+
+    static RemoteViews render(Context context, int width, int height, WeatherWidget.WidgetAppearance a) {
+        var prefs = WeatherWidget.prefs(context);
+        JSONObject root = WeatherWidget.readPayload(prefs);
+        JSONObject data = WeatherWidget.pickCity(root, a.city());
+        var content = new RemoteViews(context.getPackageName(), R.layout.widget_studio);
+        content.setInt(R.id.root, "setLayoutDirection", root.optBoolean("rtl", true)
+            ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+        String design = a.design();
+        String tint = "live".equals(design) ? liveTint(data) : a.tint();
+        String shape = "ring".equals(design) ? "capsule" : a.shape();
+        boolean dark = WeatherWidget.isDarkGlass(context, tint, a.dark());
+        float pixelRatio = Math.min(context.getResources().getDisplayMetrics().density,
+            Math.min(390f / Math.max(1,width), 290f / Math.max(1,height)));
+        if (a.opacity() > 0) {
+            content.setImageViewBitmap(R.id.bg, WeatherWidget.glass(
+                Math.max(3, Math.round(width * pixelRatio)), Math.max(3, Math.round(height * pixelRatio)),
+                a.opacity(), dark, pixelRatio, tint, a.tone(), a.strength(), a.gradient(), shape, context));
+        } else content.setViewVisibility(R.id.bg, View.INVISIBLE);
+        var studio = new WidgetStudioRows(context, content, prefs, root, data, dark, a.font(), width, height);
+        switch (design) {
+            case "mini" -> studio.current(false);
+            case "horizon" -> { studio.current(true); if (height >= 115) studio.hours(); }
+            case "timeline" -> studio.hours();
+            case "ring" -> studio.ring(a.metric());
+            case "weekly" -> studio.week();
+            case "detail" -> { studio.current(true); if (height >= 120) studio.details(); }
+            case "dual" -> studio.dual(a.secondCity());
+            case "week_ranges" -> { if (height >= 125) studio.current(false); studio.ranges(); }
+            case "calendar" -> { studio.week(); if (height >= 150) studio.details(); }
+            case "detail_ranges" -> { studio.current(true); if (height >= 215) studio.details(); if (height >= 145) studio.ranges(); }
+            default -> studio.current(true);
+        }
+        return content;
+    }
+
+    private static String liveTint(JSONObject data) {
+        return switch (data.optString("icon")) {
+            case "fog" -> "midnight";
+            case "rain", "storm" -> "violet";
+            case "snow" -> "white";
+            case "moon", "partly-night" -> "midnight";
+            default -> data.optBoolean("isDay") ? "blue" : "midnight";
+        };
+    }
+
+    private static final class WidgetStudioRows {
+        final Context context;
+        final RemoteViews content;
+        final android.content.SharedPreferences prefs;
+        final JSONObject root, data;
+        final int color, secondary;
+        final boolean rtl, roomy;
+        final float scale;
+        final int width, height;
+
+        WidgetStudioRows(Context context, RemoteViews content, android.content.SharedPreferences prefs,
+                         JSONObject root, JSONObject data, boolean dark, int font, int width, int height) {
+            this.context = context;
+            this.content = content;
+            this.prefs = prefs;
+            this.root = root;
+            this.data = data;
+            this.width = width;
+            this.height = height;
+            this.rtl = root.optBoolean("rtl", true);
+            this.roomy = height >= 128;
+            this.color = dark ? 0xFFF5FAFF : 0xFF142839;
+            this.secondary = dark ? 0xFFD2E2EE : 0xFF355168;
+            this.scale = Math.min(font / 100f, height < 80 ? 1f : 1.2f);
+        }
+
+        String label(String ar, String en) { return rtl ? ar : en; }
+
+        void current(boolean detail) {
+            var row = row();
+            row.addView(R.id.studio_row, cityTile(data, detail));
+            if (detail && width >= 205) row.addView(R.id.studio_row,
+                tile(data.optString("condition"), data.optString("hilo"), data.optString("feels"), "", 16));
+            add(row);
+        }
+
+        RemoteViews cityTile(JSONObject city, boolean detail) {
+            String temp = WidgetTemperatureJob.temperature(WidgetTemperatureJob.effective(prefs, city), city,
+                root.optString("unit","c"), root.optString("locale","en"));
+            return tile(city.optString("city", context.getString(R.string.app_name)), temp,
+                detail ? "" : city.optString("condition"), city.optString("icon", "cloud"), roomy ? 30 : 24);
+        }
+
+        void hours() {
+            long now = System.currentTimeMillis();
+            JSONArray hours = data.optJSONArray("hourly");
+            var row = row();
+            int shown = 0;
+            for (int i = 0; hours != null && i < hours.length() && shown < (width >= 275 ? 5 : 3); i++) {
+                JSONObject h = hours.optJSONObject(i);
+                if (h == null || h.optLong("time") + 3_600_000 <= now) continue;
+                String label = h.optString("label");
+                if (h.optLong("time") <= now) label = "• " + label;
+                row.addView(R.id.studio_row, tile(label, h.optString("temp"), h.optString("rain"), h.optString("icon"), 14));
+                shown++;
+            }
+            add(shown == 0 ? unavailable() : row);
+        }
+
+        void week() {
+            JSONArray days = data.optJSONArray("forecast");
+            var row = row();
+            int count = 0;
+            String today = today();
+            for (int i = 0; days != null && i < days.length() && count < Math.max(2, Math.min(7,width / 45)); i++) {
+                JSONObject d = days.optJSONObject(i);
+                if (d == null || d.optString("dateKey").compareTo(today) < 0) continue;
+                String day = (today.equals(d.optString("dateKey")) ? "• " : "")
+                    + d.optString("abbreviated") + " " + d.optString("date");
+                row.addView(R.id.studio_row, tile(day, d.optString("high"),
+                    d.optString("low") + " · " + d.optString("rain"), d.optString("icon"), 14));
+                count++;
+            }
+            add(count == 0 ? unavailable() : row);
+        }
+
+        void ranges() {
+            JSONArray days = data.optJSONArray("forecast");
+            if (days == null || days.length() == 0) { add(unavailable()); return; }
+            double low = Double.POSITIVE_INFINITY, high = Double.NEGATIVE_INFINITY;
+            String today = today();
+            for (int i = 0; i < days.length(); i++) {
+                JSONObject d = days.optJSONObject(i);
+                if (d == null || d.optString("dateKey").compareTo(today) < 0) continue;
+                double lo = d.optDouble("min"), hi = d.optDouble("max");
+                if (Double.isFinite(lo) && Double.isFinite(hi)) { low = Math.min(lo, low); high = Math.max(hi, high); }
+            }
+            int shown = 0;
+            for (int i = 0; i < days.length() && shown < (height >= 205 && !data.optString("sunLabel").isEmpty() ? 4 : 2); i++) {
+                JSONObject d = days.optJSONObject(i);
+                if (d == null || d.optString("dateKey").compareTo(today) < 0) continue;
+                var row = new RemoteViews(context.getPackageName(), R.layout.widget_studio_range);
+                text(row, R.id.studio_label, d.optString("abbreviated"), color, 11);
+                text(row, R.id.studio_value, d.optString("high"), color, 13);
+                text(row, R.id.studio_note, d.optString("low"), secondary, 12);
+                row.setImageViewResource(R.id.studio_glyph, glyph(d.optString("icon")));
+                row.setImageViewBitmap(R.id.studio_bar, rangeBar(low, high, d.optDouble("min"), d.optDouble("max")));
+                add(row);
+                shown++;
+            }
+            if (shown == 0) add(unavailable());
+        }
+
+        void ring(String metric) {
+            var row = row();
+            var tile = cityTile(data, false);
+            String key = switch (metric) { case "rain" -> "rainValue"; case "uv" -> "uvValue"; default -> "humidityValue"; };
+            String caption = switch (metric) {
+                case "rain" -> label("المطر", "Rain");
+                case "uv" -> "UV";
+                default -> label("الرطوبة", "Humidity");
+            };
+            double value = data.optDouble(key);
+            text(tile, R.id.studio_note, Double.isFinite(value)
+                ? caption + " · " + Math.round(value) + ("uv".equals(metric) ? "" : "%") : data.optString("condition"), secondary, 11);
+            if (Double.isFinite(value)) tile.setImageViewBitmap(R.id.studio_glyph, ringMark(value / ("uv".equals(metric) ? 11 : 100)));
+            row.addView(R.id.studio_row, tile);
+            add(row);
+        }
+
+        void dual(String second) {
+            var row = row();
+            var first = cityTile(data, false);
+            row.addView(R.id.studio_row, first);
+            if (data.has("timezone")) {
+                text(first, R.id.studio_note, data.optString("condition") + " · " + cityClock(data), secondary, 11);
+            }
+            JSONObject other = second.trim().isEmpty() ? new JSONObject() : WeatherWidget.pickCity(root, second);
+            var tile = cityTile(other, false);
+            text(tile, R.id.studio_note, other.has("timezone") ? other.optString("condition") + " · " + cityClock(other) : "", secondary, 11);
+            row.addView(R.id.studio_row, tile);
+            add(row);
+        }
+
+        void details() {
+            var row = row();
+            row.addView(R.id.studio_row, tile(label("الرطوبة","Humidity"),data.optString("humidity"),data.optString("visibilityLabel"),"",14));
+            String direction = data.has("windDirection") && !data.isNull("windDirection")
+                ? " " + data.optInt("windDirection") + "°" : "";
+            row.addView(R.id.studio_row, tile(label("الرياح","Wind"),data.optString("windLabel")+direction,data.optString("pressureLabel"),"",14));
+            row.addView(R.id.studio_row, tile("UV",data.optString("uvValue","—"),"","",14));
+            add(row);
+            if (roomy && !data.optString("sunLabel").isEmpty()) {
+                var sun = row();
+                sun.addView(R.id.studio_row, tile("", data.optString("sunLabel"), "", "", 12));
+                add(sun);
+            }
+        }
+
+        RemoteViews row() { return new RemoteViews(context.getPackageName(), R.layout.widget_studio_row); }
+
+        RemoteViews unavailable() {
+            var row = row();
+            row.addView(R.id.studio_row, tile("", context.getString(R.string.widget_forecast_wait), "", "", 12));
+            return row;
+        }
+
+        void add(RemoteViews row) { content.addView(R.id.studio_content, row); }
+
+        RemoteViews tile(String label, String value, String note, String icon, int size) {
+            var views = new RemoteViews(context.getPackageName(), R.layout.widget_studio_tile);
+            text(views, R.id.studio_label, label, secondary, 11);
+            text(views, R.id.studio_value, value, color, size);
+            text(views, R.id.studio_note, note, secondary, 10);
+            views.setViewVisibility(R.id.studio_glyph, icon.isEmpty() ? View.GONE : View.VISIBLE);
+            if (!icon.isEmpty()) views.setImageViewResource(R.id.studio_glyph, glyph(icon));
+            return views;
+        }
+
+        void text(RemoteViews row, int view, String value, int tint, int size) {
+            row.setTextViewText(view, value);
+            row.setTextColor(view, tint);
+            row.setTextViewTextSize(view, TypedValue.COMPLEX_UNIT_SP, size * scale);
+            row.setViewVisibility(view, value.trim().isEmpty() ? View.GONE : View.VISIBLE);
+        }
+
+        String today() { return format("yyyy-MM-dd", data); }
+        String cityClock(JSONObject city) { return format("HH:mm", city); }
+        String format(String pattern, JSONObject city) {
+            var formatter = new SimpleDateFormat(pattern, Locale.ROOT);
+            formatter.setTimeZone(TimeZone.getTimeZone(city.optString("timezone", "UTC")));
+            return formatter.format(new Date());
+        }
+    }
+
+    private static int glyph(String icon) {
+        return "sun".equals(icon) ? R.drawable.widget_forecast_sun : WeatherWidget.iconOf(icon);
+    }
+
+    private static Bitmap rangeBar(double low, double high, double min, double max) {
+        Bitmap bitmap = Bitmap.createBitmap(144, 12, Bitmap.Config.ARGB_8888);
+        var canvas = new Canvas(bitmap);
+        var paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setColor(0x557D9AAD);
+        canvas.drawRoundRect(3, 4, 141, 8, 2, 2, paint);
+        if (Double.isFinite(min) && Double.isFinite(max)) {
+            double range = Math.max(1, high - low);
+            float start = (float) (4 + 132 * (min - low) / range);
+            float end = Math.max(start + 3, (float) (4 + 132 * (max - low) / range));
+            paint.setShader(new LinearGradient(start, 0, end, 0, 0xFFFFD081, 0xFF7CCDF8, Shader.TileMode.CLAMP));
+            canvas.drawRoundRect(new RectF(start, 4, end, 8), 2, 2, paint);
+        }
+        return bitmap;
+    }
+
+    private static Bitmap ringMark(double fraction) {
+        var bitmap = Bitmap.createBitmap(88, 88, Bitmap.Config.ARGB_8888);
+        var canvas = new Canvas(bitmap);
+        var paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(8);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        paint.setColor(0x557D9AAD);
+        canvas.drawCircle(44,44,36,paint);
+        paint.setColor(Color.rgb(126,218,240));
+        canvas.drawArc(8,8,80,80,-90,(float)(Math.max(0,Math.min(1,fraction))*360),false,paint);
+        return bitmap;
+    }
+}

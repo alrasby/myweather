@@ -211,25 +211,32 @@ export function WeatherApp() {
   }, [ui.tag, ui.dir, lang, light, place]);
 
   useEffect(() => {
-    const home = () => {
+    if (!hydrated) return;
+    const home = (widgetCity?: string) => {
+      try { widgetCity ??= sessionStorage.getItem("myweather-widget-city") ?? undefined; }
+      catch { /* Storage can be unavailable in the WebView. */ }
+      const state = useWeather.getState();
+      if (widgetCity === WIDGET_HERE && state.here) state.locatePlace(state.here);
+      else if (widgetCity && state.places.some((saved) => saved.id === widgetCity)) state.setActive(widgetCity);
       setTab("home");
       setPlacesOpen(false);
       try {
         sessionStorage.removeItem("myweather-home");
+        sessionStorage.removeItem("myweather-widget-city");
       } catch {
         /* جلسة بلا تخزين */
       }
     };
     window.__wxHome = home;
     try {
-      if (sessionStorage.getItem("myweather-home") === "1") home();
+      if (sessionStorage.getItem("myweather-home") === "1") home(sessionStorage.getItem("myweather-widget-city") ?? undefined);
     } catch {
       /* جلسة بلا تخزين */
     }
     return () => {
       if (window.__wxHome === home) delete window.__wxHome;
     };
-  }, []);
+  }, [hydrated]);
 
   useEffect(() => {
     if (tab !== "home") setPlacesOpen(false);

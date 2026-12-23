@@ -728,3 +728,10 @@ artifact names, and bilingual release notes are aligned with versionCode 114.
 Build and signing were deferred at the owner's request. The Test APK is a
 separate package and is not a Play release artifact. The signed upgrade and
 widget device checks remain pending for the stable artifact.
+
+### Widget studio (development candidate)
+New shared RemoteViews studio layouts, pinned preview, design gallery,
+separate ring and dual-city tools, and widget-to-city Home navigation are
+staged on feature/widget-studio from stable 114. See
+docs/WIDGET-STUDIO-ACCEPTANCE.md for the requirement-by-requirement status.
+Full acceptance and integration into main remain pending.

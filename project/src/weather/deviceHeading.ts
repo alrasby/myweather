@@ -17,7 +17,7 @@ declare global {
     AndroidCompass?: CompassBridge;
     __wxHeading?: (deg: number) => void;
     __wxHeadingMeta?: (deg: number, accuracy: number, trueNorth: boolean) => void;
-    __wxHome?: () => void;
+    __wxHome?: (widgetCity?: string) => void;
   }
 }
 
