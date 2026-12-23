@@ -51,6 +51,10 @@ export function HomeScreen({ lang, onOpenPlaces }: { lang: Lang; onOpenPlaces: (
   const [compassLocating, setCompassLocating] = useState(false);
   const [qiblaFix, setQiblaFix] = useState<{ lat: number; lon: number; accuracy: number } | null>(null);
   const place = activePlace({ places, activeId, peek });
+  const countryLabel = placeCountry(place, lang);
+  const placeSubtitle = place.id.startsWith(GPS_PREVIEW_PREFIX) && place.admin && place.admin !== place.name
+    ? [...new Set([place.admin, countryLabel].filter(Boolean))].join(" · ")
+    : countryLabel;
   const bundle = weatherBundle?.placeId === place.id ? weatherBundle : null;
   const today = bundle?.daily[0];
   const todayDate = bundle && today ? dayKey(today.t, bundle.timezone) : "";
@@ -349,7 +353,7 @@ export function HomeScreen({ lang, onOpenPlaces }: { lang: Lang; onOpenPlaces: (
           </button>
           <button type="button" onClick={onOpenPlaces} className="min-h-12 min-w-0 flex-1 text-start" aria-label={lang === "ar" ? "اختيار المدينة" : "Choose city"}>
             <span className="block truncate text-base font-semibold leading-tight">{placeTitle(place, lang)}</span>
-            <span className="block truncate text-xs leading-tight opacity-80">{placeCountry(place, lang)}</span>
+            <span className="block truncate text-xs leading-tight opacity-80">{placeSubtitle}</span>
           </button>
         </div>
       </header>

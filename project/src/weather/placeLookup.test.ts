@@ -20,7 +20,8 @@ test("an unresponsive provider cannot discard the other provider's successful na
     : Promise.resolve(new Response(JSON.stringify({ locality: "الخوض", countryName: "Oman" }))));
   const pending = lookupPlace(23.6, 58.1);
   await setImmediate();
-  // The working provider should resolve without advancing to the deadline.
+  // The secondary result remains available if the primary times out.
+  t.mock.timers.tick(8000);
   assert.equal((await pending)?.name, "الخوض");
 });
 
@@ -65,8 +66,19 @@ test("a fast city-level response cannot outrank a later village name", async (t)
 test("a named suburb in Al Seeb outranks a numbered neighborhood block", async (t) => {
   t.mock.method(globalThis, "fetch", async (url: URL) => url.hostname.includes("nominatim")
     ? new Response(JSON.stringify({ address: {
-        neighbourhood: "مجمع 380", suburb: "المعبيلة الجنوبية", city: "ولاية السيب", country: "عمان",
+        neighbourhood: "المجمع 380", suburb: "المعبيلة الجنوبية", city: "ولاية السيب", country: "عمان",
       } }))
     : new Response(JSON.stringify({ locality: "ولاية السيب", city: "ولاية السيب" })));
   assert.equal((await lookupPlace(23.605, 58.129))?.name, "المعبيلة الجنوبية");
+});
+
+test("the local OSM label and its wilayat outrank a competing generic locality", async (t) => {
+  t.mock.method(globalThis, "fetch", async (url: URL) => url.hostname.includes("nominatim")
+    ? new Response(JSON.stringify({ address: {
+        suburb: "حي العرفان", city: "ولاية السيب", state: "محافظة مسقط", country: "عمان",
+      } }))
+    : new Response(JSON.stringify({ locality: "مسقط", city: "السيب" })));
+  assert.deepEqual(await lookupPlace(23.5747, 58.299), {
+    name: "حي العرفان", admin: "ولاية السيب", country: "عمان",
+  });
 });

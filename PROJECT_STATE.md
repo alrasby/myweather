@@ -698,3 +698,10 @@ Al Maabilah South and a numbered block. The named suburb now takes priority.
 The Build 112 web assets passed a Chromium geolocation test: tapping My
 Location showed Al Maabilah South, requested its coordinates, and retained
 the name across reload. Geolocation was simulated; the address response was live.
+
+The GPS header now includes the local name and nearest city/wilayat. Android
+reverse lookup uses the existing bounded native HTTP transport with a WebView
+fallback. The primary OSM local name wins over secondary locality and
+numbered blocks. With simulated GPS and live reverse responses, the web
+interface showed حي العرفان, شعبية الخوض and الموالح الجنوبية, each under
+ولاية السيب, and kept those labels through reload. Device testing is pending.
