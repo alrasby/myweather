@@ -55,6 +55,8 @@ final class WidgetStudio {
         JSONObject root = WeatherWidget.readPayload(prefs);
         JSONObject data = WeatherWidget.pickCity(root, a.city());
         var content = new RemoteViews(context.getPackageName(), R.layout.widget_studio);
+        // Launcher hosts can reapply an update to an existing view. Replace its rows.
+        content.removeAllViews(R.id.studio_content);
         content.setInt(R.id.root, "setLayoutDirection", root.optBoolean("rtl", true)
             ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         String design = a.design();
@@ -71,15 +73,15 @@ final class WidgetStudio {
         var studio = new WidgetStudioRows(context, content, prefs, root, data, dark, a.font(), width, height);
         switch (design) {
             case "mini" -> studio.current(false);
-            case "horizon" -> { studio.current(true); if (height >= 115) studio.hours(); }
+            case "horizon" -> { studio.current(true); if (height >= 132) studio.hours(); }
             case "timeline" -> studio.hours();
             case "ring" -> studio.ring(a.metric());
             case "weekly" -> studio.week();
             case "detail" -> { studio.current(true); if (height >= 120) studio.details(); }
             case "dual" -> studio.dual(a.secondCity());
-            case "week_ranges" -> { if (height >= 125) studio.current(false); studio.ranges(); }
+            case "week_ranges" -> studio.rangeForecast(false);
             case "calendar" -> { studio.week(); if (height >= 150) studio.details(); }
-            case "detail_ranges" -> { studio.current(true); if (height >= 215) studio.details(); if (height >= 145) studio.ranges(); }
+            case "detail_ranges" -> studio.rangeForecast(true);
             default -> studio.current(true);
         }
         return content;
@@ -157,7 +159,7 @@ final class WidgetStudio {
             JSONArray hours = data.optJSONArray("hourly");
             var row = row();
             int shown = 0;
-            for (int i = 0; hours != null && i < hours.length() && shown < (width >= 275 ? 5 : 3); i++) {
+            for (int i = 0; hours != null && i < hours.length() && shown < Math.max(1, Math.min(5, (width - 20) / 53)); i++) {
                 JSONObject h = hours.optJSONObject(i);
                 if (h == null || h.optLong("time") + 3_600_000 <= now) continue;
                 String label = h.optString("label");
@@ -173,7 +175,7 @@ final class WidgetStudio {
             var row = row();
             int count = 0;
             String today = today();
-            for (int i = 0; days != null && i < days.length() && count < Math.max(2, Math.min(7,width / 45)); i++) {
+            for (int i = 0; days != null && i < days.length() && count < Math.max(2, Math.min(7,(width - 20) / 54)); i++) {
                 JSONObject d = days.optJSONObject(i);
                 if (d == null || d.optString("dateKey").compareTo(today) < 0) continue;
                 String day = (today.equals(d.optString("dateKey")) ? "• " : "")
@@ -185,7 +187,20 @@ final class WidgetStudio {
             add(count == 0 ? unavailable() : row);
         }
 
-        void ranges() {
+        void rangeForecast(boolean detail) {
+            if (height < 96 || width < 180) {
+                week();
+                return;
+            }
+            boolean current = height >= 144;
+            boolean metrics = detail && height >= 215;
+            if (current) current(detail);
+            if (metrics) details();
+            int remaining = height - 10 - (current ? 66 : 0) - (metrics ? 53 : 0);
+            ranges(Math.max(2, Math.min(4, remaining / 28)));
+        }
+
+        void ranges(int maxDays) {
             JSONArray days = data.optJSONArray("forecast");
             if (days == null || days.length() == 0) { add(unavailable()); return; }
             double low = Double.POSITIVE_INFINITY, high = Double.NEGATIVE_INFINITY;
@@ -197,7 +212,7 @@ final class WidgetStudio {
                 if (Double.isFinite(lo) && Double.isFinite(hi)) { low = Math.min(lo, low); high = Math.max(hi, high); }
             }
             int shown = 0;
-            for (int i = 0; i < days.length() && shown < (height >= 205 && !data.optString("sunLabel").isEmpty() ? 4 : 2); i++) {
+            for (int i = 0; i < days.length() && shown < maxDays; i++) {
                 JSONObject d = days.optJSONObject(i);
                 if (d == null || d.optString("dateKey").compareTo(today) < 0) continue;
                 var row = new RemoteViews(context.getPackageName(), R.layout.widget_studio_range);
@@ -270,11 +285,13 @@ final class WidgetStudio {
 
         RemoteViews tile(String label, String value, String note, String icon, int size) {
             var views = new RemoteViews(context.getPackageName(), R.layout.widget_studio_tile);
-            text(views, R.id.studio_label, label, secondary, 12);
-            text(views, R.id.studio_value, value, color, size);
-            text(views, R.id.studio_note, note, secondary, 11);
-            views.setViewVisibility(R.id.studio_glyph, icon.isEmpty() ? View.GONE : View.VISIBLE);
-            if (!icon.isEmpty()) views.setImageViewBitmap(R.id.studio_glyph, glyph(icon));
+            boolean shortWidget = height < 64;
+            text(views, R.id.studio_label, label, secondary, shortWidget ? 10 : 12);
+            text(views, R.id.studio_value, value, color, shortWidget ? Math.min(size, 15) : size);
+            text(views, R.id.studio_note, shortWidget ? "" : note, secondary, 11);
+            boolean showIcon = !shortWidget && !icon.isEmpty();
+            views.setViewVisibility(R.id.studio_glyph, showIcon ? View.VISIBLE : View.GONE);
+            if (showIcon) views.setImageViewBitmap(R.id.studio_glyph, glyph(icon));
             return views;
         }
 

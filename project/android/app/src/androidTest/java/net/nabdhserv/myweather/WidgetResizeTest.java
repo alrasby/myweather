@@ -1,0 +1,96 @@
+package net.nabdhserv.myweather;
+
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.RemoteViews;
+
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+@RunWith(AndroidJUnit4.class)
+public class WidgetResizeTest {
+    @Test
+    public void everyDesignReplacesRowsDuringResizeAndRefresh() {
+        var instrumentation = InstrumentationRegistry.getInstrumentation();
+        instrumentation.runOnMainSync(() -> {
+            var context = instrumentation.getTargetContext();
+            var preferences = WeatherWidget.prefs(context);
+            String original = preferences.getString(WeatherWidget.KEY_JSON, null);
+            preferences.edit().putString(WeatherWidget.KEY_JSON, forecast()).commit();
+            try {
+                checkDesigns(context);
+            } finally {
+                preferences.edit().putString(WeatherWidget.KEY_JSON, original).commit();
+            }
+        });
+    }
+
+    private static void checkDesigns(android.content.Context context) {
+        var parent = new FrameLayout(context);
+        int[][] sizes = {{320, 230}, {110, 40}, {164, 142}, {320, 86}, {420, 310}, {110, 40}};
+        var defaults = new WeatherWidget.WidgetAppearance(false, false, false, 125, true,
+            "midnight", 50, 75, 65, "", "auto", "rounded", "classic", "", "humidity");
+
+        for (String design : WidgetStudio.DESIGNS) {
+            var appearance = WidgetStudio.withDesign(defaults, design);
+            View active = null;
+            int layoutId = 0;
+            for (int[] size : sizes) {
+                RemoteViews update = WeatherWidget.widgetSurface(context, size[0], size[1], appearance);
+                View clean = update.apply(context, parent);
+                if (active == null || update.getLayoutId() != layoutId) {
+                    active = update.apply(context, parent);
+                    layoutId = update.getLayoutId();
+                }
+                for (int repeat = 0; repeat < 4; repeat++) update.reapply(context, active);
+
+                ViewGroup expectedRows = clean.findViewById(R.id.studio_content);
+                ViewGroup actualRows = active.findViewById(R.id.studio_content);
+                if (expectedRows != null) {
+                    assertTrue(design, actualRows.getChildCount() > 0);
+                    assertEquals(design, expectedRows.getChildCount(), actualRows.getChildCount());
+                }
+                float density = context.getResources().getDisplayMetrics().density;
+                active.measure(View.MeasureSpec.makeMeasureSpec(Math.round(size[0] * density), View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(Math.round(size[1] * density), View.MeasureSpec.EXACTLY));
+                active.layout(0, 0, active.getMeasuredWidth(), active.getMeasuredHeight());
+                if (actualRows != null) {
+                    for (int i = 0; i < actualRows.getChildCount(); i++) {
+                        assertTrue(design + " row " + i, actualRows.getChildAt(i).getHeight() > 0);
+                    }
+                }
+            }
+        }
+    }
+
+    private static String forecast() {
+        try {
+            var days = new JSONArray();
+            var hours = new JSONArray();
+            for (int i = 0; i < 7; i++) {
+                days.put(new JSONObject().put("dateKey", "2099-01-0" + (i + 1))
+                    .put("abbreviated", "Mon").put("date", String.valueOf(i + 1))
+                    .put("high", "25°").put("low", "17°").put("min", 17).put("max", 25)
+                    .put("icon", "sun").put("rain", "0%"));
+                hours.put(new JSONObject().put("time", System.currentTimeMillis() + i * 3_600_000L)
+                    .put("label", "08:00").put("temp", "20°").put("icon", "partly").put("rain", "0%"));
+            }
+            return new JSONObject().put("city", "Muscat").put("temp", "20°").put("icon", "sun")
+                .put("timezone", "Asia/Muscat").put("hilo", "25° / 17°").put("condition", "Clear")
+                .put("humidity", "51%").put("windLabel", "12 km/h").put("sunLabel", "06:40 / 17:25")
+                .put("humidityValue", 51).put("forecast", days).put("hourly", hours).toString();
+        } catch (JSONException e) {
+            throw new AssertionError(e);
+        }
+    }
+}
