@@ -63,12 +63,13 @@ test("public map omits the information icon but preserves hidden diagnostics", (
 });
 
 
-test("widget settings preview uses local views and keeps the launcher RemoteViews out of the activity", () => {
- const config = read("project/android/app/src/main/java/net/nabdhserv/myweather/WidgetSettingsActivity.java");
- assert.match(config, /getLayoutInflater\(\)\.inflate\(R\.layout\.widget_4x2_clock, preview, true\)/);
- assert.doesNotMatch(config, /RemoteViews|WeatherWidget\.widgetSurface\(/);
- const layout = read("project/android/app/src/main/res/layout/widget_4x2_clock.xml");
- for (const id of ["bg", "icon_a", "city", "temp", "condition", "hilo", "clock", "date"]) {
-  assert.ok(layout.includes("@+id/" + id), id);
- }
+test("widget settings previews render actual widget variants without exposing update time", () => {
+ const base = "project/android/app/src/main/java/net/nabdhserv/myweather/";
+ const config = read(base + "WidgetSettingsActivity.java");
+ const widget = read(base + "WeatherWidget.java");
+ assert.match(config, /WeatherWidget\.widgetSurface\(this, width, height, appearance\)/);
+ assert.match(config, /\.apply\(getApplicationContext\(\), preview\)/);
+ for (const size of ["Compact", "Wide", "Detailed"]) assert.ok(config.includes("R.id.preview" + size));
+ assert.match(widget, /setTextViewText\(R.id.city, name\)/);
+ assert.doesNotMatch(widget, /WidgetTemperatureJob\.timeLabel\(/);
 });

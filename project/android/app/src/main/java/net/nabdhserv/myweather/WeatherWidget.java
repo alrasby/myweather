@@ -239,9 +239,8 @@ public class WeatherWidget extends AppWidgetProvider {
         int muted = "adaptive".equals(tint) ? fg
             : dark ? 0xFFE1E9F0 : 0xFF192E40;
         JSONObject reading = WidgetTemperatureJob.effective(prefs(context), data);
-        String time = WidgetTemperatureJob.timeLabel(reading, data);
         String name = data.optString("city", context.getString(R.string.app_name));
-        views.setTextViewText(R.id.city, time.isEmpty() ? name : name + " · " + time);
+        views.setTextViewText(R.id.city, name);
         views.setTextColor(R.id.city, muted);
         views.setTextViewText(R.id.temp, WidgetTemperatureJob.temperature(reading, data,
             root.optString("unit", "c"), root.optString("locale", "en")));

@@ -176,12 +176,4 @@ public final class WidgetTemperatureJob extends JobService {
         return java.text.NumberFormat.getIntegerInstance(Locale.forLanguageTag(tag))
             .format(Math.round("f".equals(unit) ? celsius * 9 / 5 + 32 : celsius)) + "°";
     }
-
-    static String timeLabel(JSONObject reading, JSONObject city) {
-        long time = reading.optLong("updatedAt");
-        if (time <= 0) return "";
-        java.text.SimpleDateFormat formatter = new java.text.SimpleDateFormat("HH:mm", Locale.UK);
-        formatter.setTimeZone(java.util.TimeZone.getTimeZone(city.optString("timezone", "UTC")));
-        return formatter.format(new java.util.Date(time));
-    }
 }

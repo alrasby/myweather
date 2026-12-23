@@ -13,8 +13,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
-import android.widget.TextClock;
 import android.widget.SeekBar;
 import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
@@ -37,6 +35,7 @@ public class WidgetSettingsActivity extends AppCompatActivity {
     private int tone = 50;
     private int strength = 75;
     private FrameLayout preview;
+    private int previewSize = 1;
     private boolean previewScheduled;
     private final Runnable refreshPreview = this::renderPreview;
     private int font;
@@ -118,7 +117,9 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         SeekBar fontBar = findViewById(R.id.widgetFont);
         TextView fontValue = findViewById(R.id.widgetFontValue);
         preview = findViewById(R.id.widgetPreview);
-        getLayoutInflater().inflate(R.layout.widget_4x2_clock, preview, true);
+        findViewById(R.id.previewCompact).setOnClickListener(v -> selectPreviewSize(0));
+        findViewById(R.id.previewWide).setOnClickListener(v -> selectPreviewSize(1));
+        findViewById(R.id.previewDetailed).setOnClickListener(v -> selectPreviewSize(2));
         preview.addOnLayoutChangeListener((v, l, t, r, b, oldL, oldT, oldR, oldB) -> {
             if (r - l != oldR - oldL || b - t != oldB - oldT) updatePreview(false);
         });
@@ -135,7 +136,7 @@ public class WidgetSettingsActivity extends AppCompatActivity {
                 updatePreview(false);
             }
             @Override public void onStartTrackingTouch(SeekBar seekBar) {}
-            @Override public void onStopTrackingTouch(SeekBar seekBar) { saveWidgetFont(); }
+            @Override public void onStopTrackingTouch(SeekBar seekBar) { updatePreview(true); }
         });
 
         SeekBar bar = findViewById(R.id.alpha);
@@ -152,18 +153,18 @@ public class WidgetSettingsActivity extends AppCompatActivity {
 
             @Override
             public void onStopTrackingTouch(SeekBar seekBar) {
-                save();
+                refreshDraft();
             }
         });
         findViewById(R.id.light).setOnClickListener(v -> {
             dark = false;
             if ("adaptive".equals(tint)) tint = "white";
-            save();
+            refreshDraft();
         });
         findViewById(R.id.dark).setOnClickListener(v -> {
             dark = true;
             if ("adaptive".equals(tint)) tint = "black";
-            save();
+            refreshDraft();
         });
         bindTint(R.id.tintOcean, "ocean");
         bindTint(R.id.tintAdaptive, "adaptive");
@@ -189,7 +190,7 @@ public class WidgetSettingsActivity extends AppCompatActivity {
                 showAlpha();
             }
             @Override public void onStartTrackingTouch(SeekBar seekBar) {}
-            @Override public void onStopTrackingTouch(SeekBar seekBar) { save(); }
+            @Override public void onStopTrackingTouch(SeekBar seekBar) { refreshDraft(); }
         });
         SeekBar intensityBar = findViewById(R.id.strength);
         intensityBar.setProgress(strength);
@@ -199,19 +200,19 @@ public class WidgetSettingsActivity extends AppCompatActivity {
                 showAlpha();
             }
             @Override public void onStartTrackingTouch(SeekBar seekBar) {}
-            @Override public void onStopTrackingTouch(SeekBar seekBar) { save(); }
+            @Override public void onStopTrackingTouch(SeekBar seekBar) { refreshDraft(); }
         });
         findViewById(R.id.styleWeather).setOnClickListener(v -> {
             forecast = false;
             clock = false;
-            save();
+            refreshDraft();
         });
         findViewById(R.id.styleClock).setOnClickListener(v -> {
             forecast = false;
             clock = true;
-            save();
+            refreshDraft();
         });
-        findViewById(R.id.styleForecast).setOnClickListener(v -> { forecast = true; save(); });
+        findViewById(R.id.styleForecast).setOnClickListener(v -> { forecast = true; refreshDraft(); });
         findViewById(R.id.clock12).setOnClickListener(v -> saveClockFormat(true));
         findViewById(R.id.clock24).setOnClickListener(v -> saveClockFormat(false));
         findViewById(R.id.done).setOnClickListener(v -> finishOk());
@@ -251,73 +252,47 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         }
     }
 
-    private void renderPreview() {
-        previewScheduled = false;
-        if (preview.getWidth() == 0 || preview.getHeight() == 0) return;
-        float density = getResources().getDisplayMetrics().density;
-        if (forecast) {
-            int width = Math.round(preview.getWidth() / density);
-            int height = Math.round(preview.getHeight() / density);
-            var appearance = new WeatherWidget.WidgetAppearance(true, clock, twelveHour, font, dark,
-                tint, tone, strength, alpha, placeId, gradient, shape);
-            // AppCompat's activity inflater replaces framework views with subclasses
-            // that lack RemoteViews annotations on their overridden methods.
-            Context frameworkContext = getApplicationContext();
-            View forecastPreview = WidgetForecast.render(this, width, height, appearance)
-                .apply(frameworkContext, preview);
-            preview.removeAllViews();
-            preview.addView(forecastPreview);
-            return;
-        }
-        if (preview.findViewById(R.id.clock) == null) {
-            preview.removeAllViews();
-            getLayoutInflater().inflate(R.layout.widget_4x2_clock, preview, true);
-        }
-        SharedPreferences prefs = WeatherWidget.prefs(this);
-        JSONObject payload = WeatherWidget.readPayload(prefs);
-        JSONObject data = WeatherWidget.pickCity(payload, placeId);
-        JSONObject reading = WidgetTemperatureJob.effective(prefs, data);
-        boolean darkGlass = WeatherWidget.isDarkGlass(this, tint, dark);
-        int color = WeatherWidget.widgetTextColor(this, tint, darkGlass);
-        float scale = font / 100f;
-
-        float bitmapScale = Math.min(1f, Math.min(400f / preview.getWidth(), 280f / preview.getHeight()));
-        ImageView glass = preview.findViewById(R.id.bg);
-        glass.setImageBitmap(WeatherWidget.glass(
-            Math.max(1, Math.round(preview.getWidth() * bitmapScale)),
-            Math.max(1, Math.round(preview.getHeight() * bitmapScale)),
-            alpha, darkGlass, density * bitmapScale, tint, tone, strength, gradient, shape, this));
-
-        ImageView icon = preview.findViewById(R.id.icon_a);
-        icon.setImageResource(WeatherWidget.iconOf(data.optString("icon", "cloud")));
-        String updated = WidgetTemperatureJob.timeLabel(reading, data);
-        String city = data.optString("city", getString(R.string.app_name));
-        bindPreviewText(R.id.city, updated.isEmpty() ? city : city + " · " + updated, color, 15 * scale);
-        bindPreviewText(R.id.temp, WidgetTemperatureJob.temperature(reading, data,
-            payload.optString("unit", "c"), payload.optString("locale", "en")), color, 40 * scale);
-        bindPreviewText(R.id.condition, data.optString("condition"), color, 14 * scale);
-        bindPreviewText(R.id.hilo, data.optString("hilo"), color, 13 * scale);
-
-        TextClock time = preview.findViewById(R.id.clock);
-        String format = WeatherWidget.clockPattern(twelveHour);
-        time.setFormat12Hour(format);
-        time.setFormat24Hour(format);
-        time.setTextSize((twelveHour ? 24 : 32) * scale);
-        time.setTextColor(color);
-        time.setVisibility(clock ? View.VISIBLE : View.GONE);
-
-        TextClock date = preview.findViewById(R.id.date);
-        date.setTextSize(13 * scale);
-        date.setTextColor(color);
-        date.setVisibility(clock ? View.VISIBLE : View.GONE);
+    private void selectPreviewSize(int size) {
+        previewSize = size;
+        paintPreviewSizes();
+        updatePreview(true);
     }
 
-    private void bindPreviewText(int id, String text, int color, float size) {
-        TextView label = preview.findViewById(id);
-        label.setText(text);
-        label.setTextColor(color);
-        label.setTextSize(size);
-        label.setVisibility(text.isEmpty() ? View.GONE : View.VISIBLE);
+    private void paintPreviewSizes() {
+        chip(R.id.previewCompact, previewSize == 0);
+        chip(R.id.previewWide, previewSize == 1);
+        chip(R.id.previewDetailed, previewSize == 2);
+    }
+
+    private void renderPreview() {
+        previewScheduled = false;
+        int availableWidth = preview.getWidth();
+        if (availableWidth == 0) return;
+        float density = getResources().getDisplayMetrics().density;
+        int width = previewSize == 0 ? 164 : 320;
+        float previewScale = Math.min(1f, availableWidth / (float) dp(width));
+        int height = switch (previewSize) {
+            case 0 -> forecast ? 142 : 76;
+            case 2 -> forecast ? 230 : 180;
+            default -> 86;
+        };
+        FrameLayout backdrop = findViewById(R.id.previewBackdrop);
+        var backdropParams = backdrop.getLayoutParams();
+        int previewHeight = Math.round(dp(height) * previewScale) + dp(28);
+        if (backdropParams.height != previewHeight) {
+            backdropParams.height = previewHeight;
+            backdrop.setLayoutParams(backdropParams);
+        }
+
+        var appearance = new WeatherWidget.WidgetAppearance(forecast, clock, twelveHour, font, dark,
+            tint, tone, strength, alpha, placeId, gradient, shape);
+        // The application context keeps framework views from being substituted by AppCompat.
+        View sample = WeatherWidget.widgetSurface(this, width, height, appearance)
+            .apply(getApplicationContext(), preview);
+        sample.setScaleX(previewScale);
+        sample.setScaleY(previewScale);
+        preview.removeAllViews();
+        preview.addView(sample, new FrameLayout.LayoutParams(dp(width), dp(height), Gravity.CENTER));
     }
 
     @Override
@@ -328,14 +303,7 @@ public class WidgetSettingsActivity extends AppCompatActivity {
 
     private void saveClockFormat(boolean use12Hour) {
         twelveHour = use12Hour;
-        WeatherWidget.prefs(this).edit()
-            .putBoolean(WeatherWidget.clockFormatKey(widgetId), use12Hour).apply();
-        paintChips();
-        if (configuring) {
-            WeatherWidget.render(this, AppWidgetManager.getInstance(this), widgetId);
-        } else {
-            WeatherWidget.updateAll(this);
-        }
+        refreshDraft();
     }
 
     private void paintChips() {
@@ -352,6 +320,7 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         tintChip(R.id.tintBlack, "black");
         tintChip(R.id.tintOcean, "ocean");
         tintChip(R.id.tintBlue, "blue");
+        paintPreviewSizes();
         updatePreview(true);
         tintChip(R.id.tintTeal, "teal");
         tintChip(R.id.tintViolet, "violet");
@@ -377,7 +346,7 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         findViewById(id).setOnClickListener(v -> {
             if (isGradient) gradient = value;
             else shape = value;
-            save();
+            refreshDraft();
         });
     }
 
@@ -386,7 +355,7 @@ public class WidgetSettingsActivity extends AppCompatActivity {
             tint = name;
             if ("white".equals(name)) dark = false;
             if ("black".equals(name)) dark = true;
-            save();
+            refreshDraft();
         });
     }
 
@@ -404,14 +373,13 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         view.setTextColor(luma < 139 ? Color.WHITE : Color.rgb(20, 36, 56));
     }
 
-    private void saveWidgetFont() {
-        if (!configuring) return;
-        WeatherWidget.prefs(this).edit().putInt(WeatherWidget.widgetFontKey(widgetId), font).apply();
-        WeatherWidget.render(this, AppWidgetManager.getInstance(this), widgetId);
+    private void refreshDraft() {
+        paintChips();
+        paintCities();
     }
 
-    private void save() {
-        WeatherWidget.prefs(this).edit()
+    private void applyAppearance() {
+        var editor = WeatherWidget.prefs(this).edit()
             .putInt(WeatherWidget.KEY_ALPHA, alpha)
             .putString(WeatherWidget.KEY_TINT, tint)
             .putString(WeatherWidget.KEY_GRADIENT, gradient)
@@ -422,9 +390,9 @@ public class WidgetSettingsActivity extends AppCompatActivity {
             .putBoolean(WeatherWidget.KEY_CLOCK, clock)
             .putBoolean(WeatherWidget.forecastKey(widgetId), forecast)
             .putString(WeatherWidget.KEY_PLACE, placeId == null ? "" : placeId)
-            .commit();
-        paintChips();
-        paintCities();
+            .putBoolean(WeatherWidget.clockFormatKey(widgetId), twelveHour);
+        if (configuring) editor.putInt(WeatherWidget.widgetFontKey(widgetId), font);
+        editor.apply();
         WeatherWidget.updateAll(this);
     }
 
@@ -465,7 +433,7 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         view.setLayoutParams(lp);
         view.setOnClickListener(v -> {
             placeId = String.valueOf(v.getTag());
-            save();
+            refreshDraft();
         });
         cities.addView(view);
     }
@@ -498,8 +466,7 @@ public class WidgetSettingsActivity extends AppCompatActivity {
     }
 
     private void finishOk() {
-        saveWidgetFont();
-        save();
+        applyAppearance();
         if (configuring) {
             Intent data = new Intent();
             data.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId);

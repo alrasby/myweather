@@ -677,3 +677,11 @@ palettes and places Midnight Blue vertically. Widget source contracts and
 Arabic/English XML resources passed checks. Android rendering remains
 unverified on a launcher. The supplied Glassify archive was unavailable in
 the workspace, so the reference screenshot guided the appearance.
+
+### Widget size previews and apply
+Widget settings render the launcher layouts for compact, wide and detailed
+sizes through the shared surface renderer. Size selection is preview-only.
+Appearance changes are staged until Apply; Back discards the draft. The
+launcher no longer prints the temperature update time next to the city.
+Temperature timestamps remain in the shared snapshot for freshness ordering.
+Test packaging uses the existing separate Test application ID.
