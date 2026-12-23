@@ -52,15 +52,6 @@ public class WidgetSettingsActivity extends AppCompatActivity {
     private String metric = "humidity";
     private WeatherWidget.WidgetAppearance original;
     private boolean addingFromGallery;
-    private int originalSize;
-    private final androidx.activity.result.ActivityResultLauncher<Intent> galleryPicker =
-        registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
-            result -> {
-                if (result.getResultCode() != RESULT_OK || result.getData() == null) return;
-                design = result.getData().getStringExtra(WidgetGalleryActivity.DESIGN);
-                if (!configuring) previewSize = WidgetStudio.recommendedSize(design);
-                refreshDraft();
-            });
     private boolean twelveHour;
     private String placeId = "";
     private LinearLayout cities;
@@ -115,7 +106,6 @@ public class WidgetSettingsActivity extends AppCompatActivity {
             previewSize = WidgetStudio.recommendedSize(selectedDesign);
         }
         original = initial;
-        originalSize = previewSize;
         if (savedInstanceState != null) {
             previewSize = savedInstanceState.getInt("previewSize", previewSize);
             try {
@@ -142,7 +132,6 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         placeId = initial.city();
 
         ((TextView) findViewById(R.id.title)).setText(getString(R.string.widget_config_title));
-        ((TextView) findViewById(R.id.hint)).setText(getString(R.string.widget_desc));
         ((TextView) findViewById(R.id.labelAlpha)).setText(getString(R.string.widget_opacity));
         ((TextView) findViewById(R.id.labelTheme)).setText(getString(R.string.widget_theme));
         ((TextView) findViewById(R.id.labelTint)).setText(getString(R.string.widget_tint));
@@ -167,9 +156,6 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         SeekBar fontBar = findViewById(R.id.widgetFont);
         TextView fontValue = findViewById(R.id.widgetFontValue);
         preview = findViewById(R.id.widgetPreview);
-        findViewById(R.id.studioGalleryToggle).setOnClickListener(v ->
-            galleryPicker.launch(new Intent(this, WidgetGalleryActivity.class)
-                .putExtra(WidgetGalleryActivity.PICK, true).putExtra(WidgetGalleryActivity.DESIGN, design)));
         if (addingFromGallery) {
             findViewById(R.id.done).setVisibility(View.GONE);
             findViewById(R.id.studioSave).setContentDescription(getString(R.string.widget_pin));
@@ -178,9 +164,6 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         findViewById(R.id.studioMetric).setOnClickListener(v -> chooseMetric());
         findViewById(R.id.studioBack).setOnClickListener(v -> confirmDiscard());
         findViewById(R.id.studioSave).setOnClickListener(v -> finishOk());
-        findViewById(R.id.previewCompact).setOnClickListener(v -> selectPreviewSize(0));
-        findViewById(R.id.previewWide).setOnClickListener(v -> selectPreviewSize(1));
-        findViewById(R.id.previewDetailed).setOnClickListener(v -> selectPreviewSize(2));
         preview.addOnLayoutChangeListener((v, l, t, r, b, oldL, oldT, oldR, oldB) -> {
             if (r - l != oldR - oldL || b - t != oldB - oldT) updatePreview(false);
         });
@@ -317,23 +300,10 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         }
     }
 
-    private void selectPreviewSize(int size) {
-        previewSize = size;
-        paintPreviewSizes();
-        updatePreview(true);
-    }
-
-    private void paintPreviewSizes() {
-        chip(R.id.previewCompact, previewSize == 0);
-        chip(R.id.previewWide, previewSize == 1);
-        chip(R.id.previewDetailed, previewSize == 2);
-    }
-
     private void renderPreview() {
         previewScheduled = false;
         int availableWidth = preview.getWidth();
         if (availableWidth == 0) return;
-        float density = getResources().getDisplayMetrics().density;
         int width = previewWidth();
         int height = previewHeight();
         int screen = getResources().getConfiguration().screenHeightDp;
@@ -348,6 +318,7 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         }
 
         var appearance = draftAppearance();
+        WidgetGalleryActivity.showPreviewBackdrop(backdrop, appearance);
         // The application context keeps framework views from being substituted by AppCompat.
         View sample = WeatherWidget.widgetSurface(this, width, height, appearance)
             .apply(getApplicationContext(), preview);
@@ -389,7 +360,6 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         tintChip(R.id.tintBlack, "black");
         tintChip(R.id.tintOcean, "ocean");
         tintChip(R.id.tintBlue, "blue");
-        paintPreviewSizes();
         updatePreview(true);
         tintChip(R.id.tintTeal, "teal");
         tintChip(R.id.tintViolet, "violet");
@@ -453,7 +423,7 @@ public class WidgetSettingsActivity extends AppCompatActivity {
     }
 
     private void confirmDiscard() {
-        if (original.equals(draftAppearance()) && originalSize == previewSize) {
+        if (original.equals(draftAppearance())) {
             finish();
             return;
         }

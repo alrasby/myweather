@@ -58,7 +58,7 @@ final class WidgetStudio {
         content.setInt(R.id.root, "setLayoutDirection", root.optBoolean("rtl", true)
             ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         String design = a.design();
-        String tint = "live".equals(design) ? liveTint(data) : a.tint();
+        String tint = effectiveTint(a, data);
         String shape = "ring".equals(design) ? "capsule" : a.shape();
         boolean dark = WeatherWidget.isDarkGlass(context, tint, a.dark());
         float pixelRatio = Math.min(context.getResources().getDisplayMetrics().density,
@@ -85,6 +85,16 @@ final class WidgetStudio {
         return content;
     }
 
+    static String effectiveTint(Context context, WeatherWidget.WidgetAppearance appearance) {
+        if (!"live".equals(appearance.design())) return appearance.tint();
+        var root = WeatherWidget.readPayload(WeatherWidget.prefs(context));
+        return effectiveTint(appearance, WeatherWidget.pickCity(root, appearance.city()));
+    }
+
+    private static String effectiveTint(WeatherWidget.WidgetAppearance appearance, JSONObject city) {
+        return "live".equals(appearance.design()) ? liveTint(city) : appearance.tint();
+    }
+
     private static String liveTint(JSONObject data) {
         return switch (data.optString("icon")) {
             case "fog" -> "midnight";
@@ -101,7 +111,9 @@ final class WidgetStudio {
         final android.content.SharedPreferences prefs;
         final JSONObject root, data;
         final int color, secondary;
-        final boolean rtl, roomy;
+        final boolean rtl, roomy, dark;
+        final int glyphPixels;
+        final java.util.Map<String, Bitmap> glyphs = new java.util.HashMap<>();
         final float scale;
         final int width, height;
 
@@ -116,6 +128,8 @@ final class WidgetStudio {
             this.height = height;
             this.rtl = root.optBoolean("rtl", true);
             this.roomy = height >= 128;
+            this.dark = dark;
+            this.glyphPixels = Math.min(96, Math.round(28 * context.getResources().getDisplayMetrics().density));
             this.color = dark ? 0xFFF5FAFF : 0xFF142839;
             this.secondary = dark ? 0xFFD2E2EE : 0xFF355168;
             this.scale = Math.min(font / 100f, height < 80 ? 1f : 1.2f);
@@ -190,7 +204,7 @@ final class WidgetStudio {
                 text(row, R.id.studio_label, d.optString("abbreviated"), color, 11);
                 text(row, R.id.studio_value, d.optString("high"), color, 13);
                 text(row, R.id.studio_note, d.optString("low"), secondary, 12);
-                row.setImageViewResource(R.id.studio_glyph, glyph(d.optString("icon")));
+                row.setImageViewBitmap(R.id.studio_glyph, glyph(d.optString("icon")));
                 row.setImageViewBitmap(R.id.studio_bar, rangeBar(low, high, d.optDouble("min"), d.optDouble("max")));
                 add(row);
                 shown++;
@@ -256,11 +270,11 @@ final class WidgetStudio {
 
         RemoteViews tile(String label, String value, String note, String icon, int size) {
             var views = new RemoteViews(context.getPackageName(), R.layout.widget_studio_tile);
-            text(views, R.id.studio_label, label, secondary, 11);
+            text(views, R.id.studio_label, label, secondary, 12);
             text(views, R.id.studio_value, value, color, size);
-            text(views, R.id.studio_note, note, secondary, 10);
+            text(views, R.id.studio_note, note, secondary, 11);
             views.setViewVisibility(R.id.studio_glyph, icon.isEmpty() ? View.GONE : View.VISIBLE);
-            if (!icon.isEmpty()) views.setImageViewResource(R.id.studio_glyph, glyph(icon));
+            if (!icon.isEmpty()) views.setImageViewBitmap(R.id.studio_glyph, glyph(icon));
             return views;
         }
 
@@ -278,10 +292,9 @@ final class WidgetStudio {
             formatter.setTimeZone(TimeZone.getTimeZone(city.optString("timezone", "UTC")));
             return formatter.format(new Date());
         }
-    }
-
-    private static int glyph(String icon) {
-        return "sun".equals(icon) ? R.drawable.widget_forecast_sun : WeatherWidget.iconOf(icon);
+        Bitmap glyph(String icon) {
+            return glyphs.computeIfAbsent(icon, name -> WeatherGlyphs.frame(name, glyphPixels, dark, 0));
+        }
     }
 
     private static Bitmap rangeBar(double low, double high, double min, double max) {

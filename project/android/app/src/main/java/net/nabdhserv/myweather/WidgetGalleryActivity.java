@@ -18,7 +18,6 @@ import androidx.core.view.WindowInsetsCompat;
 
 public final class WidgetGalleryActivity extends AppCompatActivity {
     static final String DESIGN = "widget.gallery.design";
-    static final String PICK = "widget.gallery.pick";
 
     @Override
     protected void attachBaseContext(android.content.Context base) {
@@ -66,8 +65,6 @@ public final class WidgetGalleryActivity extends AppCompatActivity {
         scroll.addView(gallery);
         setContentView(root);
 
-        boolean picking = getIntent().getBooleanExtra(PICK, false);
-        String current = getIntent().getStringExtra(DESIGN);
         int widthDp = Math.min(420, Math.max(120,
             getResources().getConfiguration().screenWidthDp - 40));
         var defaults = WeatherWidget.readAppearance(WeatherWidget.prefs(this),
@@ -80,13 +77,12 @@ public final class WidgetGalleryActivity extends AppCompatActivity {
             int width = WidgetStudio.previewWidth(size);
             int height = WidgetStudio.previewHeight(size, appearance);
             float scale = Math.min(1f, (widthDp - 20) / (float) width);
-            boolean selected = design.equals(current);
 
             var card = new LinearLayout(this);
             card.setOrientation(LinearLayout.VERTICAL);
             card.setGravity(Gravity.CENTER_HORIZONTAL);
             card.setPadding(dp(10), dp(10), dp(10), dp(10));
-            card.setBackgroundResource(R.drawable.widget_settings_card);
+            card.setBackgroundResource(R.drawable.widget_gallery_card);
             card.setForeground(getDrawable(android.R.drawable.list_selector_background));
             var params = new LinearLayout.LayoutParams(dp(size == 0 ? Math.min(widthDp, 212) : widthDp), -2);
             params.bottomMargin = dp(12);
@@ -94,6 +90,7 @@ public final class WidgetGalleryActivity extends AppCompatActivity {
 
             var surface = new FrameLayout(this);
             surface.setClipChildren(false);
+            showPreviewBackdrop(surface, appearance);
             surface.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
             card.addView(surface, new LinearLayout.LayoutParams(-1, Math.round(dp(height) * scale)));
             var sample = WeatherWidget.widgetSurface(this, width, height, appearance)
@@ -107,7 +104,7 @@ public final class WidgetGalleryActivity extends AppCompatActivity {
                 case 2 -> R.string.widget_preview_detailed;
                 default -> R.string.widget_preview_wide;
             });
-            var name = label((selected ? "✓  " : "") + names[index], 16, 0xFF142D40);
+            var name = label(names[index], 18, 0xFFF1F8FD);
             name.setGravity(Gravity.CENTER);
             name.setPadding(0, dp(8), 0, 0);
             name.setTypeface(null, android.graphics.Typeface.BOLD);
@@ -117,20 +114,20 @@ public final class WidgetGalleryActivity extends AppCompatActivity {
                 case 2 -> "4 × 3";
                 default -> "4 × 1";
             };
-            var dimensions = label(sizeLabel + " · " + cells, 13, 0xFF405B70);
+            var dimensions = label(sizeLabel + " · " + cells, 13, 0xFFBDD3E3);
             dimensions.setGravity(Gravity.CENTER);
             card.addView(dimensions);
             card.setFocusable(true);
-            card.setSelected(selected);
-            card.setOnClickListener(view -> {
-                if (picking) {
-                    setResult(RESULT_OK, new Intent().putExtra(DESIGN, design));
-                    finish();
-                } else {
-                    startActivity(new Intent(this, WidgetSettingsActivity.class).putExtra(DESIGN, design));
-                }
-            });
+            card.setOnClickListener(view -> startActivity(
+                new Intent(this, WidgetSettingsActivity.class).putExtra(DESIGN, design)));
         }
+    }
+
+    static void showPreviewBackdrop(View view, WeatherWidget.WidgetAppearance appearance) {
+        var context = view.getContext();
+        String tint = WidgetStudio.effectiveTint(context, appearance);
+        boolean dark = WeatherWidget.isDarkGlass(context, tint, appearance.dark());
+        view.setBackgroundResource(dark ? R.drawable.widget_preview_night : R.drawable.widget_preview_day);
     }
 
     private TextView label(String text, int size, int color) {
