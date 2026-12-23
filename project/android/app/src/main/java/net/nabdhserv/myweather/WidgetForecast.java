@@ -35,7 +35,7 @@ final class WidgetForecast {
         float raster = Math.min(density, Math.min(400f / width, 280f / height));
         views.setImageViewBitmap(R.id.bg, WeatherWidget.glass(
             Math.max(1, Math.round(width * raster)), Math.max(1, Math.round(height * raster)),
-            appearance.opacity(), dark, raster, tint, appearance.tone(), appearance.strength(), context));
+            appearance.opacity(), dark, raster, tint, appearance.tone(), appearance.strength(), appearance.gradient(), appearance.shape(), context));
 
         var date = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
         date.setTimeZone(TimeZone.getTimeZone(data.optString("timezone", "UTC")));
@@ -54,13 +54,16 @@ final class WidgetForecast {
             text(column, R.id.forecast_weekday, day.optString(weekday, day.optString("weekday")),
                 color, 11 * scale);
             if (!strip) {
+                column.setViewVisibility(R.id.forecast_divider, visible == 0 ? View.GONE : View.VISIBLE);
                 text(column, R.id.forecast_day, day.optString("date"), color, 15 * scale);
                 column.setInt(R.id.forecast_day, "setBackgroundResource",
                     today.equals(day.optString("dateKey")) ? R.drawable.widget_forecast_today : 0);
                 text(column, R.id.forecast_low, day.optString("low"), muted, 11 * scale);
             }
             text(column, R.id.forecast_high, day.optString("high"), color, 13 * scale);
-            column.setImageViewResource(R.id.forecast_icon, WeatherWidget.iconOf(day.optString("icon")));
+            String icon = day.optString("icon");
+            column.setImageViewResource(R.id.forecast_icon,
+                "sun".equals(icon) ? R.drawable.widget_forecast_sun : WeatherWidget.iconOf(icon));
             views.addView(R.id.forecast_columns, column);
             visible++;
         }

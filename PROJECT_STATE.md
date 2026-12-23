@@ -633,3 +633,98 @@ contrast fixes, locked npm updates and CI changes from PR 138. It adds a
 home-screen comparison between the selected city's forecast daily maximum
 and the archived maximum for the same calendar date one year earlier.
 The CI upgrade audit uses the signed Build 100 candidate artifact as baseline.
+
+### Temperature comparison card copy and dismissal
+The Home card uses simpler comparison copy, removes the visible provider
+label, and offers an accessible close button at the physical top left in
+Arabic and English. Dismissal persists in weather preferences, with a switch
+under Settings > Appearance to restore the card. The temperature update line
+automatically hides five seconds after display. The comparison still uses
+daily highs and skips the archive request while the card is disabled.
+This follow-up is separate from the previously signed Build 101 package.
+
+### Today’s outlook and widget reading on resume
+Home summarizes the remaining local day from the selected city's real forecast:
+the next precipitating hour, a strong gust, or the daily conditions and high.
+The existing widget bridge still publishes the refreshed forecast snapshot;
+Home also rereads the native temperature snapshot on visibility/focus changes
+and keeps the existing location and freshness comparisons. Launcher/device
+verification belongs to the next Android build.
+Chromium with controlled forecasts and an Android bridge mock verified the
+summary, pull-to-refresh publication, and resume-time temperature and timestamp.
+
+Today’s outlook can be dismissed for its current city, date, and summary.
+A changed outlook becomes visible again. Live Open-Meteo forecasts and archive
+responses verified the cards while switching Muscat → London → Muscat in
+Chromium. A controlled forecast change verified that the dismissed card
+reappears. No Android package was built.
+
+Daily outlook dismissals now persist per city. The card returns when the
+summary changes or the city's local date advances. The archived high caption
+is centered and uses the same gold accent as the hourly weather icons.
+
+### Forecast widget and location follow-up
+The forecast strip places current conditions at the reading edge and separates
+them from the forecast days. The day columns use a compact date badge and a
+forecast-specific sunny glyph. The GPS flow publishes coordinates before
+reverse geocoding and refreshes an active GPS preview when the app resumes.
+The Home temperature timestamp is shown for five seconds per city view.
+Type check, widget/Home source contracts, XML parsing and a simulated distant
+cached fix were checked. Android launcher rendering is pending a device build.
+The weather alerts currently render inside Home; Android system notifications
+are not implemented.
+
+### Widget glass appearance
+Added Midnight Blue and Aurora, persistent horizontal/vertical gradient
+controls, and rounded, soft-corner, and capsule profiles. The widget and its
+settings preview share the renderer. Automatic direction preserves legacy
+palettes and places Midnight Blue vertically. Widget source contracts and
+Arabic/English XML resources passed checks. Android rendering remains
+unverified on a launcher. The supplied Glassify archive was unavailable in
+the workspace, so the reference screenshot guided the appearance.
+
+### Widget size previews and apply
+Widget settings render the launcher layouts for compact, wide and detailed
+sizes through the shared surface renderer. Size selection is preview-only.
+Appearance changes are staged until Apply; Back discards the draft. The
+launcher no longer prints the temperature update time next to the city.
+Temperature timestamps remain in the shared snapshot for freshness ordering.
+Test packaging uses the existing separate Test application ID.
+
+### GPS locality names
+GPS previews have a separate identity from saved cities, including at the
+same coordinates. Reverse lookup asks for more local detail, prefers
+neighborhood/village results over early city-level responses, and only
+caches broad fallback names for five minutes. Forecast loading remains
+independent of reverse lookup. Build 111 predates this change.
+
+For a public coordinate in Al Seeb, the live reverse lookup returned
+Al Maabilah South and a numbered block. The named suburb now takes priority.
+The Build 112 web assets passed a Chromium geolocation test: tapping My
+Location showed Al Maabilah South, requested its coordinates, and retained
+the name across reload. Geolocation was simulated; the address response was live.
+
+The GPS header now includes the local name and nearest city/wilayat. Android
+reverse lookup uses the existing bounded native HTTP transport with a WebView
+fallback. The primary OSM local name wins over secondary locality and
+numbered blocks. With simulated GPS and live reverse responses, the web
+interface showed حي العرفان, شعبية الخوض and الموالح الجنوبية, each under
+ولاية السيب, and kept those labels through reload. Device testing is pending.
+
+### Independent launcher widgets
+The widget dashboard can pin a compact, wide or detailed draft through Android.
+The success callback stores only the new widget's appearance under its widget ID.
+Existing widgets keep legacy settings until individually configured; changing
+dashboard defaults first snapshots them. Steppers adjust all four sliders and
+forecast/main glyphs are slightly larger. The background temperature cache is
+city-specific so independent widgets do not overwrite each other's readings.
+Launcher confirmation and actual allocated dimensions need device verification.
+
+### Stable 1.0.0 / build 114 source integration
+Merged the feature source used by Taqsi Test 114 (da55dd1) into the current
+main history. The stable source uses net.nabdhserv.myweather, with the existing
+release signing configuration and versionName 1.0.0. CI expectations, signed
+artifact names, and bilingual release notes are aligned with versionCode 114.
+Build and signing were deferred at the owner's request. The Test APK is a
+separate package and is not a Play release artifact. The signed upgrade and
+widget device checks remain pending for the stable artifact.

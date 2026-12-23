@@ -25,8 +25,8 @@ test("color selection is independent from background alpha and exposed in config
  assert.ok(java.includes('KEY_TONE'));
  assert.ok(java.includes('KEY_STRENGTH'));
  assert.ok(!java.includes('Math.max(a, 188)'));
- assert.ok(config.includes('WeatherWidget.KEY_TONE'));
- assert.ok(config.includes('WeatherWidget.KEY_STRENGTH'));
+ assert.ok(config.includes('tone = initial.tone()'));
+ assert.ok(config.includes('strength = initial.strength()'));
  for(const id of ["tintBlue","tone","strength","widgetPreview"]) assert.ok(xml.includes('@+id/'+id), id);
 });
 test("mobile map no longer expands raster to 257px or adds bleed class", () => {
@@ -63,12 +63,33 @@ test("public map omits the information icon but preserves hidden diagnostics", (
 });
 
 
-test("widget settings preview uses local views and keeps the launcher RemoteViews out of the activity", () => {
- const config = read("project/android/app/src/main/java/net/nabdhserv/myweather/WidgetSettingsActivity.java");
- assert.match(config, /getLayoutInflater\(\)\.inflate\(R\.layout\.widget_4x2_clock, preview, true\)/);
- assert.doesNotMatch(config, /RemoteViews|WeatherWidget\.widgetSurface\(/);
- const layout = read("project/android/app/src/main/res/layout/widget_4x2_clock.xml");
- for (const id of ["bg", "icon_a", "city", "temp", "condition", "hilo", "clock", "date"]) {
-  assert.ok(layout.includes("@+id/" + id), id);
+test("widget settings previews render actual widget variants without exposing update time", () => {
+ const base = "project/android/app/src/main/java/net/nabdhserv/myweather/";
+ const config = read(base + "WidgetSettingsActivity.java");
+ const widget = read(base + "WeatherWidget.java");
+ assert.match(config, /WeatherWidget\.widgetSurface\(this, width, height, appearance\)/);
+ assert.match(config, /\.apply\(getApplicationContext\(\), preview\)/);
+ for (const size of ["Compact", "Wide", "Detailed"]) assert.ok(config.includes("R.id.preview" + size));
+ assert.match(widget, /setTextViewText\(R.id.city, name\)/);
+ assert.doesNotMatch(widget, /WidgetTemperatureJob\.timeLabel\(/);
+});
+
+test("pinning snapshots the draft into the new launcher widget only", () => {
+ const base = "project/android/app/src/main/java/net/nabdhserv/myweather/";
+ const config = read(base + "WidgetSettingsActivity.java");
+ const widget = read(base + "WeatherWidget.java");
+ const pin = read(base + "WidgetPinReceiver.java");
+ assert.match(config, /requestPinAppWidget\(provider, extras, callback\)/);
+ assert.match(config, /providerForPreview\(previewSize\)/);
+ assert.match(pin, /EXTRA_APPWIDGET_ID/);
+ assert.match(pin, /saveAppearance\(context, id, appearance\)/);
+ assert.match(widget, /readAppearance\(prefs\(context\), id\)/);
+ for (const size of ["compact", "wide", "detailed"]) {
+  assert.match(read("project/android/app/src/main/res/xml/weather_widget_" + size + ".xml"), /targetCellWidth/);
+ }
+ const panel = read("project/android/app/src/main/res/layout/activity_widget_settings.xml");
+ for (const slider of ["alpha", "tone", "strength", "font"]) {
+  assert.ok(panel.includes("@+id/" + slider + "Plus"));
+  assert.ok(panel.includes("@+id/" + slider + "Minus"));
  }
 });

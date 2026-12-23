@@ -43,6 +43,12 @@ export function SettingsScreen({ lang }: { lang: Lang }) {
             onChange={(theme) => setPrefs({ theme })}
           />
         </Field>
+        <Toggle
+          on={prefs.showTemperatureComparison}
+          title={lang === "ar" ? "إظهار بطاقة مقارنة الحرارة" : "Show temperature comparison"}
+          hint={lang === "ar" ? "تقارن عظمى اليوم بنفس التاريخ العام الماضي." : "Compare today’s high with the same date last year."}
+          onClick={() => setPrefs({ showTemperatureComparison: !prefs.showTemperatureComparison })}
+        />
       </Card>
 
       <Card title={t(lang, "units")}>

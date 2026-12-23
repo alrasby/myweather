@@ -4,7 +4,6 @@ import android.app.job.JobInfo;
 import android.app.job.JobParameters;
 import android.app.job.JobScheduler;
 import android.app.job.JobService;
-import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -35,8 +34,7 @@ public final class WidgetTemperatureJob extends JobService {
         SharedPreferences prefs = WeatherWidget.prefs(context);
         JobScheduler scheduler = context.getSystemService(JobScheduler.class);
         int minutes = prefs.getInt(INTERVAL, 0);
-        if (minutes <= 0 || AppWidgetManager.getInstance(context)
-                .getAppWidgetIds(new ComponentName(context, WeatherWidget.class)).length == 0) {
+        if (minutes <= 0 || WeatherWidget.widgetIds(context).length == 0) {
             scheduler.cancel(JOB_ID);
             return;
         }
@@ -61,9 +59,6 @@ public final class WidgetTemperatureJob extends JobService {
         new Thread(() -> {
             try {
                 refresh(params);
-            } catch (Exception ignored) {
-                // Keep the last reading on network or provider failure. The next
-                // periodic run retries under the user's network constraints.
             } finally {
                 new android.os.Handler(getMainLooper()).post(() -> {
                     if (running == params) {
@@ -81,9 +76,18 @@ public final class WidgetTemperatureJob extends JobService {
         return false;
     }
 
-    private void refresh(JobParameters params) throws Exception {
+    private void refresh(JobParameters params) {
         SharedPreferences prefs = WeatherWidget.prefs(this);
-        JSONObject city = selectedCity(prefs);
+        var cities = selectedCities(prefs);
+        cities.sort(java.util.Comparator.comparingLong(item -> effective(prefs, item).optLong("updatedAt")));
+        for (JSONObject city : cities.subList(0, Math.min(3, cities.size()))) {
+            if (running != params) break;
+            try { refreshCity(params, prefs, city); }
+            catch (Exception ignored) { /* Another widget's city can still be refreshed. */ }
+        }
+    }
+
+    private void refreshCity(JobParameters params, SharedPreferences prefs, JSONObject city) throws Exception {
         double lat = city.optDouble("lat"), lon = city.optDouble("lon");
         String id = city.optString("locationId");
         if (id.isEmpty() || !Double.isFinite(lat) || Math.abs(lat) > 90
@@ -132,29 +136,50 @@ public final class WidgetTemperatureJob extends JobService {
     private void storeReading(SharedPreferences prefs, String id, double lat, double lon,
                               double celsius, long observedAt, long updatedAt) {
         try {
-            JSONObject latest = selectedCity(prefs);
             JSONObject reading = new JSONObject().put("locationId", id).put("lat", lat).put("lon", lon)
                 .put("celsius", celsius).put("observedAt", observedAt).put("updatedAt", updatedAt);
-            if (!matches(reading, latest) || !newer(reading, effective(prefs, latest))) return;
-            prefs.edit().putString(READING, reading.toString()).apply();
+            JSONObject latest = selectedCities(prefs).stream().filter(city -> matches(reading, city)).findFirst().orElse(null);
+            if (latest == null || !newer(reading, effective(prefs, latest))) return;
+            JSONObject readings = allReadings(prefs);
+            readings.remove(id);
+            if (readings.length() >= 24) readings.remove(readings.keys().next());
+            readings.put(id, reading);
+            prefs.edit().putString(READING, reading.toString())
+                .putString(READING + "_by_city", readings.toString()).apply();
             WeatherWidget.updateAll(this);
         } catch (org.json.JSONException ignored) { }
     }
 
-    private static JSONObject selectedCity(SharedPreferences prefs) {
+    private java.util.List<JSONObject> selectedCities(SharedPreferences prefs) {
         JSONObject payload = WeatherWidget.readPayload(prefs);
-        String selected = prefs.getString(WeatherWidget.KEY_PLACE, "");
-        if ("@here".equals(selected) && payload.optJSONObject("here") == null) return new JSONObject();
-        return WeatherWidget.pickCity(payload, selected);
+        var unique = new java.util.LinkedHashMap<String, JSONObject>();
+        for (int widgetId : WeatherWidget.widgetIds(this)) {
+            String selected = WeatherWidget.readAppearance(prefs, widgetId).city();
+            if ("@here".equals(selected) && payload.optJSONObject("here") == null) continue;
+            JSONObject city = WeatherWidget.pickCity(payload, selected);
+            if (!city.optString("locationId").isEmpty()) unique.putIfAbsent(city.optString("locationId"), city);
+        }
+        return new java.util.ArrayList<>(unique.values());
+    }
+
+    private static JSONObject allReadings(SharedPreferences prefs) {
+        try { return new JSONObject(prefs.getString(READING + "_by_city", "{}")); }
+        catch (org.json.JSONException ignored) { return new JSONObject(); }
     }
 
     static String readingJson(SharedPreferences prefs) {
         return prefs.getString(READING, "{}");
     }
 
+    static String readingJsonFor(SharedPreferences prefs, String locationId) {
+        JSONObject reading = allReadings(prefs).optJSONObject(locationId);
+        return reading == null ? readingJson(prefs) : reading.toString();
+    }
+
     static JSONObject effective(SharedPreferences prefs, JSONObject city) {
         try {
-            JSONObject reading = new JSONObject(readingJson(prefs));
+            JSONObject reading = allReadings(prefs).optJSONObject(city.optString("locationId"));
+            if (reading == null) reading = new JSONObject(readingJson(prefs));
             if (matches(reading, city) && newer(reading, city)) return reading;
         } catch (org.json.JSONException ignored) { }
         return city;
@@ -175,13 +200,5 @@ public final class WidgetTemperatureJob extends JobService {
         double celsius = reading.optDouble("celsius");
         return java.text.NumberFormat.getIntegerInstance(Locale.forLanguageTag(tag))
             .format(Math.round("f".equals(unit) ? celsius * 9 / 5 + 32 : celsius)) + "°";
-    }
-
-    static String timeLabel(JSONObject reading, JSONObject city) {
-        long time = reading.optLong("updatedAt");
-        if (time <= 0) return "";
-        java.text.SimpleDateFormat formatter = new java.text.SimpleDateFormat("HH:mm", Locale.UK);
-        formatter.setTimeZone(java.util.TimeZone.getTimeZone(city.optString("timezone", "UTC")));
-        return formatter.format(new java.util.Date(time));
     }
 }

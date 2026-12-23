@@ -44,3 +44,9 @@ test("storage retains one last view across hydration calls", () => {
     else globalThis.localStorage = previous;
   }
 });
+
+test("a GPS preview keeps its neighborhood even at a saved city's coordinates", () => {
+  const saved = INITIAL_CITIES[0]!;
+  const gps = { ...saved, id: "gps:" + saved.id, name: "حي قريب", primary: false };
+  assert.deepEqual(restoreViewedPlace(gps, INITIAL_CITIES, saved.id), { activeId: gps.id, peek: gps });
+});

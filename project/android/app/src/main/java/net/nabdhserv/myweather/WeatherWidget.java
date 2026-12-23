@@ -28,10 +28,31 @@ import android.widget.RemoteViews;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Arrays;
+import java.util.stream.IntStream;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 public class WeatherWidget extends AppWidgetProvider {
+    public static final class Compact extends WeatherWidget {}
+    public static final class Wide extends WeatherWidget {}
+    public static final class Detailed extends WeatherWidget {}
+
+    static Class<?> providerForPreview(int size) {
+        return switch (size) {
+            case 0 -> Compact.class;
+            case 2 -> Detailed.class;
+            default -> Wide.class;
+        };
+    }
+
+    static int[] widgetIds(Context context) {
+        var manager = AppWidgetManager.getInstance(context);
+        return Arrays.stream(new Class<?>[]{WeatherWidget.class, Compact.class, Wide.class, Detailed.class})
+            .flatMapToInt(provider -> IntStream.of(manager.getAppWidgetIds(new ComponentName(context, provider))))
+            .toArray();
+    }
+
     static final String PREFS = "myweather_widget";
     static final String KEY_JSON = "payload";
     static final String KEY_FONT = "font_percent";
@@ -53,6 +74,8 @@ public class WeatherWidget extends AppWidgetProvider {
 
     static final String KEY_ALPHA = "alpha";
     static final String KEY_TINT = "tint";
+    static final String KEY_GRADIENT = "gradientDirection";
+    static final String KEY_GLASS_SHAPE = "glassShape";
     static final String KEY_TONE = "tone";
     static final String KEY_STRENGTH = "strength";
     static final String KEY_DARK = "dark";
@@ -87,13 +110,13 @@ public class WeatherWidget extends AppWidgetProvider {
 
     @Override
     public void onDisabled(Context context) {
-        WidgetTemperatureJob.cancel(context);
+        WidgetTemperatureJob.schedule(context);
     }
 
     @Override
     public void onDeleted(Context context, int[] ids) {
         SharedPreferences.Editor editor = prefs(context).edit();
-        for (int id : ids) editor.remove(widgetFontKey(id)).remove(clockFormatKey(id)).remove(forecastKey(id));
+        for (int id : ids) editor.remove(widgetFontKey(id)).remove(clockFormatKey(id)).remove(forecastKey(id)).remove(appearanceKey(id));
         editor.apply();
         super.onDeleted(context, ids);
     }
@@ -102,8 +125,11 @@ public class WeatherWidget extends AppWidgetProvider {
     public void onRestored(Context context, int[] oldIds, int[] newIds) {
         SharedPreferences prefs = prefs(context);
         SharedPreferences.Editor editor = prefs.edit();
-        for (int oldId : oldIds) editor.remove(widgetFontKey(oldId)).remove(clockFormatKey(oldId)).remove(forecastKey(oldId));
+        for (int oldId : oldIds) editor.remove(widgetFontKey(oldId)).remove(clockFormatKey(oldId)).remove(forecastKey(oldId)).remove(appearanceKey(oldId));
         for (int i = 0; i < Math.min(oldIds.length, newIds.length); i++) {
+            if (prefs.contains(appearanceKey(oldIds[i]))) {
+                editor.putString(appearanceKey(newIds[i]), prefs.getString(appearanceKey(oldIds[i]), ""));
+            }
             if (prefs.contains(forecastKey(oldIds[i]))) {
                 editor.putBoolean(forecastKey(newIds[i]), prefs.getBoolean(forecastKey(oldIds[i]), false));
             }
@@ -131,15 +157,16 @@ public class WeatherWidget extends AppWidgetProvider {
         String action = intent == null ? null : intent.getAction();
         if (Intent.ACTION_WALLPAPER_CHANGED.equals(action) ||
             Intent.ACTION_CONFIGURATION_CHANGED.equals(action)) {
-            if ("adaptive".equals(prefs(context).getString(KEY_TINT, "ocean"))) {
-                updateAll(context);
+            var manager = AppWidgetManager.getInstance(context);
+            for (int id : manager.getAppWidgetIds(new ComponentName(context, getClass()))) {
+                if ("adaptive".equals(readAppearance(prefs(context), id).tint())) render(context, manager, id);
             }
         }
     }
 
     static void updateAll(Context context) {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
-        int[] ids = manager.getAppWidgetIds(new ComponentName(context, WeatherWidget.class));
+        int[] ids = widgetIds(context);
         for (int id : ids) render(context, manager, id);
     }
 
@@ -177,15 +204,59 @@ public class WeatherWidget extends AppWidgetProvider {
     }
 
     record WidgetAppearance(boolean forecast, boolean clock, boolean twelveHour, int font, boolean dark,
-                            String tint, int tone, int strength, int opacity, String city) {}
+                            String tint, int tone, int strength, int opacity, String city, String gradient, String shape) {
+        JSONObject toJson() throws org.json.JSONException {
+            return new JSONObject().put("forecast", forecast).put("clock", clock).put("twelveHour", twelveHour)
+                .put("font", font).put("dark", dark).put("tint", tint).put("tone", tone).put("strength", strength)
+                .put("opacity", opacity).put("city", city).put("gradient", gradient).put("shape", shape);
+        }
+
+        static WidgetAppearance fromJson(JSONObject json) {
+            return new WidgetAppearance(json.optBoolean("forecast"), json.optBoolean("clock"),
+                json.optBoolean("twelveHour"), fontPercent(json.optInt("font", 100)), json.optBoolean("dark"),
+                json.optString("tint", "ocean"), json.optInt("tone", 50), json.optInt("strength", 75),
+                json.optInt("opacity", 60), json.optString("city"), json.optString("gradient", "auto"),
+                json.optString("shape", "rounded"));
+        }
+    }
+
+    private static String appearanceKey(int id) { return "appearance." + id; }
+
+    static WidgetAppearance readAppearance(SharedPreferences sp, int id) {
+        String stored = sp.getString(appearanceKey(id), "");
+        if (stored.isEmpty() && id != AppWidgetManager.INVALID_APPWIDGET_ID &&
+                !sp.contains(forecastKey(id)) && !sp.contains(clockFormatKey(id)) && !sp.contains(widgetFontKey(id))) {
+            stored = sp.getString(appearanceKey(AppWidgetManager.INVALID_APPWIDGET_ID), "");
+        }
+        if (!stored.isEmpty()) {
+            try { return WidgetAppearance.fromJson(new JSONObject(stored)); }
+            catch (org.json.JSONException ignored) { /* Retain legacy preferences. */ }
+        }
+        return new WidgetAppearance(sp.getBoolean(forecastKey(id), sp.getBoolean(forecastKey(-1), false)),
+            sp.getBoolean(KEY_CLOCK, false), uses12Hour(sp, id), widgetFont(sp, id), sp.getBoolean(KEY_DARK, false),
+            sp.getString(KEY_TINT, "ocean"), sp.getInt(KEY_TONE, 50), sp.getInt(KEY_STRENGTH, 75),
+            sp.getInt(KEY_ALPHA, 60), sp.getString(KEY_PLACE, ""), sp.getString(KEY_GRADIENT, "auto"),
+            sp.getString(KEY_GLASS_SHAPE, "rounded"));
+    }
+
+    static void saveAppearance(Context context, int id, WidgetAppearance appearance) {
+        SharedPreferences sp = prefs(context);
+        var editor = sp.edit();
+        try {
+            if (id == AppWidgetManager.INVALID_APPWIDGET_ID) {
+                // Freeze existing widgets before updating dashboard defaults.
+                for (int existing : widgetIds(context)) {
+                    if (!sp.contains(appearanceKey(existing))) {
+                        editor.putString(appearanceKey(existing), readAppearance(sp, existing).toJson().toString());
+                    }
+                }
+            }
+            editor.putString(appearanceKey(id), appearance.toJson().toString()).apply();
+        } catch (org.json.JSONException ignored) { /* All fields are primitive or strings. */ }
+    }
 
     private static RemoteViews buildWidget(Context context, int id, int w, int h) {
-        SharedPreferences sp = prefs(context);
-        WidgetAppearance appearance = new WidgetAppearance(sp.getBoolean(forecastKey(id), sp.getBoolean(forecastKey(-1), false)),
-            sp.getBoolean(KEY_CLOCK, false),
-            uses12Hour(sp, id), widgetFont(sp, id), sp.getBoolean(KEY_DARK, false),
-            sp.getString(KEY_TINT, "ocean"), sp.getInt(KEY_TONE, 50),
-            sp.getInt(KEY_STRENGTH, 75), sp.getInt(KEY_ALPHA, 60), sp.getString(KEY_PLACE, ""));
+        WidgetAppearance appearance = readAppearance(prefs(context), id);
         RemoteViews views = widgetSurface(context, w, h, appearance);
         Intent open = new Intent(context, MainActivity.class);
         open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -236,9 +307,8 @@ public class WeatherWidget extends AppWidgetProvider {
         int muted = "adaptive".equals(tint) ? fg
             : dark ? 0xFFE1E9F0 : 0xFF192E40;
         JSONObject reading = WidgetTemperatureJob.effective(prefs(context), data);
-        String time = WidgetTemperatureJob.timeLabel(reading, data);
         String name = data.optString("city", context.getString(R.string.app_name));
-        views.setTextViewText(R.id.city, time.isEmpty() ? name : name + " · " + time);
+        views.setTextViewText(R.id.city, name);
         views.setTextColor(R.id.city, muted);
         views.setTextViewText(R.id.temp, WidgetTemperatureJob.temperature(reading, data,
             root.optString("unit", "c"), root.optString("locale", "en")));
@@ -282,7 +352,7 @@ public class WeatherWidget extends AppWidgetProvider {
         int wPx = Math.max(1, Math.round(w * rasterDensity));
         int hPx = Math.max(1, Math.round(h * rasterDensity));
         views.setImageViewBitmap(R.id.bg, glass(wPx, hPx, appearance.opacity(), dark,
-            rasterDensity, tint, appearance.tone(), appearance.strength(), context));
+            rasterDensity, tint, appearance.tone(), appearance.strength(), appearance.gradient(), appearance.shape(), context));
         return views;
     }
 
@@ -320,9 +390,9 @@ public class WeatherWidget extends AppWidgetProvider {
     }
 
     private static int iconDp(int w, int h, boolean wide, boolean tall) {
-        int desired = Math.round(h * (tall ? 0.30f : 0.88f));
+        int desired = Math.round(h * (tall ? 0.33f : 0.92f));
         int available = Math.min(Math.round(w * (tall ? 0.35f : 0.44f)), Math.max(18, h - 6));
-        int cap = wide ? 64 : tall ? 48 : 58;
+        int cap = wide ? 68 : tall ? 52 : 62;
         return Math.max(18, Math.min(available, Math.min(cap, desired)));
     }
 
@@ -391,7 +461,7 @@ public class WeatherWidget extends AppWidgetProvider {
     }
 
     static boolean isDarkGlass(Context context, String choice, boolean requestedDark) {
-        if ("black".equals(choice)) return true;
+        if ("black".equals(choice) || "midnight".equals(choice) || "aurora".equals(choice)) return true;
         if ("white".equals(choice)) return false;
         if ("adaptive".equals(choice)) {
             return (context.getResources().getConfiguration().uiMode &
@@ -443,6 +513,8 @@ public class WeatherWidget extends AppWidgetProvider {
         if ("black".equals(choice)) return 0xFF111926;
         int base;
         switch (choice == null ? "" : choice) {
+            case "midnight": base = 0xFF253C59; break;
+            case "aurora": base = 0xFF245752; break;
             case "blue":   base = Color.parseColor(dark ? "#1D60C3" : "#75B8FA"); break;
             case "teal":   base = Color.parseColor(dark ? "#17474B" : "#80DDD1"); break;
             case "violet": base = Color.parseColor(dark ? "#433C85" : "#B8A9F8"); break;
@@ -478,18 +550,33 @@ public class WeatherWidget extends AppWidgetProvider {
      * opaque black or white layer. No timers, bitmap animation or battery cost.
      */
     static Bitmap glass(int w, int h, int alphaPct, boolean dark,
-                        float density, String tintName, int tone, int strength, Context context) {
+                        float density, String tintName, int tone, int strength, String gradient, String shape, Context context) {
         int a = Math.round(255f * Math.max(10, Math.min(92, alphaPct)) / 100f);
         int tint = glassTint(context, tintName, dark, tone, strength);
         int topRgb = mixRgb(tint, Color.WHITE, dark ? 0.16f : 0.27f);
         int bottomRgb = mixRgb(tint, dark ? Color.BLACK : Color.WHITE, dark ? 0.17f : 0.07f);
+        boolean midnight = "midnight".equals(tintName);
+        boolean aurora = "aurora".equals(tintName);
+        if (midnight || aurora) {
+            float weight = Math.max(0, Math.min(100, strength)) / 100f;
+            topRgb = mixRgb(topRgb, midnight ? 0xFF465362 : 0xFF205950, weight);
+            bottomRgb = mixRgb(bottomRgb, midnight ? 0xFF122C50 : 0xFF39325F, weight);
+        }
         Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bmp);
-        float r = Math.min(Math.min(w, h) * 0.42f, 25f * density);
+        float shortEdge = Math.min(w, h);
+        float r = switch (shape) {
+            case "capsule" -> shortEdge * 0.5f;
+            case "soft" -> Math.min(shortEdge * 0.42f, 14f * density);
+            default -> Math.min(shortEdge * 0.42f, 25f * density);
+        };
         float inset = Math.max(0.75f, density);
         RectF box = new RectF(inset, inset, w - inset, h - inset);
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-        paint.setShader(new LinearGradient(0, 0, w * 0.22f, h,
+        boolean horizontal = "horizontal".equals(gradient);
+        boolean vertical = "vertical".equals(gradient) || ("auto".equals(gradient) && midnight);
+        paint.setShader(new LinearGradient(0, 0, horizontal ? w : vertical ? 0 : w * 0.22f,
+            horizontal ? 0 : h,
             Color.argb(a, Color.red(topRgb), Color.green(topRgb), Color.blue(topRgb)),
             Color.argb(a, Color.red(bottomRgb), Color.green(bottomRgb), Color.blue(bottomRgb)),
             Shader.TileMode.CLAMP));
@@ -540,12 +627,14 @@ public class WeatherWidget extends AppWidgetProvider {
         }
 
         @JavascriptInterface
+        public String backgroundTemperatureFor(String locationId) {
+            return WidgetTemperatureJob.readingJsonFor(prefs(context), locationId);
+        }
+
+        @JavascriptInterface
         public String selectedPlace() {
-            AppWidgetManager manager = AppWidgetManager.getInstance(context);
-            if (manager.getAppWidgetIds(new ComponentName(context, WeatherWidget.class)).length == 0) {
-                return "";
-            }
-            return prefs(context).getString(KEY_PLACE, "");
+            int[] ids = widgetIds(context);
+            return ids.length == 0 ? "" : readAppearance(prefs(context), ids[0]).city();
         }
 
         @JavascriptInterface

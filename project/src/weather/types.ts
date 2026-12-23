@@ -40,6 +40,8 @@ export type Prefs = {
   mapHours: 24 | 48 | 72;
   particles: ParticleDensity;
   dataSaver: boolean;
+  showTemperatureComparison: boolean;
+  dismissedTodayOutlooks: Record<string, string>;
   storms: boolean;
   /** يُضبط عند لمس مفتاح الأعاصير حتى لا نُعيد فتحه بعد إغلاقه يدويًا. */
   stormsSet?: boolean;
@@ -187,6 +189,8 @@ export const DEFAULT_PREFS: Prefs = {
   mapHours: 24,
   particles: "low",
   dataSaver: false,
+  showTemperatureComparison: true,
+  dismissedTodayOutlooks: {},
   storms: true,
   mapLayer: 1,
   refreshMin: 15,

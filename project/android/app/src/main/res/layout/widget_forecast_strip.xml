@@ -4,9 +4,14 @@
         android:scaleType="fitXY" android:contentDescription="@null"/>
     <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
         android:orientation="horizontal" android:paddingHorizontal="8dp" android:paddingVertical="3dp">
-        <LinearLayout android:id="@+id/forecast_columns" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical"/><LinearLayout android:layout_width="wrap_content" android:layout_height="match_parent" android:paddingStart="7dp" android:gravity="center" android:orientation="vertical">
+        <LinearLayout android:layout_width="64dp" android:layout_height="match_parent" android:gravity="center" android:orientation="vertical">
         <TextView android:id="@+id/forecast_temp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="25sp" android:gravity="center" android:maxLines="1" android:ellipsize="end" android:textStyle="bold"/>
         <TextView android:id="@+id/forecast_condition" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="11sp" android:gravity="center" android:maxLines="1" android:ellipsize="end" android:maxWidth="68dp"/>
         </LinearLayout>
+        <FrameLayout android:layout_width="1dp" android:layout_height="match_parent"
+            android:layout_marginVertical="7dp" android:background="#337D9AAD"/>
+        <LinearLayout android:id="@+id/forecast_columns" android:layout_width="0dp"
+            android:layout_height="match_parent" android:layout_weight="1"
+            android:orientation="horizontal" android:gravity="center_vertical"/>
     </LinearLayout>
 </FrameLayout>

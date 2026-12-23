@@ -3,6 +3,7 @@ import type { Place } from "./types.ts";
 /** Persist the last *viewed* location, including unsaved search/GPS previews.
  * This is independent from the user's list of saved cities and their primary.
  */
+export const GPS_PREVIEW_PREFIX = "gps:";
 export const LAST_VIEWED_KEY = "myweather-last-viewed-place-v1";
 
 function validPlace(p: unknown): p is Place {
@@ -34,6 +35,7 @@ export function restoreViewedPlace(
   stored: Place | null, saved: readonly Place[], fallbackId: string,
 ): { activeId: string; peek: Place | null } {
   if (!stored || !validPlace(stored)) return { activeId: fallbackId, peek: null };
+  if (stored.id.startsWith(GPS_PREVIEW_PREFIX)) return { activeId: stored.id, peek: { ...stored, primary: false } };
   const match = saved.find(p => p.id === stored.id ||
     (Math.abs(p.lat - stored.lat) < 0.001 && Math.abs(p.lon - stored.lon) < 0.001));
   return match

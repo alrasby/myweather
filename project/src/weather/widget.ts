@@ -96,6 +96,22 @@ export function widgetPayload(
   return { ...citySnap(bundle, place, lang, unit, windUnit), rtl, unit, locale: localeFor(lang), cities, here: hereSnap };
 }
 
+export function readWidgetTemperature(placeId: string): string | undefined {
+  const bridge = (window as Window & {
+    AndroidWidget?: { backgroundTemperature?: () => string; backgroundTemperatureFor?: (id: string) => string };
+  }).AndroidWidget;
+  return bridge?.backgroundTemperatureFor?.(placeId) ?? bridge?.backgroundTemperature?.();
+}
+
+export function subscribeWidgetTemperature(onChange: () => void) {
+  document.addEventListener("visibilitychange", onChange);
+  window.addEventListener("focus", onChange);
+  return () => {
+    document.removeEventListener("visibilitychange", onChange);
+    window.removeEventListener("focus", onChange);
+  };
+}
+
 export function sharedTemperature(bundle: WeatherBundle, place: Place, nativeReading?: string) {
   const current = { celsius: bundle.current.temp, updatedAt: bundle.fetchedAt };
   if (!nativeReading) return current;

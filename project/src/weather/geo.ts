@@ -67,7 +67,8 @@ export async function readBestPosition(onFix: (fix: Fix) => void): Promise<Fix |
         (fix.lon - best.lon) * 111_000 * Math.cos(fix.lat * Math.PI / 180),
       );
       const replacesCachedFix = freshRequest && !acceptedFreshRequest && fix.timestamp > best.timestamp
-        && fix.accuracy <= best.accuracy + 15 && moved > Math.max(30, best.accuracy, fix.accuracy);
+        && fix.accuracy <= Math.max(1_000, best.accuracy + 15)
+        && moved > Math.max(30, best.accuracy + fix.accuracy);
       if (fix.accuracy >= best.accuracy - 15 && !replacesCachedFix) return;
     }
     best = fix;
