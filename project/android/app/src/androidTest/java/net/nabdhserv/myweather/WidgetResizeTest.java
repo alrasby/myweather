@@ -66,11 +66,11 @@ public class WidgetResizeTest {
                 scenario.onActivity(activity -> {
                     View capsule = activity.findViewById(R.id.shapeCapsule);
                     assertEquals("timeline".equals(design) ? View.VISIBLE : View.GONE, capsule.getVisibility());
-                    select(activity, R.id.tintWhite);
+                    selectTint(activity, R.id.tintWhite);
                     assertTrue(activity.findViewById(R.id.light).isSelected());
                     select(activity, R.id.dark);
-                    assertTrue(activity.findViewById(R.id.tintOcean).isSelected());
-                    select(activity, R.id.tintAurora);
+                    assertTintSelected(activity.findViewById(R.id.tintOcean));
+                    selectTint(activity, R.id.tintAurora);
                     select(activity, R.id.gradientHorizontal);
                     select(activity, R.id.gradientVertical);
                     assertTrue(!activity.findViewById(R.id.gradientHorizontal).isSelected());
@@ -83,6 +83,20 @@ public class WidgetResizeTest {
                 });
             }
         }
+    }
+
+    private static void selectTint(WidgetSettingsActivity activity, int id) {
+        View view = activity.findViewById(id);
+        assertTrue(view.performClick());
+        assertTintSelected(view);
+    }
+
+    private static void assertTintSelected(View view) {
+        var drawable = view.getBackground().getConstantState().newDrawable().mutate();
+        var bitmap = android.graphics.Bitmap.createBitmap(160, 80, android.graphics.Bitmap.Config.ARGB_8888);
+        drawable.setBounds(0, 0, 160, 80);
+        drawable.draw(new android.graphics.Canvas(bitmap));
+        assertEquals(0xFFDEA73D, bitmap.getPixel(80, 2));
     }
 
     private static void select(WidgetSettingsActivity activity, int id) {
