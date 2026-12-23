@@ -3,7 +3,7 @@ import { previousYearDate } from "@/weather/temperatureAnniversary";
 import { todayForecast } from "@/weather/todayForecast";
 import { readWidgetTemperature, sharedTemperature, subscribeWidgetTemperature } from "@/weather/widget";
 import { ChevronDown, MapPin, SunMedium, Sunrise, Sunset, Thermometer, Umbrella, Wind, X } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { DetailCards, QiblaCard } from "@/components/weather/SkyCards";
 import { citySwipeOrder, citySwipeTarget } from "@/weather/citySwipe";
 import { useDeviceCompass } from "@/weather/deviceHeading";
@@ -173,21 +173,16 @@ export function HomeScreen({ lang, onOpenPlaces }: { lang: Lang; onOpenPlaces: (
     const gen = ++locateGen.current;
     let selectedId = useWeather.getState().activeId;
     let ticket = 0;
-    let appliedTicket = 0;
-    let namedTicket = 0;
-    const names: Promise<void>[] = [];
     const stillSelected = () =>
       gen === locateGen.current && useWeather.getState().activeId === selectedId;
     const apply = (pos: { lat: number; lon: number }) => {
       if (!stillSelected()) return;
       const mine = ++ticket;
-      const commit = (name: string, country: string, admin: string) => {
+      const commit = (name: string, country = "", admin = "") => {
         const next = placeFromCoords(pos.lat, pos.lon, name, country, admin);
         setHere(next);
         locatePlace(next);
         selectedId = useWeather.getState().activeId;
-        appliedTicket = mine;
-        setLocating(false);
       };
       const previous = useWeather.getState().here;
       const nearby = previous && Math.hypot(
@@ -198,29 +193,28 @@ export function HomeScreen({ lang, onOpenPlaces }: { lang: Lang; onOpenPlaces: (
       if (nearby && previousName && !/^[\p{N}\s.,+−-]+$/u.test(previousName) &&
           ![t(lang, "locate"), t("ar", "locate"), t("en", "locate")].includes(previousName)) {
         commit(previousName, previous.country, previous.admin);
+      } else {
+        commit(t(lang, "locate"));
       }
-      names.push(lookupPlace(pos.lat, pos.lon, textBase()).then((rev) => {
-        if (!rev || !stillSelected()) return;
-        if (mine < appliedTicket) {
-          if (namedTicket >= mine) return;
-          const current = useWeather.getState().here;
-          // A finer nearby fix reused the cached name. Keep its coordinates.
-          if (!current || Math.hypot((current.lat - pos.lat) * 111,
-            (current.lon - pos.lon) * 111 * Math.cos(pos.lat * Math.PI / 180)) >= 0.35) return;
-          const named = placeFromCoords(current.lat, current.lon, rev.name, rev.country, rev.admin);
-          setHere(named);
-          locatePlace(named);
-          selectedId = useWeather.getState().activeId;
-        } else {
-          commit(rev.name, rev.country, rev.admin);
-        }
-        namedTicket = mine;
-      }));
+      // Reverse geocoding supplies the label after the forecast has started.
+      void lookupPlace(pos.lat, pos.lon, textBase()).then((rev) => {
+        if (rev && mine === ticket && stillSelected()) commit(rev.name, rev.country, rev.admin);
+      }).catch(() => undefined);
     };
-    void readBestPosition(apply).then(() => Promise.all(names)).catch(() => undefined).finally(() => {
+    void readBestPosition(apply).catch(() => undefined).finally(() => {
       if (gen === locateGen.current) setLocating(false);
     });
   };
+
+  const refreshLocationOnResume = useEffectEvent(() => {
+    const state = useWeather.getState();
+    if (!document.hidden && state.peek?.id === state.activeId && state.here?.id === state.activeId) locate();
+  });
+  useEffect(() => {
+    const resume = () => refreshLocationOnResume();
+    document.addEventListener("visibilitychange", resume);
+    return () => document.removeEventListener("visibilitychange", resume);
+  }, []);
 
   const alerts = bundle && bundle.placeId === place.id && prefs.alerts && !inQuiet(prefs.quiet, bundle.timezone, now)
     ? buildAlerts(bundle, prefs, lang, now) : [];
@@ -413,7 +407,7 @@ export function HomeScreen({ lang, onOpenPlaces }: { lang: Lang; onOpenPlaces: (
               </div>
             </div>
             {temperature && temperatureTime && !estimated && (
-              <TemperatureUpdateNotice key={`${place.id}:${temperature.updatedAt}`} time={temperatureTime} lang={lang} />
+              <TemperatureUpdateNotice key={place.id} time={temperatureTime} lang={lang} />
             )}
             <p className="mt-2 text-start text-sm font-medium" data-sky-anchor="">
               <span aria-hidden="true" className="text-[#ef7a32]">•</span> {t(lang, "hi")} {formatTemp(bundle.daily[0]?.tmax ?? bundle.current.temp, prefs.temp, lang)}

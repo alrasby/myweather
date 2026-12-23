@@ -657,3 +657,14 @@ reappears. No Android package was built.
 Daily outlook dismissals now persist per city. The card returns when the
 summary changes or the city's local date advances. The archived high caption
 is centered and uses the same gold accent as the hourly weather icons.
+
+### Forecast widget and location follow-up
+The forecast strip places current conditions at the reading edge and separates
+them from the forecast days. The day columns use a compact date badge and a
+forecast-specific sunny glyph. The GPS flow publishes coordinates before
+reverse geocoding and refreshes an active GPS preview when the app resumes.
+The Home temperature timestamp is shown for five seconds per city view.
+Type check, widget/Home source contracts, XML parsing and a simulated distant
+cached fix were checked. Android launcher rendering is pending a device build.
+The weather alerts currently render inside Home; Android system notifications
+are not implemented.
