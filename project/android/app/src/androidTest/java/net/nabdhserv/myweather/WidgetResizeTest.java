@@ -1,10 +1,13 @@
 package net.nabdhserv.myweather;
 
+import android.content.Intent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.RemoteViews;
+import android.widget.SeekBar;
 
+import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -51,6 +54,41 @@ public class WidgetResizeTest {
         assertEquals("capsule", WeatherWidget.widgetShape("capsule", 320, 86));
         assertEquals("rounded", WeatherWidget.widgetShape("capsule", 164, 142));
         assertEquals("rounded", WeatherWidget.widgetShape("capsule", 320, 230));
+    }
+
+    @Test
+    public void editorKeepsThemeGlassGradientAndSizeControlsInSync() {
+        var context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        for (String design : new String[]{"horizon", "timeline"}) {
+            var intent = new Intent(context, WidgetSettingsActivity.class)
+                .putExtra(WidgetGalleryActivity.DESIGN, design);
+            try (ActivityScenario<WidgetSettingsActivity> scenario = ActivityScenario.launch(intent)) {
+                scenario.onActivity(activity -> {
+                    View capsule = activity.findViewById(R.id.shapeCapsule);
+                    assertEquals("timeline".equals(design) ? View.VISIBLE : View.GONE, capsule.getVisibility());
+                    select(activity, R.id.tintWhite);
+                    assertTrue(activity.findViewById(R.id.light).isSelected());
+                    select(activity, R.id.dark);
+                    assertTrue(activity.findViewById(R.id.tintOcean).isSelected());
+                    select(activity, R.id.tintAurora);
+                    select(activity, R.id.gradientHorizontal);
+                    select(activity, R.id.gradientVertical);
+                    assertTrue(!activity.findViewById(R.id.gradientHorizontal).isSelected());
+                    SeekBar opacity = activity.findViewById(R.id.alpha);
+                    opacity.setProgress(50);
+                    activity.findViewById(R.id.alphaPlus).performClick();
+                    assertEquals(52, opacity.getProgress());
+                    activity.findViewById(R.id.alphaMinus).performClick();
+                    assertEquals(50, opacity.getProgress());
+                });
+            }
+        }
+    }
+
+    private static void select(WidgetSettingsActivity activity, int id) {
+        View view = activity.findViewById(id);
+        assertTrue(view.performClick());
+        assertTrue(activity.getResources().getResourceEntryName(id), view.isSelected());
     }
 
     private static void checkDesigns(android.content.Context context) {
