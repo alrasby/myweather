@@ -677,7 +677,7 @@ public class WeatherWidget extends AppWidgetProvider {
 
         @JavascriptInterface
         public void openSettings() {
-            Intent intent = new Intent(context, WidgetSettingsActivity.class);
+            Intent intent = new Intent(context, WidgetGalleryActivity.class);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
             context.startActivity(intent);
         }

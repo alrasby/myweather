@@ -45,10 +45,12 @@
             android:permission="android.permission.BIND_JOB_SERVICE"
             android:exported="true" />
 
+        <activity android:name=".WidgetGalleryActivity" android:exported="false"
+            android:theme="@style/WidgetSettingsTheme" />
+
         <activity
             android:name=".WidgetSettingsActivity"
             android:exported="true"
-            android:launchMode="singleTop"
             android:theme="@style/WidgetSettingsTheme" />
 
         <receiver

@@ -24,6 +24,32 @@ final class WidgetStudio {
     static final String[] DESIGNS = {"classic", "horizon", "timeline", "ring", "glass", "weekly",
         "detail", "mini", "dual", "live", "week_ranges", "calendar", "detail_ranges"};
 
+    static int recommendedSize(String design) {
+        return switch (design) {
+            case "ring", "mini" -> 0;
+            case "horizon", "weekly", "detail", "calendar", "detail_ranges", "week_ranges" -> 2;
+            default -> 1;
+        };
+    }
+
+    static int previewWidth(int size) {
+        return size == 0 ? 164 : 320;
+    }
+
+    static int previewHeight(int size, WeatherWidget.WidgetAppearance appearance) {
+        return switch (size) {
+            case 0 -> "mini".equals(appearance.design()) ? 112 : 142;
+            case 2 -> 230;
+            default -> 86;
+        };
+    }
+
+    static WeatherWidget.WidgetAppearance withDesign(WeatherWidget.WidgetAppearance a, String design) {
+        return new WeatherWidget.WidgetAppearance(a.forecast(), a.clock(), a.twelveHour(), a.font(),
+            a.dark(), a.tint(), a.tone(), a.strength(), a.opacity(), a.city(), a.gradient(),
+            a.shape(), design, a.secondCity(), a.metric());
+    }
+
     static RemoteViews render(Context context, int width, int height, WeatherWidget.WidgetAppearance a) {
         var prefs = WeatherWidget.prefs(context);
         JSONObject root = WeatherWidget.readPayload(prefs);

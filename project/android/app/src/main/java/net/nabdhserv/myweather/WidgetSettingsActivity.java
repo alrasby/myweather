@@ -51,20 +51,33 @@ public class WidgetSettingsActivity extends AppCompatActivity {
     private String secondCity = "";
     private String metric = "humidity";
     private WeatherWidget.WidgetAppearance original;
-    private LinearLayout gallery;
+    private boolean addingFromGallery;
+    private int originalSize;
+    private final androidx.activity.result.ActivityResultLauncher<Intent> galleryPicker =
+        registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
+            result -> {
+                if (result.getResultCode() != RESULT_OK || result.getData() == null) return;
+                design = result.getData().getStringExtra(WidgetGalleryActivity.DESIGN);
+                if (!configuring) previewSize = WidgetStudio.recommendedSize(design);
+                refreshDraft();
+            });
     private boolean twelveHour;
     private String placeId = "";
     private LinearLayout cities;
 
     @Override
     protected void attachBaseContext(Context base) {
+        super.attachBaseContext(localizedContext(base));
+    }
+
+    static Context localizedContext(Context base) {
         JSONObject payload = WeatherWidget.readPayload(WeatherWidget.prefs(base));
         if (payload.has("rtl")) {
             Configuration config = new Configuration(base.getResources().getConfiguration());
             config.setLocale(payload.optBoolean("rtl") ? Locale.forLanguageTag("ar") : Locale.ENGLISH);
             base = base.createConfigurationContext(config);
         }
-        super.attachBaseContext(base);
+        return base;
     }
 
     @Override
@@ -95,7 +108,23 @@ public class WidgetSettingsActivity extends AppCompatActivity {
             else if (provider.equals(WeatherWidget.Detailed.class.getName())) previewSize = 2;
         }
         var initial = WeatherWidget.readAppearance(WeatherWidget.prefs(this), widgetId);
+        String selectedDesign = getIntent().getStringExtra(WidgetGalleryActivity.DESIGN);
+        addingFromGallery = !configuring && selectedDesign != null;
+        if (addingFromGallery) {
+            initial = WidgetStudio.withDesign(initial, selectedDesign);
+            previewSize = WidgetStudio.recommendedSize(selectedDesign);
+        }
         original = initial;
+        originalSize = previewSize;
+        if (savedInstanceState != null) {
+            previewSize = savedInstanceState.getInt("previewSize", previewSize);
+            try {
+                initial = WeatherWidget.WidgetAppearance.fromJson(
+                    new JSONObject(savedInstanceState.getString("draft", "{}")));
+            } catch (org.json.JSONException ignored) {
+                // Keep the persisted defaults when the draft is unavailable.
+            }
+        }
         design = initial.design();
         secondCity = initial.secondCity();
         metric = initial.metric();
@@ -138,12 +167,13 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         SeekBar fontBar = findViewById(R.id.widgetFont);
         TextView fontValue = findViewById(R.id.widgetFontValue);
         preview = findViewById(R.id.widgetPreview);
-        gallery = findViewById(R.id.studioGallery);
-        findViewById(R.id.studioGalleryToggle).setOnClickListener(v -> {
-            boolean show = gallery.getVisibility() != View.VISIBLE;
-            if (show) renderGallery();
-            gallery.setVisibility(show ? View.VISIBLE : View.GONE);
-        });
+        findViewById(R.id.studioGalleryToggle).setOnClickListener(v ->
+            galleryPicker.launch(new Intent(this, WidgetGalleryActivity.class)
+                .putExtra(WidgetGalleryActivity.PICK, true).putExtra(WidgetGalleryActivity.DESIGN, design)));
+        if (addingFromGallery) {
+            findViewById(R.id.done).setVisibility(View.GONE);
+            findViewById(R.id.studioSave).setContentDescription(getString(R.string.widget_pin));
+        }
         findViewById(R.id.studioSecondary).setOnClickListener(v -> chooseSecondCity());
         findViewById(R.id.studioMetric).setOnClickListener(v -> chooseMetric());
         findViewById(R.id.studioBack).setOnClickListener(v -> confirmDiscard());
@@ -340,6 +370,9 @@ public class WidgetSettingsActivity extends AppCompatActivity {
     }
 
     private void paintChips() {
+        String[] names = getResources().getStringArray(R.array.widget_studio_designs);
+        int index = java.util.Arrays.asList(WidgetStudio.DESIGNS).indexOf(design);
+        if (index >= 0) ((TextView) findViewById(R.id.title)).setText(names[index]);
         chip(R.id.clock12, twelveHour);
         chip(R.id.clock24, !twelveHour);
         chip(R.id.light, !dark);
@@ -349,6 +382,7 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         chip(R.id.styleForecast, "classic".equals(design) && forecast);
         findViewById(R.id.studioSecondary).setVisibility("dual".equals(design) ? View.VISIBLE : View.GONE);
         findViewById(R.id.studioMetric).setVisibility("ring".equals(design) ? View.VISIBLE : View.GONE);
+        findViewById(R.id.styleOptions).setVisibility("classic".equals(design) ? View.VISIBLE : View.GONE);
         findViewById(R.id.clockOptions).setVisibility("classic".equals(design) && clock && !forecast ? View.VISIBLE : View.GONE);
         tintChip(R.id.tintAdaptive, "adaptive");
         tintChip(R.id.tintWhite, "white");
@@ -419,7 +453,7 @@ public class WidgetSettingsActivity extends AppCompatActivity {
     }
 
     private void confirmDiscard() {
-        if (original.equals(draftAppearance())) {
+        if (original.equals(draftAppearance()) && originalSize == previewSize) {
             finish();
             return;
         }
@@ -430,38 +464,14 @@ public class WidgetSettingsActivity extends AppCompatActivity {
             .show();
     }
 
-    private void renderGallery() {
-        gallery.removeAllViews();
-        String[] names = getResources().getStringArray(R.array.widget_studio_designs);
-        LinearLayout row = null;
-        for (int i = 0; i < WidgetStudio.DESIGNS.length; i++) {
-            if (i % 2 == 0) {
-                row = new LinearLayout(this);
-                row.setOrientation(LinearLayout.HORIZONTAL);
-                gallery.addView(row, new LinearLayout.LayoutParams(-1, -2));
-            }
-            String selected = WidgetStudio.DESIGNS[i];
-            LinearLayout card = new LinearLayout(this);
-            card.setOrientation(LinearLayout.VERTICAL);
-            card.setPadding(dp(4), dp(4), dp(4), dp(4));
-            FrameLayout surface = new FrameLayout(this);
-            card.addView(surface, new LinearLayout.LayoutParams(-1, dp(78)));
-            var appearance = new WeatherWidget.WidgetAppearance(forecast, clock, twelveHour, font, dark,
-                tint, tone, strength, alpha, placeId, gradient, shape, selected, secondCity, metric);
-            surface.addView(WeatherWidget.widgetSurface(this, 148, 78, appearance).apply(getApplicationContext(), surface));
-            TextView title = new TextView(this);
-            title.setText((selected.equals(design) ? "✓  " : "") + names[i]);
-            title.setGravity(Gravity.CENTER);
-            title.setTextColor(0xFF142D40);
-            card.addView(title, new LinearLayout.LayoutParams(-1, dp(32)));
-            card.setFocusable(true);
-            card.setContentDescription(title.getText());
-            card.setOnClickListener(v -> {
-                design = selected;
-                refreshDraft();
-                gallery.setVisibility(View.GONE);
-            });
-            row.addView(card, new LinearLayout.LayoutParams(0, -2, 1));
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        try {
+            outState.putString("draft", draftAppearance().toJson().toString());
+            outState.putInt("previewSize", previewSize);
+        } catch (org.json.JSONException ignored) {
+            // The saved appearance remains available if serializing the draft fails.
         }
     }
 
@@ -490,15 +500,9 @@ public class WidgetSettingsActivity extends AppCompatActivity {
             .show();
     }
 
-    private int previewWidth() { return previewSize == 0 ? 164 : 320; }
+    private int previewWidth() { return WidgetStudio.previewWidth(previewSize); }
 
-    private int previewHeight() {
-        return switch (previewSize) {
-            case 0 -> forecast ? 142 : 76;
-            case 2 -> forecast ? 230 : 180;
-            default -> 86;
-        };
-    }
+    private int previewHeight() { return WidgetStudio.previewHeight(previewSize, draftAppearance()); }
 
     private void bindSteps(int seekId, int minusId, int plusId, int step) {
         SeekBar bar = findViewById(seekId);
@@ -616,6 +620,10 @@ public class WidgetSettingsActivity extends AppCompatActivity {
     }
 
     private void finishOk() {
+        if (addingFromGallery) {
+            pinWidget();
+            return;
+        }
         applyAppearance();
         if (configuring) {
             Intent data = new Intent();
