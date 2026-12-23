@@ -2,6 +2,6 @@
     android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
     android:gravity="center" android:orientation="vertical" android:paddingHorizontal="2dp">
     <TextView android:id="@+id/forecast_weekday" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="11sp" android:gravity="center" android:maxLines="1" android:ellipsize="end" />
-    <ImageView android:id="@+id/forecast_icon" android:layout_width="22dp" android:layout_height="22dp" android:layout_marginVertical="2dp" android:contentDescription="@null"/>
+    <ImageView android:id="@+id/forecast_icon" android:layout_width="24dp" android:layout_height="24dp" android:layout_marginVertical="2dp" android:contentDescription="@null"/>
     <TextView android:id="@+id/forecast_high" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp" android:gravity="center" android:maxLines="1" android:ellipsize="end" android:textStyle="bold"/>
 </LinearLayout>

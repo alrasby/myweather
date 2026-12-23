@@ -1,10 +1,15 @@
 package net.nabdhserv.myweather;
 
+import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
+import android.content.ComponentName;
+import android.net.Uri;
+import android.os.Build;
+import android.widget.Toast;
+import java.util.UUID;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
-import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
@@ -77,19 +82,26 @@ public class WidgetSettingsActivity extends AppCompatActivity {
             data.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId);
             setResult(RESULT_CANCELED, data);
         }
-        SharedPreferences sp = WeatherWidget.prefs(this);
-        font = WeatherWidget.widgetFont(sp, widgetId);
-        alpha = sp.getInt(WeatherWidget.KEY_ALPHA, 60);
-        tint = sp.getString(WeatherWidget.KEY_TINT, "ocean");
-        gradient = sp.getString(WeatherWidget.KEY_GRADIENT, "auto");
-        shape = sp.getString(WeatherWidget.KEY_GLASS_SHAPE, "rounded");
-        tone = Math.max(0, Math.min(100, sp.getInt(WeatherWidget.KEY_TONE, 50)));
-        strength = Math.max(0, Math.min(100, sp.getInt(WeatherWidget.KEY_STRENGTH, 75)));
-        dark = sp.getBoolean(WeatherWidget.KEY_DARK, false);
-        clock = sp.getBoolean(WeatherWidget.KEY_CLOCK, false);
-        forecast = sp.getBoolean(WeatherWidget.forecastKey(widgetId), sp.getBoolean(WeatherWidget.forecastKey(-1), false));
-        twelveHour = WeatherWidget.uses12Hour(sp, widgetId);
-        placeId = sp.getString(WeatherWidget.KEY_PLACE, "");
+        var manager = AppWidgetManager.getInstance(this);
+        var info = configuring ? manager.getAppWidgetInfo(widgetId) : null;
+        if (info != null) {
+            String provider = info.provider.getClassName();
+            if (provider.equals(WeatherWidget.Compact.class.getName())) previewSize = 0;
+            else if (provider.equals(WeatherWidget.Detailed.class.getName())) previewSize = 2;
+        }
+        var initial = WeatherWidget.readAppearance(WeatherWidget.prefs(this), widgetId);
+        font = initial.font();
+        alpha = initial.opacity();
+        tint = initial.tint();
+        gradient = initial.gradient();
+        shape = initial.shape();
+        tone = initial.tone();
+        strength = initial.strength();
+        dark = initial.dark();
+        clock = initial.clock();
+        forecast = initial.forecast();
+        twelveHour = initial.twelveHour();
+        placeId = initial.city();
 
         ((TextView) findViewById(R.id.title)).setText(getString(R.string.widget_config_title));
         ((TextView) findViewById(R.id.hint)).setText(getString(R.string.widget_desc));
@@ -123,9 +135,7 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         preview.addOnLayoutChangeListener((v, l, t, r, b, oldL, oldT, oldR, oldB) -> {
             if (r - l != oldR - oldL || b - t != oldB - oldT) updatePreview(false);
         });
-        findViewById(R.id.widgetFontLabel).setVisibility(configuring ? View.VISIBLE : View.GONE);
-        findViewById(R.id.widgetFontControls).setVisibility(configuring ? View.VISIBLE : View.GONE);
-        findViewById(R.id.widgetFontHint).setVisibility(configuring ? View.GONE : View.VISIBLE);
+        findViewById(R.id.widgetFontHint).setVisibility(View.GONE);
         fontBar.setMax(WeatherWidget.MAX_FONT - WeatherWidget.MIN_FONT);
         fontBar.setProgress(font - WeatherWidget.MIN_FONT);
         fontValue.setText(getString(R.string.widget_font_percent, font));
@@ -216,6 +226,11 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         findViewById(R.id.clock12).setOnClickListener(v -> saveClockFormat(true));
         findViewById(R.id.clock24).setOnClickListener(v -> saveClockFormat(false));
         findViewById(R.id.done).setOnClickListener(v -> finishOk());
+        findViewById(R.id.pinWidget).setOnClickListener(v -> pinWidget());
+        bindSteps(R.id.widgetFont, R.id.fontMinus, R.id.fontPlus);
+        bindSteps(R.id.alpha, R.id.alphaMinus, R.id.alphaPlus);
+        bindSteps(R.id.tone, R.id.toneMinus, R.id.tonePlus);
+        bindSteps(R.id.strength, R.id.strengthMinus, R.id.strengthPlus);
         cities = findViewById(R.id.cities);
         showAlpha();
         paintChips();
@@ -269,13 +284,9 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         int availableWidth = preview.getWidth();
         if (availableWidth == 0) return;
         float density = getResources().getDisplayMetrics().density;
-        int width = previewSize == 0 ? 164 : 320;
+        int width = previewWidth();
+        int height = previewHeight();
         float previewScale = Math.min(1f, availableWidth / (float) dp(width));
-        int height = switch (previewSize) {
-            case 0 -> forecast ? 142 : 76;
-            case 2 -> forecast ? 230 : 180;
-            default -> 86;
-        };
         FrameLayout backdrop = findViewById(R.id.previewBackdrop);
         var backdropParams = backdrop.getLayoutParams();
         int previewHeight = Math.round(dp(height) * previewScale) + dp(28);
@@ -284,8 +295,7 @@ public class WidgetSettingsActivity extends AppCompatActivity {
             backdrop.setLayoutParams(backdropParams);
         }
 
-        var appearance = new WeatherWidget.WidgetAppearance(forecast, clock, twelveHour, font, dark,
-            tint, tone, strength, alpha, placeId, gradient, shape);
+        var appearance = draftAppearance();
         // The application context keeps framework views from being substituted by AppCompat.
         View sample = WeatherWidget.widgetSurface(this, width, height, appearance)
             .apply(getApplicationContext(), preview);
@@ -378,22 +388,58 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         paintCities();
     }
 
+    private WeatherWidget.WidgetAppearance draftAppearance() {
+        return new WeatherWidget.WidgetAppearance(forecast, clock, twelveHour, font, dark,
+            tint, tone, strength, alpha, placeId, gradient, shape);
+    }
+
+    private int previewWidth() { return previewSize == 0 ? 164 : 320; }
+
+    private int previewHeight() {
+        return switch (previewSize) {
+            case 0 -> forecast ? 142 : 76;
+            case 2 -> forecast ? 230 : 180;
+            default -> 86;
+        };
+    }
+
+    private void bindSteps(int seekId, int minusId, int plusId) {
+        SeekBar bar = findViewById(seekId);
+        findViewById(minusId).setOnClickListener(v -> bar.setProgress(Math.max(0, bar.getProgress() - 1)));
+        findViewById(plusId).setOnClickListener(v -> bar.setProgress(Math.min(bar.getMax(), bar.getProgress() + 1)));
+    }
+
+    private void pinWidget() {
+        var manager = AppWidgetManager.getInstance(this);
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !manager.isRequestPinAppWidgetSupported()) {
+            Toast.makeText(this, R.string.widget_pin_unsupported, Toast.LENGTH_LONG).show();
+            return;
+        }
+        var appearance = draftAppearance();
+        try {
+            Intent result = new Intent(this, WidgetPinReceiver.class)
+                .setData(Uri.parse("myweather-widget://pin/" + UUID.randomUUID()))
+                .putExtra(WidgetPinReceiver.APPEARANCE, appearance.toJson().toString());
+            int flags = PendingIntent.FLAG_ONE_SHOT;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) flags |= PendingIntent.FLAG_MUTABLE;
+            // The launcher supplies the newly allocated widget ID to this explicit callback.
+            PendingIntent callback = PendingIntent.getBroadcast(this, 0, result, flags);
+            Bundle extras = new Bundle();
+            extras.putParcelable(AppWidgetManager.EXTRA_APPWIDGET_PREVIEW,
+                WeatherWidget.widgetSurface(this, previewWidth(), previewHeight(), appearance));
+            var provider = new ComponentName(this, WeatherWidget.providerForPreview(previewSize));
+            if (!manager.requestPinAppWidget(provider, extras, callback)) {
+                callback.cancel();
+                Toast.makeText(this, R.string.widget_pin_unsupported, Toast.LENGTH_LONG).show();
+            }
+        } catch (org.json.JSONException | IllegalStateException ignored) {
+            Toast.makeText(this, R.string.widget_pin_unsupported, Toast.LENGTH_LONG).show();
+        }
+    }
+
     private void applyAppearance() {
-        var editor = WeatherWidget.prefs(this).edit()
-            .putInt(WeatherWidget.KEY_ALPHA, alpha)
-            .putString(WeatherWidget.KEY_TINT, tint)
-            .putString(WeatherWidget.KEY_GRADIENT, gradient)
-            .putString(WeatherWidget.KEY_GLASS_SHAPE, shape)
-            .putInt(WeatherWidget.KEY_TONE, tone)
-            .putInt(WeatherWidget.KEY_STRENGTH, strength)
-            .putBoolean(WeatherWidget.KEY_DARK, dark)
-            .putBoolean(WeatherWidget.KEY_CLOCK, clock)
-            .putBoolean(WeatherWidget.forecastKey(widgetId), forecast)
-            .putString(WeatherWidget.KEY_PLACE, placeId == null ? "" : placeId)
-            .putBoolean(WeatherWidget.clockFormatKey(widgetId), twelveHour);
-        if (configuring) editor.putInt(WeatherWidget.widgetFontKey(widgetId), font);
-        editor.apply();
-        WeatherWidget.updateAll(this);
+        WeatherWidget.saveAppearance(this, widgetId, draftAppearance());
+        if (configuring) WeatherWidget.render(this, AppWidgetManager.getInstance(this), widgetId);
     }
 
     private void buildCities() {

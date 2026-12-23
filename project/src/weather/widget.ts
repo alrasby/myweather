@@ -96,10 +96,11 @@ export function widgetPayload(
   return { ...citySnap(bundle, place, lang, unit, windUnit), rtl, unit, locale: localeFor(lang), cities, here: hereSnap };
 }
 
-export function readWidgetTemperature(): string | undefined {
-  return (window as Window & {
-    AndroidWidget?: { backgroundTemperature?: () => string };
-  }).AndroidWidget?.backgroundTemperature?.();
+export function readWidgetTemperature(placeId: string): string | undefined {
+  const bridge = (window as Window & {
+    AndroidWidget?: { backgroundTemperature?: () => string; backgroundTemperatureFor?: (id: string) => string };
+  }).AndroidWidget;
+  return bridge?.backgroundTemperatureFor?.(placeId) ?? bridge?.backgroundTemperature?.();
 }
 
 export function subscribeWidgetTemperature(onChange: () => void) {

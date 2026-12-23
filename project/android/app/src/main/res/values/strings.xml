@@ -62,4 +62,14 @@
     <string name="widget_preview_wide">Wide</string>
     <string name="widget_preview_detailed">Detailed</string>
     <string name="widget_preview_size">Preview size</string>
+    <string name="widget_pin">Add to Home screen</string>
+    <string name="widget_pin_unsupported">This launcher requires adding widgets from the Home screen widget picker.</string>
+    <string name="widget_step_font_minus">Decrease font size</string>
+    <string name="widget_step_font_plus">Increase font size</string>
+    <string name="widget_step_tone_minus">Decrease tone</string>
+    <string name="widget_step_tone_plus">Increase tone</string>
+    <string name="widget_step_strength_minus">Decrease color intensity</string>
+    <string name="widget_step_strength_plus">Increase color intensity</string>
+    <string name="widget_step_alpha_minus">Decrease opacity</string>
+    <string name="widget_step_alpha_plus">Increase opacity</string>
 </resources>

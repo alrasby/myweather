@@ -181,6 +181,11 @@
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
+                <TextView android:id="@+id/fontMinus" android:layout_width="40dp"
+                    android:layout_height="48dp" android:focusable="true" android:gravity="center"
+                    android:contentDescription="@string/widget_step_font_minus"
+                    android:text="−" android:textSize="20sp" android:textColor="#245778"
+                    android:background="?android:attr/selectableItemBackground"/>
                 <SeekBar
                     android:id="@+id/widgetFont"
                     android:progressTint="#255470"
@@ -189,6 +194,11 @@
                     android:layout_height="48dp"
                     android:layout_weight="1"
                     android:contentDescription="@string/widget_font_size" />
+                <TextView android:id="@+id/fontPlus" android:layout_width="40dp"
+                    android:layout_height="48dp" android:focusable="true" android:gravity="center"
+                    android:contentDescription="@string/widget_step_font_plus"
+                    android:text="+" android:textSize="20sp" android:textColor="#245778"
+                    android:background="?android:attr/selectableItemBackground"/>
                 <TextView
                     android:id="@+id/widgetFontValue"
                     android:layout_width="wrap_content"
@@ -447,6 +457,11 @@
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
                 android:gravity="center_vertical">
+                <TextView android:id="@+id/toneMinus" android:layout_width="40dp"
+                    android:layout_height="48dp" android:focusable="true" android:gravity="center"
+                    android:contentDescription="@string/widget_step_tone_minus"
+                    android:text="−" android:textSize="20sp" android:textColor="#245778"
+                    android:background="?android:attr/selectableItemBackground"/>
                 <SeekBar
                     android:id="@+id/tone"
                     android:progressTint="#255470"
@@ -455,6 +470,11 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:max="100" />
+                <TextView android:id="@+id/tonePlus" android:layout_width="40dp"
+                    android:layout_height="48dp" android:focusable="true" android:gravity="center"
+                    android:contentDescription="@string/widget_step_tone_plus"
+                    android:text="+" android:textSize="20sp" android:textColor="#245778"
+                    android:background="?android:attr/selectableItemBackground"/>
                 <TextView
                     android:id="@+id/toneValue"
                     android:layout_width="48dp"
@@ -476,6 +496,11 @@
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
                 android:gravity="center_vertical">
+                <TextView android:id="@+id/strengthMinus" android:layout_width="40dp"
+                    android:layout_height="48dp" android:focusable="true" android:gravity="center"
+                    android:contentDescription="@string/widget_step_strength_minus"
+                    android:text="−" android:textSize="20sp" android:textColor="#245778"
+                    android:background="?android:attr/selectableItemBackground"/>
                 <SeekBar
                     android:id="@+id/strength"
                     android:progressTint="#255470"
@@ -484,6 +509,11 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:max="100" />
+                <TextView android:id="@+id/strengthPlus" android:layout_width="40dp"
+                    android:layout_height="48dp" android:focusable="true" android:gravity="center"
+                    android:contentDescription="@string/widget_step_strength_plus"
+                    android:text="+" android:textSize="20sp" android:textColor="#245778"
+                    android:background="?android:attr/selectableItemBackground"/>
                 <TextView
                     android:id="@+id/strengthValue"
                     android:layout_width="48dp"
@@ -507,6 +537,11 @@
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
+                <TextView android:id="@+id/alphaMinus" android:layout_width="40dp"
+                    android:layout_height="48dp" android:focusable="true" android:gravity="center"
+                    android:contentDescription="@string/widget_step_alpha_minus"
+                    android:text="−" android:textSize="20sp" android:textColor="#245778"
+                    android:background="?android:attr/selectableItemBackground"/>
                 <SeekBar
                     android:id="@+id/alpha"
                     android:progressTint="#255470"
@@ -515,6 +550,11 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:max="80" />
+                <TextView android:id="@+id/alphaPlus" android:layout_width="40dp"
+                    android:layout_height="48dp" android:focusable="true" android:gravity="center"
+                    android:contentDescription="@string/widget_step_alpha_plus"
+                    android:text="+" android:textSize="20sp" android:textColor="#245778"
+                    android:background="?android:attr/selectableItemBackground"/>
 
                 <TextView
                     android:id="@+id/alphaValue"
@@ -553,6 +593,11 @@
                 android:paddingBottom="8dp" />
         </LinearLayout>
 
+        <TextView android:id="@+id/pinWidget" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:minHeight="48dp" android:gravity="center"
+            android:padding="12dp" android:layout_marginBottom="8dp" android:focusable="true"
+            android:background="@drawable/widget_done" android:textColor="#FFFFFF"
+            android:textStyle="bold" android:text="@string/widget_pin"/>
         <TextView
             android:id="@+id/done"
             android:layout_width="match_parent"

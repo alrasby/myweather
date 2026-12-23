@@ -60,7 +60,7 @@ export function HomeScreen({ lang, onOpenPlaces }: { lang: Lang; onOpenPlaces: (
   const todayDate = bundle && today ? dayKey(today.t, bundle.timezone) : "";
   const anniversary = bundle && todayDate && todayDate === dayKey(Date.now(), bundle.timezone)
     ? previousYearDate(todayDate) : null;
-  const widgetReading = useSyncExternalStore(subscribeWidgetTemperature, readWidgetTemperature, () => undefined);
+  const widgetReading = useSyncExternalStore(subscribeWidgetTemperature, () => readWidgetTemperature(place.id), () => undefined);
   const temperature = bundle && sharedTemperature(bundle, place, widgetReading);
   const temperatureTime = temperature && Number.isFinite(temperature.updatedAt)
     ? new Intl.DateTimeFormat("en-GB", {

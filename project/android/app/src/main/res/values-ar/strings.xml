@@ -58,4 +58,14 @@
     <string name="widget_preview_wide">أفقي</string>
     <string name="widget_preview_detailed">مفصّل</string>
     <string name="widget_preview_size">حجم المعاينة</string>
+    <string name="widget_pin">إضافة إلى الشاشة الرئيسية</string>
+    <string name="widget_pin_unsupported">واجهة هاتفك تتطلب إضافة الويدجت من قائمة الويدجت على الشاشة الرئيسية.</string>
+    <string name="widget_step_font_minus">تقليل حجم الخط</string>
+    <string name="widget_step_font_plus">زيادة حجم الخط</string>
+    <string name="widget_step_tone_minus">تقليل درجة اللون</string>
+    <string name="widget_step_tone_plus">زيادة درجة اللون</string>
+    <string name="widget_step_strength_minus">تقليل شدة اللون</string>
+    <string name="widget_step_strength_plus">زيادة شدة اللون</string>
+    <string name="widget_step_alpha_minus">تقليل شفافية الخلفية</string>
+    <string name="widget_step_alpha_plus">زيادة شفافية الخلفية</string>
 </resources>

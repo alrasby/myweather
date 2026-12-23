@@ -705,3 +705,12 @@ fallback. The primary OSM local name wins over secondary locality and
 numbered blocks. With simulated GPS and live reverse responses, the web
 interface showed حي العرفان, شعبية الخوض and الموالح الجنوبية, each under
 ولاية السيب, and kept those labels through reload. Device testing is pending.
+
+### Independent launcher widgets
+The widget dashboard can pin a compact, wide or detailed draft through Android.
+The success callback stores only the new widget's appearance under its widget ID.
+Existing widgets keep legacy settings until individually configured; changing
+dashboard defaults first snapshots them. Steppers adjust all four sliders and
+forecast/main glyphs are slightly larger. The background temperature cache is
+city-specific so independent widgets do not overwrite each other's readings.
+Launcher confirmation and actual allocated dimensions need device verification.
