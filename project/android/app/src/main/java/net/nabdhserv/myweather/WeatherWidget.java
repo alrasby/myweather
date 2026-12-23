@@ -200,6 +200,16 @@ public class WeatherWidget extends AppWidgetProvider {
         manager.updateAppWidget(id, buildWidget(context, id, minWidth, minHeight));
     }
 
+    // A capsule belongs to a single horizontal row (2 or 4 launcher columns).
+    static boolean supportsCapsule(int widthDp, int heightDp) {
+        return heightDp > 0 && heightDp <= 96 && widthDp >= 110 && widthDp <= 420
+            && widthDp * 2 >= heightDp * 3;
+    }
+
+    static String widgetShape(String requested, int widthDp, int heightDp) {
+        return "capsule".equals(requested) && !supportsCapsule(widthDp, heightDp) ? "rounded" : requested;
+    }
+
     private static int positiveSize(int size, int fallback) {
         return size > 0 ? size : fallback;
     }
@@ -356,7 +366,7 @@ public class WeatherWidget extends AppWidgetProvider {
         int wPx = Math.max(1, Math.round(w * rasterDensity));
         int hPx = Math.max(1, Math.round(h * rasterDensity));
         views.setImageViewBitmap(R.id.bg, glass(wPx, hPx, appearance.opacity(), dark,
-            rasterDensity, tint, appearance.tone(), appearance.strength(), appearance.gradient(), appearance.shape(), context));
+            rasterDensity, tint, appearance.tone(), appearance.strength(), appearance.gradient(), widgetShape(appearance.shape(), w, h), context));
         return views;
     }
 
@@ -465,7 +475,7 @@ public class WeatherWidget extends AppWidgetProvider {
     }
 
     static boolean isDarkGlass(Context context, String choice, boolean requestedDark) {
-        if ("black".equals(choice) || "midnight".equals(choice) || "aurora".equals(choice)) return true;
+        if ("black".equals(choice)) return true;
         if ("white".equals(choice)) return false;
         if ("adaptive".equals(choice)) {
             return (context.getResources().getConfiguration().uiMode &

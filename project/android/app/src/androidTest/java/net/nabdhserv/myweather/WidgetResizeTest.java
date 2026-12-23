@@ -15,6 +15,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
 @RunWith(AndroidJUnit4.class)
@@ -33,6 +34,23 @@ public class WidgetResizeTest {
                 preferences.edit().putString(WeatherWidget.KEY_JSON, original).commit();
             }
         });
+    }
+
+    @Test
+    public void glassPresetsAndGradientDirectionsChangeTheRenderedPixels() {
+        var context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        var horizontal = WeatherWidget.glass(320, 86, 75, true, 1f, "midnight",
+            50, 75, "horizontal", "rounded", context);
+        var vertical = WeatherWidget.glass(320, 86, 75, true, 1f, "midnight",
+            50, 75, "vertical", "rounded", context);
+        var aurora = WeatherWidget.glass(320, 86, 75, true, 1f, "aurora",
+            50, 75, "vertical", "rounded", context);
+        assertNotEquals(horizontal.getPixel(270, 16), vertical.getPixel(270, 16));
+        assertNotEquals(vertical.getPixel(270, 16), aurora.getPixel(270, 16));
+        assertEquals("capsule", WeatherWidget.widgetShape("capsule", 164, 76));
+        assertEquals("capsule", WeatherWidget.widgetShape("capsule", 320, 86));
+        assertEquals("rounded", WeatherWidget.widgetShape("capsule", 164, 142));
+        assertEquals("rounded", WeatherWidget.widgetShape("capsule", 320, 230));
     }
 
     private static void checkDesigns(android.content.Context context) {

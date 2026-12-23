@@ -111,19 +111,6 @@ export function SettingsScreen({ lang }: { lang: Lang }) {
           onClick={() => setPrefs({ wifiOnly: !prefs.wifiOnly })}
         />
         <Toggle on={prefs.dataSaver} title={t(lang, "dataSaver")} hint={t(lang, "dataSaverHint")} onClick={() => setPrefs({ dataSaver: !prefs.dataSaver })} />
-        {widgetReady ? (
-          <button
-            type="button"
-            className="wx-settings-action min-h-12 rounded-xl border border-line px-3 py-2.5 text-start"
-            onClick={() => {
-              const bridge = (window as unknown as { AndroidWidget?: { openSettings?: () => void } }).AndroidWidget;
-              bridge?.openSettings?.();
-            }}
-          >
-            <span className="block text-sm font-semibold text-fg">{t(lang, "widgetHome")}</span>
-            <span className="mt-0.5 block text-xs leading-snug text-muted">{t(lang, "widgetHomeHint")}</span>
-          </button>
-        ) : null}
         <button
           type="button"
           className="cache-btn mt-3 h-12 w-full rounded-full text-xs font-semibold text-fg"
@@ -135,6 +122,22 @@ export function SettingsScreen({ lang }: { lang: Lang }) {
           {notice === "cleared" ? t(lang, "cleared") : t(lang, "clearCache")}
         </button>
       </Card>
+
+      {widgetReady && (
+        <Card title={t(lang, "widgetHome")}>
+          <button
+            type="button"
+            className="wx-settings-action w-full min-h-12 rounded-xl border border-line px-3 py-2.5 text-start"
+            onClick={() => {
+              const bridge = (window as unknown as { AndroidWidget?: { openSettings?: () => void } }).AndroidWidget;
+              bridge?.openSettings?.();
+            }}
+          >
+            <span className="block text-sm font-semibold text-fg">{t(lang, "widgetGallery")}</span>
+            <span className="mt-0.5 block text-xs leading-snug text-muted">{t(lang, "widgetHomeHint")}</span>
+          </button>
+        </Card>
+      )}
 
       <Card title={lang === "ar" ? "التنبيهات والملخص" : "Alerts and summary"}>
         <Toggle on={prefs.alerts} title={t(lang, "alerts")} hint={t(lang, "alertsHint")} onClick={() => setPrefs({ alerts: !prefs.alerts })} />

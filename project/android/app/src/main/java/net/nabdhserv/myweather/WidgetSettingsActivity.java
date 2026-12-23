@@ -41,6 +41,8 @@ public class WidgetSettingsActivity extends AppCompatActivity {
     private int strength = 75;
     private FrameLayout preview;
     private int previewSize = 1;
+    private int hostWidth;
+    private int hostHeight;
     private boolean previewScheduled;
     private final Runnable refreshPreview = this::renderPreview;
     private int font;
@@ -97,6 +99,20 @@ public class WidgetSettingsActivity extends AppCompatActivity {
             String provider = info.provider.getClassName();
             if (provider.equals(WeatherWidget.Compact.class.getName())) previewSize = 0;
             else if (provider.equals(WeatherWidget.Detailed.class.getName())) previewSize = 2;
+        }
+        if (configuring) {
+            Bundle options = manager.getAppWidgetOptions(widgetId);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                var sizes = options.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES);
+                if (sizes != null && sizes.size() == 1 && sizes.get(0) instanceof android.util.SizeF size) {
+                    hostWidth = Math.round(size.getWidth());
+                    hostHeight = Math.round(size.getHeight());
+                }
+            }
+            if (hostWidth <= 0 || hostHeight <= 0) {
+                hostWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH);
+                hostHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT);
+            }
         }
         var initial = WeatherWidget.readAppearance(WeatherWidget.prefs(this), widgetId);
         String selectedDesign = getIntent().getStringExtra(WidgetGalleryActivity.DESIGN);
@@ -201,12 +217,12 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         });
         findViewById(R.id.light).setOnClickListener(v -> {
             dark = false;
-            if ("adaptive".equals(tint)) tint = "white";
+            if ("black".equals(tint) || "adaptive".equals(tint)) tint = "ocean";
             refreshDraft();
         });
         findViewById(R.id.dark).setOnClickListener(v -> {
             dark = true;
-            if ("adaptive".equals(tint)) tint = "black";
+            if ("white".equals(tint) || "adaptive".equals(tint)) tint = "ocean";
             refreshDraft();
         });
         bindTint(R.id.tintOcean, "ocean");
@@ -346,8 +362,10 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         if (index >= 0) ((TextView) findViewById(R.id.title)).setText(names[index]);
         chip(R.id.clock12, twelveHour);
         chip(R.id.clock24, !twelveHour);
-        chip(R.id.light, !dark);
-        chip(R.id.dark, dark);
+        boolean renderedDark = WeatherWidget.isDarkGlass(this,
+            WidgetStudio.effectiveTint(this, draftAppearance()), dark);
+        chip(R.id.light, !renderedDark);
+        chip(R.id.dark, renderedDark);
         chip(R.id.styleWeather, "classic".equals(design) && !clock && !forecast);
         chip(R.id.styleClock, "classic".equals(design) && clock && !forecast);
         chip(R.id.styleForecast, "classic".equals(design) && forecast);
@@ -369,7 +387,9 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         chip(R.id.gradientAuto, "auto".equals(gradient));
         chip(R.id.gradientHorizontal, "horizontal".equals(gradient));
         chip(R.id.gradientVertical, "vertical".equals(gradient));
-        chip(R.id.shapeRounded, "rounded".equals(shape));
+        boolean capsule = WeatherWidget.supportsCapsule(previewWidth(), previewHeight());
+        findViewById(R.id.shapeCapsule).setVisibility(capsule ? View.VISIBLE : View.GONE);
+        chip(R.id.shapeRounded, "rounded".equals(WeatherWidget.widgetShape(shape, previewWidth(), previewHeight())));
         chip(R.id.shapeSoft, "soft".equals(shape));
         chip(R.id.shapeCapsule, "capsule".equals(shape));
     }
@@ -470,9 +490,9 @@ public class WidgetSettingsActivity extends AppCompatActivity {
             .show();
     }
 
-    private int previewWidth() { return WidgetStudio.previewWidth(previewSize); }
+    private int previewWidth() { return hostWidth > 0 ? hostWidth : WidgetStudio.previewWidth(previewSize); }
 
-    private int previewHeight() { return WidgetStudio.previewHeight(previewSize, draftAppearance()); }
+    private int previewHeight() { return hostHeight > 0 ? hostHeight : WidgetStudio.previewHeight(previewSize, draftAppearance()); }
 
     private void bindSteps(int seekId, int minusId, int plusId, int step) {
         SeekBar bar = findViewById(seekId);

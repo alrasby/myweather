@@ -61,7 +61,7 @@ final class WidgetStudio {
             ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         String design = a.design();
         String tint = effectiveTint(a, data);
-        String shape = "ring".equals(design) ? "capsule" : a.shape();
+        String shape = WeatherWidget.widgetShape(a.shape(), width, height);
         boolean dark = WeatherWidget.isDarkGlass(context, tint, a.dark());
         float pixelRatio = Math.min(context.getResources().getDisplayMetrics().density,
             Math.min(390f / Math.max(1,width), 290f / Math.max(1,height)));

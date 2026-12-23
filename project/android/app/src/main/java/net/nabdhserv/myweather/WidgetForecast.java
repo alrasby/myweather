@@ -35,7 +35,7 @@ final class WidgetForecast {
         float raster = Math.min(density, Math.min(400f / width, 280f / height));
         views.setImageViewBitmap(R.id.bg, WeatherWidget.glass(
             Math.max(1, Math.round(width * raster)), Math.max(1, Math.round(height * raster)),
-            appearance.opacity(), dark, raster, tint, appearance.tone(), appearance.strength(), appearance.gradient(), appearance.shape(), context));
+            appearance.opacity(), dark, raster, tint, appearance.tone(), appearance.strength(), appearance.gradient(), WeatherWidget.widgetShape(appearance.shape(), width, height), context));
 
         var date = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
         date.setTimeZone(TimeZone.getTimeZone(data.optString("timezone", "UTC")));
