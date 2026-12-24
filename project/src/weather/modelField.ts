@@ -582,7 +582,7 @@ export class ModelField {
   hasZoomSnapshot(): boolean {
     const overlay = this.zoomSnapshot?.overlay;
     return !!overlay && !!this.map?.hasLayer(overlay) &&
-      (overlay.getElement()?.naturalWidth ?? 0) > 0 &&
+      (overlay.options.opacity ?? 0) > 0 && (overlay.getElement()?.naturalWidth ?? 0) > 0 &&
       this.zoomSnapshotCoversViewport();
   }
 
@@ -734,12 +734,12 @@ export class ModelField {
         this.speculationResumeAt = Date.now() + 1200;
         const snapshot = this.zoomSnapshot?.overlay;
         if (snapshot && this.zoomSnapshotCoversViewport()) {
-          snapshot.addTo(map).setOpacity(1);
+          snapshot.setOpacity(1);
           if (this.hasZoomSnapshot() && this.zoomSnapshot && this.zoomSnapshot.visibleSince === null) {
             this.zoomSnapshot.visibleSince = performance.now();
           }
         }
-        if (this.visible) this.onMiss?.();
+        if (this.visible && !this.hasZoomSnapshot()) this.onMiss?.();
         this.pump();
         return;
       }
@@ -810,7 +810,7 @@ export class ModelField {
       const frame = step === null ? undefined : this.frames.get(step);
       const time = step === null ? undefined : this.times[step];
       const zoom = map.getZoom();
-      if (!frame?.ready || frame.viewportHeld || frame.opacity < 0.98 || time === undefined ||
+      if (!frame?.ready || frame.viewportHeld || frame.opacity < 0.49 || time === undefined ||
           !frame.coverageSnapshot?.().every(layer => layer.complete)) return;
       const pixels = map.getPixelBounds();
       const min = pixels.min;
@@ -884,6 +884,9 @@ export class ModelField {
           if (!this.spatialVisible) this.onMiss?.();
           this.onClockFrameChanged?.();
         }, 5 * 60_000) };
+        // Begin image decoding during the gesture, before Leaflet removes
+        // the detailed tiles. Keep the retained raster hidden until needed.
+        overlay.addTo(map);
       } catch {
         // Unsupported or unreadable raster: use the existing source fallback.
       }
@@ -1831,7 +1834,8 @@ export class ModelField {
       this.zoomStartListener?.();
       const snapshot = this.zoomSnapshot?.overlay;
       if (snapshot && this.map && this.zoomSnapshotCoversViewport()) {
-        snapshot.addTo(this.map).setOpacity(1);
+        snapshot.setOpacity(1);
+        if (this.hasZoomSnapshot()) this.zoomSnapshot!.visibleSince ??= performance.now();
       }
     }
     const preview = !fallbackForHour && !cooldown && plan.goals.size === 0 && requested &&
