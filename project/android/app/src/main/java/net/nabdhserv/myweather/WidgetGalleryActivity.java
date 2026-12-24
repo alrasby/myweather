@@ -83,7 +83,7 @@ public final class WidgetGalleryActivity extends AppCompatActivity {
             card.setGravity(Gravity.CENTER_HORIZONTAL);
             card.setPadding(dp(10), dp(10), dp(10), dp(10));
             card.setBackgroundResource(R.drawable.widget_gallery_card);
-            card.setForeground(getDrawable(android.R.drawable.list_selector_background));
+            card.setForeground(getDrawable(R.drawable.widget_gallery_press));
             var params = new LinearLayout.LayoutParams(dp(size == 0 ? Math.min(widthDp, 212) : widthDp), -2);
             params.bottomMargin = dp(12);
             gallery.addView(card, params);
