@@ -276,10 +276,17 @@ export function MapScreen({ lang, active }: { lang: Lang; active: boolean }) {
           visualClockRef.current?.timeMs ?? info.timeMs, tzRef.current, language);
       }
       if (coverageStatusRef.current) {
-        const waiting = kindRef.current === 2 && !modelRef.current?.isSpatialVisible() &&
+        const rain = kindRef.current === 2;
+        const held = rain && visualClockRef.current?.status === "held-real-frame"
+          ? visualClockRef.current.timeMs : null;
+        const waiting = rain && !modelRef.current?.isSpatialVisible() &&
           !modelRef.current?.hasZoomSnapshot() && !engine.hasSourceRain();
-        coverageStatusRef.current.hidden = !waiting;
-        const label = waiting ? (language === "ar" ? "جارٍ تحميل طبقات الطقس…" : "Loading weather layers…") : "";
+        coverageStatusRef.current.hidden = held === null && !waiting;
+        const label = held !== null
+          ? `${language === "ar" ? "آخر إطار متاح" : "Last available frame"} · ${new Intl.DateTimeFormat(language === "ar" ? "ar" : "en", {
+            month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: tzRef.current,
+          }).format(held)}`
+          : waiting ? (language === "ar" ? "جارٍ تحميل طبقات الطقس…" : "Loading weather layers…") : "";
         if (coverageStatusRef.current.textContent !== label) coverageStatusRef.current.textContent = label;
       }
       if (valueRef.current) {

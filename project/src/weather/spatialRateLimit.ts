@@ -13,9 +13,7 @@ export class SpatialRateLimitError extends Error {
 
 export function providerRetryMs(status: number, retryAfter: string | null, now = Date.now()): number {
   if (status !== 429 && status !== 503) return 0;
-  // Transient 503 without Retry-After is handled by the existing fallback.
-  if (status === 503 && !retryAfter) return 0;
-  let delay = 30_000;
+  let delay = status === 503 ? 15_000 : 30_000;
   if (retryAfter?.trim()) {
     const raw = retryAfter.trim();
     const seconds = /^\d+(?:\.\d+)?$/.test(raw) ? Number(raw) : NaN;

@@ -42,14 +42,14 @@ export function SunMoonCard({ bundle, place, lang, now }: {
           <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
           <span>{placeTitle(place, lang)}</span>
         </p>
-        <div dir="ltr">
+        <div dir="ltr" className="mx-auto w-[min(100%,14.125rem)]">
           {rise !== undefined && set !== undefined && <SunArc progress={sunProgress(now, rise, set)} />}
-          <div className="grid grid-cols-2 px-5 text-center text-fg">
-            <div>
+          <div className="relative h-11 text-center text-fg">
+            <div className="absolute left-[6.875%] -translate-x-1/2">
               <Sunrise className="mx-auto size-4" />
               <p className="fig mt-0.5">{rise !== undefined ? formatHour24(rise, bundle.timezone) : "—"}</p>
             </div>
-            <div>
+            <div className="absolute left-[93.75%] -translate-x-1/2">
               <Sunset className="mx-auto size-4" />
               <p className="fig mt-0.5">{set !== undefined ? formatHour24(set, bundle.timezone) : "—"}</p>
             </div>
@@ -103,13 +103,15 @@ export function DetailCards({
   // must still receive a genuine global astronomical result when Open-Meteo
   // has no matching sea-level grid. Never request on unverified inland places.
   const tideHorizon = Math.floor(now / (6 * 3600000));
-  const tideKey = `${place.lat}:${place.lon}:${tideHorizon}`;
+  const coastKey = `${place.lat}:${place.lon}`;
+  const tideKey = `${coastKey}:${tideHorizon}`;
+  const [verifiedCoast, setVerifiedCoast] = useState<string | null>(null);
   const [tideState, setTideState] = useState<{key:string;data:Eot20Forecast|OpenWatersTideForecast}|null>(null);
   useEffect(() => {
-    if (!isEot20GatewayEnabled()) return;
     const controller = new AbortController();
     void coastalDistanceKm(place.lat, place.lon).then(async (km) => {
       if (controller.signal.aborted || km > COASTAL_CITY_MAX_KM) return;
+      setVerifiedCoast(coastKey);
       const eot = isEot20GatewayEnabled()
         ? await fetchEot20Forecast(place.lat, place.lon, now, controller.signal) : null;
       if (controller.signal.aborted) return;
@@ -119,7 +121,7 @@ export function DetailCards({
       if (actual && !controller.signal.aborted) setTideState({key:tideKey,data:actual});
     }).catch(() => { /* preserve attributed Marine fallback on any failure */ });
     return () => controller.abort();
-  }, [tideKey, place.lat, place.lon]);
+  }, [tideKey, coastKey, place.lat, place.lon]);
   const astronomicalTide = tideState?.key === tideKey ? tideState.data : null;
   const showTides = (bundle.marineVersion === 3 &&
     hasDisplayableCoastalTide(bundle.marine, now)) || astronomicalTide !== null;
@@ -168,7 +170,12 @@ export function DetailCards({
         </article>
       </div>
 
-      {showTides ? <TideCard bundle={bundle} place={place} lang={lang} now={now} astronomicalTide={astronomicalTide} /> : null}
+      {showTides ? <TideCard bundle={bundle} place={place} lang={lang} now={now} astronomicalTide={astronomicalTide} /> : verifiedCoast === coastKey ? (
+        <article className="wx-card px-4 py-4 text-end">
+          <h2 className="text-sm font-semibold text-fg">{t(lang, "tide")}</h2>
+          <p className="mt-1 text-sm text-muted">{lang === "ar" ? "بيانات المد والجزر غير متاحة حاليًا لهذا الساحل" : "Tide data is currently unavailable for this coast"}</p>
+        </article>
+      ) : null}
     </div>
   );
 }
@@ -323,7 +330,7 @@ function SunArc({ progress }: { progress: number }) {
   const qx = u * x0 + p * cX;
   const qy = u * y0 + p * cY;
   return (
-    <svg viewBox="0 0 320 68" className="sun-arc h-12 w-full">
+    <svg viewBox="0 0 320 68" className="sun-arc block h-auto w-full">
       <path d={`M ${x0} ${y0} Q ${cX} ${cY} ${x1} ${y1}`} fill="none" stroke="currentColor" strokeOpacity="0.28" strokeWidth="2.6" strokeLinecap="round" />
       {p > 0.02 ? (
         <path d={`M ${x0} ${y0} Q ${qx.toFixed(1)} ${qy.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`} fill="none" stroke="#f0b429" strokeWidth="3.2" strokeLinecap="round" />

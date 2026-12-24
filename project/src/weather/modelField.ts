@@ -417,13 +417,18 @@ export function installSpatialFetch(): void {
   const w = window as Window & { CapacitorWebFetch?: typeof fetch; __wxSpatial?: boolean };
   if (w.__wxSpatial) return;
   const native = nativeApp();
-  if (!native && typeof w.CapacitorWebFetch !== "function") return;
   w.__wxSpatial = true;
   const proxied = w.fetch.bind(w);
   const direct = (typeof w.CapacitorWebFetch === "function" ? w.CapacitorWebFetch : w.fetch).bind(w);
   w.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = requestUrl(input);
     if (!spatialUrl(url)) return proxied(input, init);
+    if (!native && typeof w.CapacitorWebFetch !== "function") {
+      spatialRateLimit.assertAllowed();
+      const response = await direct(input, init);
+      spatialRateLimit.observe(response.status, response.headers.get("Retry-After"));
+      return response;
+    }
     const headers = headerBag(input, init);
     const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
     const signal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
@@ -447,6 +452,7 @@ export function installSpatialFetch(): void {
     signal?.addEventListener("abort", onAbort);
     try {
       const res = await direct(input, { ...init, signal: ctrl.signal });
+      spatialRateLimit.observe(res.status, res.headers.get("Retry-After"));
       const expect = rangeLength(headers);
       if (expect == null) return res;
       const buf = await res.arrayBuffer();
@@ -540,6 +546,8 @@ export class ModelField {
   private firstCompleteReadyMs: number | null = null;
   private updateBoundsListener: (() => void) | null = null;
   private zoomSnapshot: { overlay: ImageOverlay; time: number; timer: number; visibleSince: number | null } | null = null;
+  private retrySpatialMetadata: (() => void) | null = null;
+  private metadataRetryAt = Infinity;
   private zoomStartListener: (() => void) | null = null;
 
   private lastZoomTransition: WeatherModelDiagnostics["lastZoomTransition"] = null;
@@ -594,6 +602,8 @@ export class ModelField {
     this.clearZoomSnapshot();
     if (this.map && this.zoomStartListener) this.map.off("zoomstart", this.zoomStartListener);
     this.zoomStartListener = null;
+    this.retrySpatialMetadata = null;
+    this.metadataRetryAt = Infinity;
     if (this.map && this.moveStartListener) this.map.off("movestart", this.moveStartListener);
     if (this.map && this.moveEndListener) this.map.off("moveend", this.moveEndListener);
     if (this.map && this.moveListener) this.map.off("move", this.moveListener);
@@ -873,7 +883,7 @@ export class ModelField {
           this.clearZoomSnapshot("timeout");
           if (!this.spatialVisible) this.onMiss?.();
           this.onClockFrameChanged?.();
-        }, 6500) };
+        }, 5 * 60_000) };
       } catch {
         // Unsupported or unreadable raster: use the existing source fallback.
       }
@@ -896,33 +906,41 @@ export class ModelField {
     // An individual map disposal only ignores its result; the one shared
     // request has a strict internal timeout and short TTL. Model variables,
     // pinned run and freshness are still validated below for every attach.
-    this.ready = readSpatialMetadata()
-      .then((json: { reference_time?: string; valid_times?: string[]; variables?: string[] }) => {
-        if (metadataAbort.signal.aborted || this.map !== map) return;
-        this.metadataReadyMs = performance.now() - this.attachedAt;
-        // Do not launch a partly available spatial frame: it would suppress
-        // the global snowfall field even if the ECMWF snow file is absent.
-        if (!modelVariablesReady(json.variables)) {
-          this.lastError = "ECMWF model missing one or more cloud/rain/snow variables";
-          console.warn("MyWeather: ECMWF spatial layer unavailable; retaining global rain/snow fallback");
+    const loadMetadata = () => {
+      this.metadataRetryAt = Infinity;
+      this.ready = readSpatialMetadata()
+        .then((json: { reference_time?: string; valid_times?: string[]; variables?: string[] }) => {
+          if (metadataAbort.signal.aborted || this.map !== map) return;
+          this.metadataReadyMs = performance.now() - this.attachedAt;
+          // Do not launch a partly available spatial frame: it would suppress
+          // the global snowfall field even if the ECMWF snow file is absent.
+          if (!modelVariablesReady(json.variables)) {
+            this.lastError = "ECMWF model missing one or more cloud/rain/snow variables";
+            console.warn("MyWeather: ECMWF spatial layer unavailable; retaining global rain/snow fallback");
+            this.times = [];
+            this.metadataRetryAt = Date.now() + 15_000;
+            return;
+          }
+          // Resolve one immutable run for the entire time animation.
+          // The Capture API resolves latest.json separately per layer/tile and
+          // can change runs mid-playback after its 60-second metadata TTL.
+          // Keep identical run and valid time across clouds, rain and snow.
+          this.lastError = null;
+          this.pinnedRun = pinSpatialRun(json);
+          this.times = this.pinnedRun
+            ? [...this.pinnedRun.validTimes]
+            : (json.valid_times ?? []).map((t) => Date.parse(t)).filter(Number.isFinite).sort((a, b) => a - b);
+        })
+        .catch((error: unknown) => {
+          if (metadataAbort.signal.aborted || this.map !== map) return;
+          this.lastError = String(error instanceof Error ? error.message : error).slice(0, 160);
+          console.warn("MyWeather: spatial metadata fetch failed", this.lastError);
           this.times = [];
-          return;
-        }
-        // Resolve one immutable run for the entire time animation.
-        // The Capture API resolves latest.json separately per layer/tile and
-        // can change runs mid-playback after its 60-second metadata TTL.
-        // Keep identical run and valid time across clouds, rain and snow.
-        this.pinnedRun = pinSpatialRun(json);
-        this.times = this.pinnedRun
-          ? [...this.pinnedRun.validTimes]
-          : (json.valid_times ?? []).map((t) => Date.parse(t)).filter(Number.isFinite).sort((a, b) => a - b);
-      })
-      .catch((error: unknown) => {
-        if (metadataAbort.signal.aborted || this.map !== map) return;
-        this.lastError = String(error instanceof Error ? error.message : error).slice(0, 160);
-        console.warn("MyWeather: spatial metadata fetch failed", this.lastError);
-        this.times = [];
-      });
+          this.metadataRetryAt = Date.now() + 15_000;
+        });
+    };
+    this.retrySpatialMetadata = loadMetadata;
+    loadMetadata();
   }
 
   whenReady(): Promise<number> {
@@ -1211,6 +1229,7 @@ export class ModelField {
     if (now - this.lastSyncAt < 50) return;
     this.lastSyncAt = now;
     installSpatialFetch();
+    if (Date.now() >= this.metadataRetryAt) this.retrySpatialMetadata?.();
     void this.ready.then(() => {
       if (!this.visible || !this.adapter || !this.map || !this.times.length) return;
       const { i, f } = this.bracket(ms);
@@ -1246,7 +1265,7 @@ export class ModelField {
 
   private pump() {
     if (!this.visible || !this.spatialBudget.allow || !this.adapter || !this.map ||
-        this.viewportMoving || Date.now() < this.viewportSettleUntil) return;
+        spatialRateLimit.remainingMs() > 0 || this.viewportMoving || Date.now() < this.viewportSettleUntil) return;
     // A verified nearby viewport is already refilling from source. While its
     // old genuine pixels remain visible, do not compete for the WebView's
     // three expensive decode slots with speculative next-hour imagery.
@@ -1807,6 +1826,14 @@ export class ModelField {
     // as hard rectangular cloud patches when the viewport is moving.
     // An early ECMWF cloud preview remains possible when there is no
     // competing source-backed fallback currently on the screen.
+    if (plan.goals.size === 0 && this.spatialVisible &&
+        (cooldown || spatialRateLimit.remainingMs() > 0)) {
+      this.zoomStartListener?.();
+      const snapshot = this.zoomSnapshot?.overlay;
+      if (snapshot && this.map && this.zoomSnapshotCoversViewport()) {
+        snapshot.addTo(this.map).setOpacity(1);
+      }
+    }
     const preview = !fallbackForHour && !cooldown && plan.goals.size === 0 && requested &&
       !requested.ready && requested.previewReady ? requested : null;
     this.holdingPreviousFrame = plan.holding && plan.anchor !== null && !preview;
@@ -1915,6 +1942,8 @@ export class ModelField {
     this.clearZoomSnapshot();
     if (this.map && this.zoomStartListener) this.map.off("zoomstart", this.zoomStartListener);
     this.zoomStartListener = null;
+    this.retrySpatialMetadata = null;
+    this.metadataRetryAt = Infinity;
     if (this.map && this.moveStartListener) this.map.off("movestart", this.moveStartListener);
     if (this.map && this.moveEndListener) this.map.off("moveend", this.moveEndListener);
     if (this.map && this.moveListener) this.map.off("move", this.moveListener);
