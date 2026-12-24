@@ -4,7 +4,7 @@ import { todayForecast } from "@/weather/todayForecast";
 import { readWidgetTemperature, sharedTemperature, subscribeWidgetTemperature } from "@/weather/widget";
 import { ChevronDown, MapPin, SunMedium, Sunrise, Sunset, Thermometer, Umbrella, Wind, X } from "lucide-react";
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { DetailCards, QiblaCard } from "@/components/weather/SkyCards";
+import { DetailCards, QiblaCard, SunMoonCard } from "@/components/weather/SkyCards";
 import { citySwipeOrder, citySwipeTarget } from "@/weather/citySwipe";
 import { useDeviceCompass } from "@/weather/deviceHeading";
 import { WeatherIcon } from "@/components/weather/WeatherIcon";
@@ -500,6 +500,7 @@ export function HomeScreen({ lang, onOpenPlaces }: { lang: Lang; onOpenPlaces: (
             <QiblaCard lat={compassPlace.lat} lon={compassPlace.lon} reading={reading} lang={lang}
               locating={compassLocating} onLocate={locateCompass} />
           </div>
+          <SunMoonCard bundle={bundle} place={place} lang={lang} now={now} />
           <DetailCards bundle={bundle} place={place} lang={lang} now={now} />
         </>
       ) : loading ? (

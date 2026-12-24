@@ -1,5 +1,5 @@
-import { Droplets, Eye, Gauge, Leaf, RefreshCw, SunMedium, Sunrise, Sunset } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { Droplets, Eye, Gauge, Leaf, MapPin, RefreshCw, SunMedium, Sunrise, Sunset } from "lucide-react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { MoonDisc } from "@/components/weather/SkyBackdrop";
 import { moonRiseSet, moonState, pressureDelta, pressureTrend, sunProgress } from "@/weather/astro";
 import { hasDisplayableCoastalTide, modelTideForecast } from "@/weather/marineTides";
@@ -9,6 +9,7 @@ import { coastalDistanceKm, COASTAL_CITY_MAX_KM } from "@/weather/coastline";
 import { distanceToMeccaKm, qiblaBearing, relativeQiblaDirection } from "@/weather/qibla";
 import type { CompassReading } from "@/weather/deviceHeading";
 import {
+  dayKey,
   formatHour24,
   formatMeters,
   formatNumber,
@@ -22,6 +23,65 @@ import { aqiKey, moonKey, t } from "@/weather/i18n";
 import { useWeather } from "@/weather/store";
 import type { Lang, Place, PressureUnit, WeatherBundle } from "@/weather/types";
 
+export function SunMoonCard({ bundle, place, lang, now }: {
+  bundle: WeatherBundle; place: Place; lang: Lang; now: number;
+}) {
+  const date = dayKey(now, bundle.timezone);
+  const day = bundle.daily.find((entry) => dayKey(entry.t, bundle.timezone) === date);
+  const rise = Number.isFinite(day?.sunrise) ? day?.sunrise : undefined;
+  const set = Number.isFinite(day?.sunset) ? day?.sunset : undefined;
+  const moon = moonState(now);
+  const { lat, lon } = place;
+  const { timezone } = bundle;
+  const lunarDate = day?.t ?? now;
+  const lunar = useMemo(() => moonRiseSet(lat, lon, lunarDate, timezone), [lat, lon, lunarDate, timezone]);
+  return (
+    <div className="mt-3 space-y-3">
+      <article className="wx-card px-3 py-2" aria-label={lang === "ar" ? "الشمس" : "Sun"}>
+        <p className="flex items-center gap-1.5 px-2 text-start text-xs text-muted">
+          <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
+          <span>{placeTitle(place, lang)}</span>
+        </p>
+        <div dir="ltr">
+          {rise !== undefined && set !== undefined && <SunArc progress={sunProgress(now, rise, set)} />}
+          <div className="grid grid-cols-2 px-5 text-center text-fg">
+            <div>
+              <Sunrise className="mx-auto size-4" />
+              <p className="fig mt-0.5">{rise !== undefined ? formatHour24(rise, bundle.timezone) : "—"}</p>
+            </div>
+            <div>
+              <Sunset className="mx-auto size-4" />
+              <p className="fig mt-0.5">{set !== undefined ? formatHour24(set, bundle.timezone) : "—"}</p>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article className="wx-card flex items-center gap-2.5 px-3 py-2" aria-label={lang === "ar" ? "القمر" : "Moon"}>
+        <MoonDisc phase={moon.frac} sizeClass="size-14 shrink-0" shadeId="card" />
+        <div className="min-w-0 flex-1 text-center">
+          <p className="flex flex-wrap items-baseline justify-center gap-x-1.5 text-sm font-semibold leading-snug">
+            <span className="text-fg">{t(lang, moonKey(moon.frac))}</span>
+            <span className="font-bold text-accent">
+              {t(lang, "illum")} {formatPercent(moon.illum * 100, lang)}
+            </span>
+          </p>
+          <p className="mt-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5 text-fg">
+            <span className="inline-flex items-center gap-1">
+              <Sunrise className="size-3.5 shrink-0" />
+              <span className="fig" title={lunar.rise == null ? (lang === "ar" ? "لا يوجد شروق محسوب ضمن اليوم المحلي" : "No computed rise on this local date") : undefined}>{lunar.rise != null ? formatHour24(lunar.rise, bundle.timezone) : "—:—"}</span>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <Sunset className="size-3.5 shrink-0" />
+              <span className="fig" title={lunar.set == null ? (lang === "ar" ? "لا يوجد غروب محسوب ضمن اليوم المحلي" : "No computed set on this local date") : undefined}>{lunar.set != null ? formatHour24(lunar.set, bundle.timezone) : "—:—"}</span>
+            </span>
+          </p>
+        </div>
+      </article>
+    </div>
+  );
+}
+
 export function DetailCards({
   bundle,
   place,
@@ -33,15 +93,10 @@ export function DetailCards({
   lang: Lang;
   now: number;
 }) {
-  const day = bundle.daily[0];
-  const rise = day?.sunrise ?? now;
-  const set = day?.sunset ?? now;
   const hour = nearestHour(bundle, now);
   const uv = hour?.uv ?? 0;
   const aqi = bundle.air?.aqi ?? null;
   const dust = bundle.air?.dust ?? null;
-  const moon = moonState(now);
-  const lunar = moonRiseSet(place.lat, place.lon, now, bundle.timezone);
   const past = pressureHoursAgo(bundle, now, 3);
   const trend = pressureTrend(pressureDelta(bundle.current.pressure, past));
   // The global PyFES path is independent of the marine API. A coastal city
@@ -83,42 +138,6 @@ export function DetailCards({
           hint={aqi == null ? undefined : t(lang, aqiKey(aqi))}
           accentValue
         />
-      </article>
-
-      <article className="wx-card px-3 py-2" dir="ltr">
-        <SunArc progress={sunProgress(now, rise, set)} />
-        <div className="grid grid-cols-2 px-5 text-center text-fg">
-          <div>
-            <Sunrise className="mx-auto size-4" />
-            <p className="fig mt-0.5">{formatHour24(rise, bundle.timezone)}</p>
-          </div>
-          <div>
-            <Sunset className="mx-auto size-4" />
-            <p className="fig mt-0.5">{formatHour24(set, bundle.timezone)}</p>
-          </div>
-        </div>
-      </article>
-
-      <article className="wx-card flex items-center gap-2.5 px-3 py-2">
-        <MoonDisc phase={moon.frac} sizeClass="size-14 shrink-0" shadeId="card" />
-        <div className="min-w-0 flex-1 text-start">
-          <p className="flex flex-wrap items-baseline gap-x-1.5 text-sm font-semibold leading-snug">
-            <span className="text-fg">{t(lang, moonKey(moon.frac))}</span>
-            <span className="font-bold text-accent">
-              {t(lang, "illum")} {formatPercent(moon.illum * 100, lang)}
-            </span>
-          </p>
-          <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-fg">
-            <span className="inline-flex items-center gap-1">
-              <Sunrise className="size-3.5 shrink-0" />
-              <span className="fig" title={lunar.rise == null ? (lang === "ar" ? "لا يوجد شروق محسوب ضمن اليوم المحلي" : "No computed rise on this local date") : undefined}>{lunar.rise != null ? formatHour24(lunar.rise, bundle.timezone) : "—:—"}</span>
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <Sunset className="size-3.5 shrink-0" />
-              <span className="fig" title={lunar.set == null ? (lang === "ar" ? "لا يوجد غروب محسوب ضمن اليوم المحلي" : "No computed set on this local date") : undefined}>{lunar.set != null ? formatHour24(lunar.set, bundle.timezone) : "—:—"}</span>
-            </span>
-          </p>
-        </div>
       </article>
 
       <div className="grid grid-cols-2 gap-3">
@@ -304,13 +323,13 @@ function SunArc({ progress }: { progress: number }) {
   const qx = u * x0 + p * cX;
   const qy = u * y0 + p * cY;
   return (
-    <svg viewBox="0 0 320 62" className="sun-arc h-10 w-full">
+    <svg viewBox="0 0 320 68" className="sun-arc h-12 w-full">
       <path d={`M ${x0} ${y0} Q ${cX} ${cY} ${x1} ${y1}`} fill="none" stroke="currentColor" strokeOpacity="0.28" strokeWidth="2.6" strokeLinecap="round" />
       {p > 0.02 ? (
         <path d={`M ${x0} ${y0} Q ${qx.toFixed(1)} ${qy.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`} fill="none" stroke="#f0b429" strokeWidth="3.2" strokeLinecap="round" />
       ) : null}
-      <circle cx={x} cy={y} r="13" fill="#ffd15a" opacity="0.5" />
-      <circle cx={x} cy={y} r="6.5" fill="#ffe7a4" stroke="#f0a020" strokeWidth="1.1" />
+      <circle cx={x} cy={y} r="16" fill="#ffd15a" opacity="0.5" />
+      <circle cx={x} cy={y} r="10" fill="#ffe7a4" stroke="#f0a020" strokeWidth="1.1" />
     </svg>
   );
 }
