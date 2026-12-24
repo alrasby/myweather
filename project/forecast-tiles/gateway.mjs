@@ -77,7 +77,7 @@ maxCacheBytes=384*1024*1024,maxCacheEntries=30000,now=()=>Date.now()}){
   }).finally(()=>inflight.delete(relative));
   inflight.set(relative,task);return task;
  }
- const handle=async(req,res,cachedOnly=false)=>{
+ const handle=async(req,res,cachedOnly=false,publishedRuns)=>{
   const send=(status,body,type='application/json',cache='no-store')=>{
    res.writeHead(status,{'Content-Type':type,'Cache-Control':cache,'Access-Control-Allow-Origin':'*','Cross-Origin-Resource-Policy':'cross-origin','X-Content-Type-Options':'nosniff'});
    res.end(body);
@@ -90,11 +90,18 @@ maxCacheBytes=384*1024*1024,maxCacheEntries=30000,now=()=>Date.now()}){
    if(path==='/v1/manifest.json')return send(200,JSON.stringify(await catalog()));
    const match=/^\/v1\/tiles\/([0-9]{8}T[0-9]{4}Z)\/(\d{1,3})\/(cloud_cover|precipitation|snowfall_water_equivalent)\/(\d{1,2})\/(\d{1,4})\/(\d{1,4})\.png$/.exec(path);
    if(!match)return send(404,JSON.stringify({error:'not-found'}));
-   const m=await catalog();
    const r={runId:match[1],timeIndex:Number(match[2]),layer:match[3],z:Number(match[4]),x:Number(match[5]),y:Number(match[6])};
-   prune();
-   const older=retired.get(r.runId);
-   const selected=validTile(m,r)?m:(older&&now()<older.expires&&validTile(older.manifest,r)?older.manifest:null);
+   let selected;
+   if(cachedOnly&&publishedRuns){
+    // Immutable published coordinates remain usable even if the upstream
+    // latest-run catalog is temporarily unreachable.
+    selected=publishedRuns.find(run=>validTile(run,r));
+   }else{
+    const m=await catalog();
+    prune();
+    const older=retired.get(r.runId);
+    selected=validTile(m,r)?m:(older&&now()<older.expires&&validTile(older.manifest,r)?older.manifest:null);
+   }
    if(!selected)return send(404,JSON.stringify({error:'tile-run-unavailable'}));
    return send(200,await getTile(selected,r,cachedOnly),'image/png','public, max-age=31536000, immutable');
   }catch(e){
@@ -105,5 +112,5 @@ maxCacheBytes=384*1024*1024,maxCacheEntries=30000,now=()=>Date.now()}){
   }
  };
  const server=createServer((req,res)=>handle(req,res));
- return {server,catalog,stats,servePrewarmed:(req,res)=>handle(req,res,true)};
+ return {server,catalog,stats,servePrewarmed:(req,res,publishedRuns)=>handle(req,res,true,publishedRuns)};
 }

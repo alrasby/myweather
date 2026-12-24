@@ -176,3 +176,32 @@ test('HTTPS-facing handler serves prewarmed tiles and cannot start rendering', a
   await rm(cacheDir,{recursive:true,force:true});
  }
 });
+
+test('published prewarmed PNGs remain available when the upstream catalog fails', async () => {
+ const {createServer}=await import('node:http');
+ const cacheDir=await mkdtemp(join(tmpdir(),'mw-published-offline-'));
+ let upstreamAvailable=true, renders=0, catalogReads=0;
+ const api=createTileGateway({cacheDir,fetchMetadata:async()=>{
+  catalogReads++;
+  if(!upstreamAvailable)throw Error('upstream 503');
+  return meta;
+ },renderTile:async()=>{renders++;return png;}});
+ const published=await api.catalog();
+ const outside=createServer((req,res)=>api.servePrewarmed(req,res,[published]));
+ const start=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolve('http://127.0.0.1:'+server.address().port)));
+ try {
+  const [internal,external]=await Promise.all([start(api.server),start(outside)]);
+  const path='/v1/tiles/'+tilePath(published,r);
+  assert.equal((await fetch(internal+path)).status,200);
+  const readsBeforeOutage=catalogReads;
+  upstreamAvailable=false;
+  const response=await fetch(external+path);
+  assert.equal(response.status,200);
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()),png);
+  assert.equal(catalogReads,readsBeforeOutage);
+  assert.equal(renders,1);
+ } finally {
+  await Promise.all([api.server,outside].map(server=>new Promise(resolve=>server.close(resolve))));
+  await rm(cacheDir,{recursive:true,force:true});
+ }
+});

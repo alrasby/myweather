@@ -40,7 +40,11 @@ if (first < 0 || hours.length !== 3 ||
     hours.some((time, index) => index > 0 && Date.parse(time) - Date.parse(hours[index - 1]) !== 3_600_000)) {
   throw new Error("The pilot requires three consecutive available ECMWF hours");
 }
-const tiles = [3, 6].flatMap(viewportTiles);
+const zooms = (process.env.TILE_PILOT_ZOOMS ?? "3,4,5,6").split(",").map(Number);
+if (zooms.some(zoom => !Number.isInteger(zoom) || zoom < 3 || zoom > 6)) {
+  throw new Error("Invalid pilot warm zoom");
+}
+const tiles = [...new Set(zooms)].flatMap(viewportTiles);
 for (const [offset, validTime] of hours.entries()) {
   const began = performance.now();
   let bytes = 0;

@@ -130,7 +130,12 @@ without starting Chromium. The renderer HTML and internal health metrics
 remain on the loopback listener.
 
 On the same host run `node forecast-tiles/prewarmPilot.mjs` with the
-renderer’s `TILE_PORT` to prepare three consecutive hours at zoom 3 and 6
+renderer’s `TILE_PORT` to prepare three consecutive hours at zoom 3 through 6
 around Muscat. It verifies every PNG before reporting an hour complete.
+With `TILE_PILOT_WARM=1`, the cache-only listener publishes the complete zoom-3
+tier first, then advertises zooms through 6 only after those tiles are ready
+for the same run and hours. A newly opened pilot session reads the latest
+published tier. Published PNGs are served directly from disk even if the
+upstream catalog becomes unreachable.
 Repeat for the rolling forecast window while the pilot is in use. An
 explicit test time can be selected with `TILE_PILOT_START_UTC`.

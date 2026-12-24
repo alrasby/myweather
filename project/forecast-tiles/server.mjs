@@ -48,20 +48,31 @@ const server=createServer(async(req,res)=>{
  }catch{res.writeHead(404);res.end();}
 });
 const autoWarm=process.env.TILE_PILOT_WARM==='1';
-let warming=null, warmTimer=null, published=null, stopping=false;
+let warming=null, warmTimer=null, published=null, previousPublished=null, stopping=false;
 async function warm(){
  if(stopping||warming)return;
  try{
   const manifest=await gateway.catalog();
   if(stopping)return;
-  warming=spawn(process.execPath,[resolve(import.meta.dirname,'prewarmPilot.mjs')],{
-   stdio:'inherit',env:{...process.env,TILE_PORT:String(port),TILE_PILOT_RUN_ID:manifest.runId},
-  });
-  const ok=await new Promise(done=>{
-   warming.once('error',()=>done(false));
-   warming.once('exit',code=>done(code===0));
-  });
-  if(ok&&!stopping)published=manifest;
+  const startTime = new Date().toISOString();
+  for(const [zooms,maxNativeZoom] of [["3",3],["4,5,6",6]]){
+   if(stopping)break;
+   warming=spawn(process.execPath,[resolve(import.meta.dirname,'prewarmPilot.mjs')],{
+    stdio:'inherit',env:{...process.env,TILE_PORT:String(port),TILE_PILOT_RUN_ID:manifest.runId,
+     TILE_PILOT_START_UTC:startTime,TILE_PILOT_ZOOMS:zooms},
+   });
+   const ok=await new Promise(done=>{
+    warming.once('error',()=>done(false));
+    warming.once('exit',code=>done(code===0));
+   });
+   if(!ok||stopping)break;
+   // Publish the complete lightweight tier before spending time on detail.
+   // Do not demote an already published detailed manifest for the same run.
+   if(published?.runId!==manifest.runId||published.maxNativeZoom<maxNativeZoom){
+    if(published&&published.runId!==manifest.runId)previousPublished=published;
+    published={...manifest,maxNativeZoom};
+   }
+  }
  }catch(error){console.warn('Pilot prewarm failed',error.message);}
  finally{
   warming=null;
@@ -82,7 +93,7 @@ const publicServer=publicPort===null?null:createServer((req,res)=>{
   res.end(JSON.stringify(published??{error:'pilot-warming'}));
   return;
  }
- gateway.servePrewarmed(req,res);
+ gateway.servePrewarmed(req,res,autoWarm?[published,previousPublished].filter(Boolean):undefined);
 });
 publicServer?.listen(publicPort,'0.0.0.0',()=>console.info('Ready-tile cache-only listener on '+publicPort));
 async function stop(){
