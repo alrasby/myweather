@@ -50,6 +50,7 @@ export class ReadyTileClient{
  private fadeTimer:ReturnType<typeof setTimeout>|null=null;
  private destroyed=false;
  private failedUntil=0;
+ private failedTargetAt:number|null=null;
  private readonly intelligence=new TinyTileDemandModel();
  private previous: {x:number;y:number;z:number;hour:number;signals:TileSignals}|null=null;
  get intelligenceSamples():number{return this.intelligence.observations;}
@@ -70,6 +71,7 @@ export class ReadyTileClient{
   this.base=readyTilesBase(base);this.manifest=parseReadyManifest(manifest);
  }
  get displayedTime():string|null{return this.current&&!this.current.coverageLost?this.manifest.validTimes[this.current.hour]??null:null;}
+ get retainingFrame():boolean{return this.failedTargetAt!==null&&this.displayedTime!==null;}
  get displayedHour():number|null{return this.current&&!this.current.coverageLost?this.current.hour:null;}
  isReady(hour:number):boolean{
   return !!(this.current?.hour===hour&&!this.current.coverageLost)||
@@ -130,6 +132,7 @@ export class ReadyTileClient{
    // A new viewport can fail AFTER the previously complete layer was shown.
    // Do not retain invalid ECMWF tiles or overlay them on a different fallback.
    if(this.current===frame){
+    if(this.coversViewport(frame))return;
     this.failedUntil=Date.now()+12000;
     if(this.fadeTimer)clearTimeout(this.fadeTimer);this.fadeTimer=null;
     if(this.oldTimer)clearTimeout(this.oldTimer);this.oldTimer=null;
@@ -139,15 +142,19 @@ export class ReadyTileClient{
    if(this.incoming!==frame)return;
    frame.failed=true;this.failedUntil=Date.now()+12000;
    this.disposeFrame(frame);this.incoming=null;
-   // The viewport/hour may be outside the warmed catalog. Repeatedly
-   // waiting on a cache-only 404 would stall on the previous complete hour.
+   // Keep a geographically verified last frame across a transient failure.
+   // Permanent cache misses still fall back after a bounded retry window.
+   if(this.current&&!this.current.coverageLost&&this.coversViewport(this.current)){
+    this.failedTargetAt??=Date.now();
+    if(Date.now()-this.failedTargetAt<60000)return;
+   }
    this.onMiss();
   };
   const complete=()=>{
    if(this.destroyed||this.incoming!==frame||frame.failed||!frame.loaded.every(Boolean)||
       frame.counts.some(x=>x===0)||!this.coversViewport(frame))return;
    if(frame.timer)clearTimeout(frame.timer);frame.timer=null;
-   const old=this.current;this.current=frame;this.incoming=null;
+   const old=this.current;this.current=frame;this.incoming=null;this.failedTargetAt=null;
    // Only adjacent hours from the same pinned forecast run may blend.
    // GPU fades both complete authentic frames; no pixel generation or optical flow.
    const reduceMotion=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;

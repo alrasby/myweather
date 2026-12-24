@@ -164,7 +164,7 @@ export class ReadyTileModel extends ModelField {
   if(this.client.isReady(hour))return true;
   // Proactively mount the target hour while playback waits at its boundary.
   this.client.show(hour);
-  return this.sourceFallbackPilot;
+  return !this.client.retainingFrame&&this.sourceFallbackPilot;
  }
  setPlaybackActive(active:boolean){
   this.playbackPilot=active;
@@ -186,7 +186,7 @@ export class ReadyTileModel extends ModelField {
   const validTime=this.mode==="ready"&&this.visiblePilot&&this.livePilot
    ? this.client?.displayedTime??null : null;
   const sourceTime=validTime?Date.parse(validTime):NaN;
-  return mapForecastClock(timelineMs,Number.isFinite(sourceTime)?[sourceTime]:[]);
+  return mapForecastClock(timelineMs,Number.isFinite(sourceTime)?[sourceTime]:[],this.client?.retainingFrame===true);
  }
  diagnostics():WeatherModelDiagnostics{
   if(this.mode==="legacy")return {...super.diagnostics(),backend:"om-on-device",

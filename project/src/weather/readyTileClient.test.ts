@@ -67,7 +67,8 @@ test('complete three-layer source frame publishes atomically and switches UTC ho
   assert.deepEqual(published,[manifest.validTimes[0],manifest.validTimes[1]]);
  }finally{client.destroy();assert.equal(map.layers.size,0);}
 });
-test('failed or obsolete frame never publishes invented or partial weather',()=>{
+test('failed next frame retains its certified predecessor and retries after cooldown',t=>{
+ t.mock.timers.enable({apis:['Date'],now:100000});
  const {L,published,client,images}=make();
  try{
   client.show(0);loaded(L.tiles.slice(0,3));
@@ -77,7 +78,15 @@ test('failed or obsolete frame never publishes invented or partial weather',()=>
   const before=images.length;client.prefetch(0,1,0,true,false);
   assert.equal(images.length,before,"repeat viewport must reuse already started real tile fetches");
   client.prefetch(0,1,0,true,true);assert.equal(client.displayedHour,0);
-  assert.deepEqual(published,[manifest.validTimes[0],'missing']);
+  assert.deepEqual(published,[manifest.validTimes[0]]);
+  assert.equal(client.retainingFrame,true);
+  client.show(1);
+  assert.equal(L.tiles.length,6);
+  t.mock.timers.tick(12000);
+  client.show(1);
+  loaded(L.tiles.slice(6,9));
+  assert.equal(client.displayedHour,1);
+  assert.equal(client.retainingFrame,false);
  }finally{client.destroy();}
 });
 
@@ -85,6 +94,9 @@ test('a later current-viewport tile error removes stale ECMWF imagery and enters
  const {L,map,published,client}=make();
  try{
   client.show(0);loaded(L.tiles.slice(0,3));
+  L.tiles[0]!.fire('tileerror');
+  assert.equal(client.displayedHour,0,'an offscreen error cannot discard verified visible coverage');
+  map.setPixelBounds(256,512);
   L.tiles[0]!.fire('tileerror');
   assert.equal(client.displayedTime,null);
   assert.equal(map.layers.size,0);
