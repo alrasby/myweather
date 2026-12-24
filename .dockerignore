@@ -1,4 +1,12 @@
 **
 !project/
-!project/tide_service/
-!project/tide_service/**
+!project/package.json
+!project/package-lock.json
+!project/vendor/
+!project/vendor/**
+!project/forecast-tiles/
+!project/forecast-tiles/**
+project/forecast-tiles/dist/
+!project/src/
+!project/src/weather/
+!project/src/weather/ecmwfRasterPalette.ts
