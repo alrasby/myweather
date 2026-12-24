@@ -1,8 +1,9 @@
+import { SpatialOverview } from "./spatialOverview";
 import { CLOUD, RAIN, SNOW } from "./ecmwfRasterPalette";
 import type { ImageOverlay, Map as LeafletMap } from "leaflet";
 import { spatialFrameReadyDuringRefresh, spatialCloudPreviewReady, modelVariablesReady, canVisuallyHoldSpatialTiles, SPATIAL_LAYER_COUNT } from "@/weather/modelTileReadiness";
 import {mapForecastClock,type MapForecastClock} from "@/weather/mapForecastClock";
-import { selectSpatialFramePlan, spatialStackKey } from "@/weather/modelFrameTimeline";
+import { bracketForecastTime, selectSpatialFramePlan, spatialStackKey } from "@/weather/modelFrameTimeline";
 import { chooseWeatherSource } from "@/weather/modelSourceSwitch";
 import { planSpatialRequests, canAdvanceSpatialTime, significantSpatialMove } from "@/weather/modelFrameQueue";
 import { SpatialTileReveal, canStageSpatialRefresh, canHoldCertifiedSpatialViewport, softenSpatialTileArrival, shouldPolishSpatialArrival, type SpatialTileNode, type SpatialRasterView } from "@/weather/spatialTileReveal";
@@ -548,6 +549,8 @@ export class ModelField {
   private zoomSnapshot: { overlay: ImageOverlay; time: number; timer: number; visibleSince: number | null } | null = null;
   private retrySpatialMetadata: (() => void) | null = null;
   private metadataRetryAt = Infinity;
+  private overview: SpatialOverview | null = null;
+  private overviewTime = Number.NaN;
   private zoomStartListener: (() => void) | null = null;
 
   private lastZoomTransition: WeatherModelDiagnostics["lastZoomTransition"] = null;
@@ -902,6 +905,12 @@ export class ModelField {
     this.protocolSettings = modelSettings();
     this.protocolSettings.maxStatesWithData =
       this.compactSpatialTiles && this.spatialBudget.rasterSize <= 512 ? 4 : 6;
+    this.overview?.clear();
+    const overviewPane = map.getPane("wx-overview") ?? map.createPane("wx-overview");
+    overviewPane.style.zIndex = "243";
+    overviewPane.style.pointerEvents = "none";
+    this.overview = new SpatialOverview(map, L as typeof import("leaflet"),
+      this.protocolSettings, () => this.applyOpacity());
     this.adapter.addProtocol("om", this.viewportRenderer?.handler ?? omProtocol, this.protocolSettings);
     this.lastError = null;
     this.pinnedRun = null;
@@ -954,7 +963,11 @@ export class ModelField {
    * The separate Open-Meteo regional fallback does not need to fetch while
    * this is true; the already loaded fallback grid remains intact. */
   isSpatialVisible(): boolean {
-    return this.visible && this.spatialBudget.allow && this.spatialVisible;
+    return this.visible && this.spatialBudget.allow && (this.spatialVisible || this.hasOverviewCoverage());
+  }
+
+  hasOverviewCoverage(): boolean {
+    return !!this.overview?.visible && this.overview.coversView();
   }
 
   private currentSpatialBudget(): SpatialViewportDecision {
@@ -1003,6 +1016,7 @@ export class ModelField {
    * Never freeze playback permanently when the upstream request is in cooldown. */
   canAdvanceTo(ms: number): boolean {
     if (!this.visible || !this.times.length || !this.spatialBudget.allow) return true;
+    if (this.hasOverviewCoverage()) return this.overview?.canPaint(ms) === true;
     const { i, f } = this.bracket(ms);
     if (this.viewportMoving || Date.now() < this.viewportSettleUntil) {
       // During a gesture, only already-rendered ECMWF pixels can move the
@@ -1066,6 +1080,7 @@ export class ModelField {
    * held/stale ECMWF raster must not be labelled as a different forecast hour.
    * Normal temporal blending, wind, temperature, and fallback are untouched. */
   getMapClock(timelineMs:number):MapForecastClock {
+    if (this.hasOverviewCoverage()) return mapForecastClock(timelineMs, this.overview?.visibleTimes() ?? []);
     if (this.visible && !this.spatialVisible && this.zoomSnapshot && this.hasZoomSnapshot()) {
       return mapForecastClock(timelineMs, [this.zoomSnapshot.time], true);
     }
@@ -1200,6 +1215,7 @@ export class ModelField {
     this.idlePrimeBase = null;
     if (on && !this.spatialBudget.allow) this.onMiss?.();
     if (!on) {
+      this.overview?.clear();
       currentSpatialReadFile = null;
       this.clearZoomSnapshot();
       this.seq += 1;
@@ -1239,6 +1255,13 @@ export class ModelField {
       const hourChanged = i !== this.base;
       this.base = i;
       this.blend = f;
+      this.overviewTime = ms;
+      if (allowIdlePlaybackPrime && this.pinnedRun && this.diagnosticMode === "all") {
+        // Cache hits may paint immediately. A cold overview fetch waits for
+        // detailed coverage so it cannot delay the first complete frame.
+        const primeNetwork = this.spatialVisible && !this.viewportMoving && spatialRateLimit.remainingMs() === 0;
+        this.overview?.prime(ms, this.pinnedRun, primeNetwork);
+      }
       // The animation blend continues at 20Hz, but planning/canceling work
       // cannot become a hot loop while tiles decode or the slider is held.
       // Poll every 500ms so the bounded viewport priority deadline and
@@ -1253,17 +1276,7 @@ export class ModelField {
 
   /** الساعتان المحيطان بالزمن، ليمزج بينهما بدل القفزة. */
   private bracket(ms: number): { i: number; f: number } {
-    const times = this.times;
-    const n = times.length;
-    if (n <= 1 || ms <= (times[0] ?? 0)) return { i: 0, f: 0 };
-    const last = n - 1;
-    if (ms >= (times[last] ?? 0)) return { i: last, f: 0 };
-    let i = 0;
-    while (i < last - 1 && ms >= (times[i + 1] ?? 0)) i += 1;
-    const a = times[i] ?? ms;
-    const b = times[i + 1] ?? a + 1;
-    const t = Math.min(1, Math.max(0, (ms - a) / Math.max(1, b - a)));
-    return { i, f: t * t * (3 - 2 * t) };
+    return bracketForecastTime(this.times, ms);
   }
 
   private pump() {
@@ -1800,7 +1813,11 @@ export class ModelField {
 
   /** الساعة الأقدم تخفت بينما الساعة الأحدث تظهر، فتنساب الكتل بدل القفزة. */
   private applyOpacity() {
-    if (!this.spatialBudget.allow) return;
+    if (!this.spatialBudget.allow) {
+      this.overview?.paint(this.overviewTime, false);
+      return;
+    }
+    const previousOverview = this.overview?.visible === true;
     const readySteps = new Set<number>();
     for (const [step, frame] of this.frames) if (frame.ready) readySteps.add(step);
     const cooldown = (this.failedUntil.get(this.base) ?? 0) > Date.now();
@@ -1809,8 +1826,12 @@ export class ModelField {
     // A real Open-Meteo fallback and ECMWF are separate forecast products.
     // Do not cross-fade their coarse/fine raster imagery: the overlap is seen
     // as rectangular cloud/rain patches during fast pans and time playback.
-    const { fallback: fallbackForHour } =
-      chooseWeatherSource(readySteps.has(this.base), this.sourceBackedFallback, this.fallbackForMissingHour);
+    const baseFrame = this.frames.get(this.base);
+    const detailReady = baseFrame?.ready && !baseFrame.viewportHeld;
+    const showOverview = this.overview?.paint(this.overviewTime, this.visible && this.allowIdlePlaybackPrime &&
+      this.diagnosticMode === "all" && !detailReady && !this.hasZoomSnapshot()) === true;
+    const fallbackForHour = showOverview ||
+      chooseWeatherSource(readySteps.has(this.base), this.sourceBackedFallback, this.fallbackForMissingHour).fallback;
     this.fallbackForMissingHour = fallbackForHour;
     const plan = fallbackForHour
       ? { goals: new Map<number, number>(), anchor: null, holding: false }
@@ -1918,8 +1939,11 @@ export class ModelField {
         this.clearZoomSnapshot("replacement-ready");
         this.onLive?.();
       }
-      else this.onMiss?.();
+      else if (!showOverview) this.onMiss?.();
     }
+    if (showOverview && !previousOverview) this.onLive?.();
+    if (!showOverview && previousOverview && !nextVisible) this.onMiss?.();
+    if (showOverview !== previousOverview) this.onClockFrameChanged?.();
     // The source may finish a new hourly raster between throttled 180ms
     // React/DOM clock paints (or after playback stops). Notify exactly on
     // a change in dominant, source-backed hour, never on every 20Hz blend.
@@ -1939,6 +1963,8 @@ export class ModelField {
    * React StrictMode can re-attach the same instance after effect cleanup.
    */
   dispose() {
+    this.overview?.clear();
+    this.overview = null;
     currentSpatialReadFile = null;
     this.metadataAbort?.abort();
     this.metadataAbort = null;

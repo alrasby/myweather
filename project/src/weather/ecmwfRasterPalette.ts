@@ -1,3 +1,5 @@
+import type { RenderableColorScale } from "@openmeteo/weather-map-layer";
+
 // Opacity ramps soften the low-intensity edge; thresholds, colours,
 // spatial sampling and tile scheduling continue to use the same path.
 export const RAIN = {
@@ -14,7 +16,7 @@ export const RAIN = {
     [224, 58, 26, 0.96],
     [132, 34, 176, 0.97],
   ],
-};
+} satisfies RenderableColorScale;
 
 export const SNOW = {
   type: "breakpoint" as const,
@@ -26,7 +28,7 @@ export const SNOW = {
     [226, 243, 255, 0.86],
     [249, 253, 255, 0.95],
   ],
-};
+} satisfies RenderableColorScale;
 
 export const CLOUD = {
   type: "breakpoint" as const,
@@ -42,4 +44,4 @@ export const CLOUD = {
     [244, 249, 255, 0.48],
     [244, 249, 255, 0.60],
   ],
-};
+} satisfies RenderableColorScale;

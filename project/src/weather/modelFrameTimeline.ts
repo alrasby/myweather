@@ -53,3 +53,16 @@ export function selectSpatialFramePlan(
 export function spatialStackKey(goals: ReadonlyMap<number, number>): string {
   return [...goals.keys()].join("|");
 }
+
+export function bracketForecastTime(times: readonly number[], ms: number): { i: number; f: number } {
+  const n = times.length;
+  if (n <= 1 || ms <= (times[0] ?? 0)) return { i: 0, f: 0 };
+  const last = n - 1;
+  if (ms >= (times[last] ?? 0)) return { i: last, f: 0 };
+  let i = 0;
+  while (i < last - 1 && ms >= (times[i + 1] ?? 0)) i += 1;
+  const a = times[i] ?? ms;
+  const b = times[i + 1] ?? a + 1;
+  const t = Math.min(1, Math.max(0, (ms - a) / Math.max(1, b - a)));
+  return { i, f: t * t * (3 - 2 * t) };
+}

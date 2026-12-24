@@ -634,7 +634,7 @@ export function MapScreen({ lang, active }: { lang: Lang; active: boolean }) {
             rainFallbackSuspendRef.current?.();
           };
           modelRef.current.onMiss = () => {
-            if (modelRef.current?.hasZoomSnapshot()) {
+            if (modelRef.current?.hasZoomSnapshot() || modelRef.current?.hasOverviewCoverage()) {
               engine.setModelCover(true);
               return;
             }
