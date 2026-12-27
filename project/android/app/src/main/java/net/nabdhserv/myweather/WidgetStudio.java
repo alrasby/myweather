@@ -24,6 +24,18 @@ final class WidgetStudio {
     static final String[] DESIGNS = {"classic", "horizon", "timeline", "ring", "glass", "weekly",
         "detail", "mini", "dual", "live", "week_ranges", "calendar", "detail_ranges"};
 
+    static final String[] GALLERY_DESIGNS = {"classic", "horizon", "timeline", "weekly", "detail", "dual"};
+    private static final int[] GALLERY_TITLES = {R.string.widget_family_classic, R.string.widget_family_now,
+        R.string.widget_family_hours, R.string.widget_family_week, R.string.widget_family_detail, R.string.widget_family_two};
+
+    static String designTitle(Context context, String design) {
+        int family = java.util.Arrays.asList(GALLERY_DESIGNS).indexOf(design);
+        if (family >= 0) return context.getString(GALLERY_TITLES[family]);
+        int legacy = java.util.Arrays.asList(DESIGNS).indexOf(design);
+        String[] names = context.getResources().getStringArray(R.array.widget_studio_designs);
+        return legacy >= 0 ? names[legacy] : context.getString(R.string.widget_config_title);
+    }
+
     static int recommendedSize(String design) {
         return switch (design) {
             case "ring", "mini" -> 0;
@@ -73,11 +85,24 @@ final class WidgetStudio {
         var studio = new WidgetStudioRows(context, content, prefs, root, data, dark, a.font(), width, height);
         switch (design) {
             case "mini" -> studio.current(false);
-            case "horizon" -> { studio.current(true); if (height >= 132) studio.hours(); }
-            case "timeline" -> studio.hours();
+            case "horizon" -> {
+                studio.current(width >= 205 && height >= 58);
+                if (height >= 132) studio.hours();
+            }
+            case "timeline" -> {
+                if (height >= 145) studio.current(false);
+                studio.hours();
+            }
             case "ring" -> studio.ring(a.metric());
-            case "weekly" -> studio.week();
-            case "detail" -> { studio.current(true); if (height >= 120) studio.details(); }
+            case "weekly" -> {
+                if (height >= 145) studio.current(false);
+                studio.week();
+            }
+            case "detail" -> {
+                studio.current(width >= 205 && height >= 58);
+                if (height >= 128 && width >= 180) studio.details();
+                else if (height >= 128) studio.hours();
+            }
             case "dual" -> studio.dual(a.secondCity());
             case "week_ranges" -> studio.rangeForecast(false);
             case "calendar" -> { studio.week(); if (height >= 150) studio.details(); }
@@ -175,7 +200,7 @@ final class WidgetStudio {
             var row = row();
             int count = 0;
             String today = today();
-            for (int i = 0; days != null && i < days.length() && count < Math.max(2, Math.min(7,(width - 20) / 54)); i++) {
+            for (int i = 0; days != null && i < days.length() && count < Math.max(1, Math.min(6, (width - 20) / Math.max(46, Math.round(scale * 58)))); i++) {
                 JSONObject d = days.optJSONObject(i);
                 if (d == null || d.optString("dateKey").compareTo(today) < 0) continue;
                 String day = (today.equals(d.optString("dateKey")) ? "• " : "")
@@ -245,17 +270,52 @@ final class WidgetStudio {
         }
 
         void dual(String second) {
-            var row = row();
-            var first = cityTile(data, false);
-            row.addView(R.id.studio_row, first);
-            if (data.has("timezone")) {
-                text(first, R.id.studio_note, data.optString("condition") + " · " + cityClock(data), secondary, 11);
+            JSONObject other = WeatherWidget.pickCity(root, second);
+            // A missing selection must never be presented as a second copy of the primary city.
+            if (second.trim().isEmpty() || (other == root && !second.equals(root.optString("id")))) {
+                other = new JSONObject();
             }
-            JSONObject other = second.trim().isEmpty() ? new JSONObject() : WeatherWidget.pickCity(root, second);
-            var tile = cityTile(other, false);
-            text(tile, R.id.studio_note, other.has("timezone") ? other.optString("condition") + " · " + cityClock(other) : "", secondary, 11);
-            row.addView(R.id.studio_row, tile);
-            add(row);
+            if (width < 112 && height < 126) {
+                add(dualLine(data, false));
+                add(dualLine(other, true));
+                return;
+            }
+            boolean showIcon = width < 112 || (width >= 180 && height >= 58);
+            boolean showTime = height >= 64 && (width < 112 || width >= 245);
+            var firstRow = row();
+            firstRow.addView(R.id.studio_row, dualTile(data, false, showIcon, showTime));
+            var secondTile = dualTile(other, true, showIcon, showTime);
+            if (width < 112) {
+                add(firstRow);
+                var secondRow = row();
+                secondRow.addView(R.id.studio_row, secondTile);
+                add(secondRow);
+            } else {
+                firstRow.addView(R.id.studio_row, secondTile);
+                add(firstRow);
+            }
+        }
+
+        String dualName(JSONObject city, boolean second) {
+            return city.optString("city", context.getString(second ? R.string.widget_studio_second : R.string.app_name));
+        }
+
+        String dualTemperature(JSONObject city) {
+            return city.length() == 0 ? "—" : WidgetTemperatureJob.temperature(
+                WidgetTemperatureJob.effective(prefs, city), city, root.optString("unit", "c"), root.optString("locale", "en"));
+        }
+
+        RemoteViews dualLine(JSONObject city, boolean second) {
+            var line = new RemoteViews(context.getPackageName(), R.layout.widget_studio_city_line);
+            text(line, R.id.studio_label, dualName(city, second), secondary, 9);
+            text(line, R.id.studio_value, dualTemperature(city), color, 12);
+            return line;
+        }
+
+        RemoteViews dualTile(JSONObject city, boolean second, boolean showIcon, boolean showTime) {
+            return tile(dualName(city, second), dualTemperature(city),
+                showTime && city.has("timezone") ? cityClock(city) : "",
+                showIcon ? city.optString("icon") : "", height < 70 ? 16 : 23);
         }
 
         void details() {

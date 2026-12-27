@@ -1,0 +1,10 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="0dp"
+    android:layout_weight="1" android:gravity="center_vertical" android:orientation="horizontal">
+    <TextView android:id="@+id/studio_label" android:layout_width="0dp"
+        android:layout_height="wrap_content" android:layout_weight="1"
+        android:ellipsize="end" android:maxLines="1" android:includeFontPadding="false"/>
+    <TextView android:id="@+id/studio_value" android:layout_width="wrap_content"
+        android:layout_height="wrap_content" android:layout_marginStart="3dp"
+        android:maxLines="1" android:textStyle="bold" android:includeFontPadding="false"/>
+</LinearLayout>

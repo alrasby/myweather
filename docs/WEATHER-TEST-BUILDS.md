@@ -136,3 +136,17 @@ using matched inputs, with no claim of absolute device frame rate or
 higher-resolution meteorological data. Live network and physical-phone
 performance remain unmeasured here. The upgrade from 147 preserved the
 settings and widget. [Android 15 evidence](https://github.com/alrasby/taqsi-android-weather-qa/actions/runs/52149008214)
+
+## Restore the six widget families
+
+The recovered source used the thirteen legacy design IDs as the public
+gallery. The original Test 132 APK and archived WidgetStudio reference
+identify six public entries: Classic, Weather now, Hourly forecast,
+Weekly forecast, Weather details and Two cities.
+
+The restored gallery uses that list and shares the title lookup with
+customization. Existing widget IDs and appearance preferences still use
+their original design keys. The adaptive designs use actual launcher
+dimensions. Two cities use compact lines at narrow sizes and side-by-side
+tiles at wider sizes, and show a placeholder for unavailable secondary
+data. The classic renderer is retained.

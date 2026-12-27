@@ -357,9 +357,7 @@ public class WidgetSettingsActivity extends AppCompatActivity {
     }
 
     private void paintChips() {
-        String[] names = getResources().getStringArray(R.array.widget_studio_designs);
-        int index = java.util.Arrays.asList(WidgetStudio.DESIGNS).indexOf(design);
-        if (index >= 0) ((TextView) findViewById(R.id.title)).setText(names[index]);
+        ((TextView) findViewById(R.id.title)).setText(WidgetStudio.designTitle(this, design));
         chip(R.id.clock12, twelveHour);
         chip(R.id.clock24, !twelveHour);
         boolean renderedDark = WeatherWidget.isDarkGlass(this,

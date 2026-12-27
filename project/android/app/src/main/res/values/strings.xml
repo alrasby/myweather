@@ -78,6 +78,12 @@
     <string name="widget_studio_discard">Discard changes?</string>
     <string name="widget_studio_discard_action">Discard</string>
     <string name="widget_studio_back">Back</string>
+    <string name="widget_family_classic">Classic</string>
+    <string name="widget_family_now">Weather now</string>
+    <string name="widget_family_hours">Hourly forecast</string>
+    <string name="widget_family_week">Weekly forecast</string>
+    <string name="widget_family_detail">Weather details</string>
+    <string name="widget_family_two">Two cities</string>
     <string-array name="widget_studio_designs">
         <item>Classic</item>
         <item>Horizon</item>

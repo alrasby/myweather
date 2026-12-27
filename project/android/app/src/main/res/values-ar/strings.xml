@@ -74,6 +74,12 @@
     <string name="widget_studio_discard">تجاهل التغييرات؟</string>
     <string name="widget_studio_discard_action">تجاهل</string>
     <string name="widget_studio_back">رجوع</string>
+    <string name="widget_family_classic">الكلاسيكي</string>
+    <string name="widget_family_now">الطقس الآن</string>
+    <string name="widget_family_hours">توقعات الساعات</string>
+    <string name="widget_family_week">توقعات الأسبوع</string>
+    <string name="widget_family_detail">تفاصيل الطقس</string>
+    <string name="widget_family_two">طقس مدينتين</string>
     <string-array name="widget_studio_designs">
         <item>الكلاسيكي</item>
         <item>الأفق</item>

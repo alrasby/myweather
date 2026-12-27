@@ -69,9 +69,7 @@ public final class WidgetGalleryActivity extends AppCompatActivity {
             getResources().getConfiguration().screenWidthDp - 40));
         var defaults = WeatherWidget.readAppearance(WeatherWidget.prefs(this),
             AppWidgetManager.INVALID_APPWIDGET_ID);
-        String[] names = getResources().getStringArray(R.array.widget_studio_designs);
-        for (int index = 0; index < WidgetStudio.DESIGNS.length; index++) {
-            String design = WidgetStudio.DESIGNS[index];
+        for (String design : WidgetStudio.GALLERY_DESIGNS) {
             int size = WidgetStudio.recommendedSize(design);
             var appearance = WidgetStudio.withDesign(defaults, design);
             int width = WidgetStudio.previewWidth(size);
@@ -104,7 +102,7 @@ public final class WidgetGalleryActivity extends AppCompatActivity {
                 case 2 -> R.string.widget_preview_detailed;
                 default -> R.string.widget_preview_wide;
             });
-            var name = label(names[index], 18, 0xFFF1F8FD);
+            var name = label(WidgetStudio.designTitle(this, design), 18, 0xFFF1F8FD);
             name.setGravity(Gravity.CENTER);
             name.setPadding(0, dp(8), 0, 0);
             name.setTypeface(null, android.graphics.Typeface.BOLD);
