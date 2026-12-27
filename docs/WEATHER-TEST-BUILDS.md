@@ -17,8 +17,23 @@ recovery patches, APKs where available, delivery status and test results.
 | 138 | Exact dateline crop, validated outlook handoff and in-place upgrade. Delivered to MyWeather and integrated into main source. |
 | 139 | Faster first frame, regressions in dateline and Sapporo motion. Delivered as Test only. |
 | 140 | Restored 138 movement policy with a faster cold-start path. Better Sapporo motion, but no dateline improvement over 138. Private QA. |
-| 141 | Candidate checkpoint. Warm one next-hour source dataset before the current raster finishes while preserving normal frame promotion. Compare against exact 138 on Android 15 before conditional delivery or app integration. |
+| 141 | Candidate archived on private QA main. Early next-hour cloud reads completed on Android 15. Motion improved in Muscat, but the dateline and Sapporo regressions blocked delivery and integration. |
 
 This record precedes candidate source integration. Keep model sources and
 the production identity intact. Do not promote Test-only findings as
 verified distribution behavior.
+
+
+## Test 141 matched Android 15 comparison
+
+| Location | First full viewport frame, 138 → 141 | Longest observed composition gap, 138 → 141 |
+| --- | ---: | ---: |
+| Dateline | 13.084 → 14.824 s | 23.219 → 28.025 s |
+| Muscat | 8.957 → 8.419 s | 30.793 → 22.286 s |
+| Sapporo | 6.887 → 5.973 s | 12.722 → 15.553 s |
+
+At the dateline, both versions retained geographic coverage in all
+sampled frames. Retained coverage can display a valid hour while the next
+one is still being prepared. An early read of one variable does not
+certify a whole frame and did not eliminate the wait in this trial.
+Production source stays at the integrated 138 checkpoint.
