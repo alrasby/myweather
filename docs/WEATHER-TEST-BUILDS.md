@@ -91,3 +91,10 @@ requires a separate decision and validation.
 The owner confirmed Google Play serves version 1.0.0, build 100.
 The checked-in production build identity is 114. Performance against
 the Play-distributed build 100 has not been measured.
+
+## Test 146 monthly outlook
+
+The calendar dialog uses an 80 percent opaque surface in light and dark
+themes, an in-app month picker, direct temperature and rain controls,
+and distinct short-range and current-day styling. Forecast providers and
+date ranges are unchanged. Test 146 uses the existing Test signing identity.
