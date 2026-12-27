@@ -19,7 +19,7 @@ recovery patches, APKs where available, delivery status and test results.
 | 140 | Restored 138 movement policy with a faster cold-start path. Better Sapporo motion, but no dateline improvement over 138. Private QA. |
 | 141 | Candidate archived on private QA main. Early next-hour cloud reads completed on Android 15. Motion improved in Muscat, but the dateline and Sapporo regressions blocked delivery and integration. |
 | 142 | Signed candidate archived on private QA main. Prepared the next three-layer raster after certification of the visible viewport. Motion improved in Muscat, but dateline and Sapporo regressions blocked Drive delivery and production source integration. |
-| 143 | Candidate using a directly retained viewport raster during zoom and seam transitions. Replacement still requires all three spatial layers. Android 15 comparison and Test delivery pending. |
+| 143 | Directly retained certified viewport raster during zoom and seam transitions. Matched Android 15 coverage improved in all three regions. Signed Test build delivered to MyWeather and archived on private QA main. |
 
 This record precedes candidate source integration. Keep model sources and
 the production identity intact. Do not promote Test-only findings as
@@ -55,3 +55,20 @@ same model run, valid hour and region settings. All three sites recorded
 one fully prepared successor in 142. The dateline run recorded 17 samples
 without either retained or spatial ECMWF coverage on 142 and zero on 138.
 Production sources and the 138 integration remain unchanged.
+
+
+## Test 143 matched Android 15 comparison
+
+| Location | First full viewport frame, 138 → 143 | Longest observed composition gap, 138 → 143 | Samples missing complete coverage, 138 → 143 |
+| --- | ---: | ---: | ---: |
+| Dateline | 18.710 → 17.888 s | 47.986 → 25.824 s | 27 → 0 |
+| Muscat | 8.802 → 7.638 s | 30.179 → 24.395 s | 11 → 0 |
+| Sapporo | 7.756 → 7.981 s | 13.469 → 17.337 s | 22 → 0 |
+
+Each pair used matching settings, model run and valid forecast hour.
+Sapporo and the dateline used reversed install order after diagnostic and
+forecast-hour problems in the initial attempts. The original 142 count of
+17 uncovered dateline samples is historical evidence. These paired
+results compare 138 with 143. Test 143 remained animated with gaps of
+varying duration and retained coverage during every sampled transition.
+Production app source remains the 138 integration.
