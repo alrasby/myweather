@@ -112,3 +112,27 @@ or introducing a playback cost without a measured device comparison.
 The monthly calendar separates date labels from reading tiles. Warm tiles
 identify short-range forecasts, with a separate current-day marker. The
 dialog keeps 80 percent background opacity and its localized controls.
+
+## Test 148 heat and wind rendering
+
+The thermal and wind layers use the same source grids, color stops and
+request policies. The LUT samples texel centers and uses the layer's
+opacity for both WebGL and Canvas. Wind defaults to 66 percent in WebGL,
+up from 50 percent. Thermal opacity increased from 74 to 78 percent.
+Wind trails stay geographically anchored through a pan, clear history
+on a meaningful zoom change, and recycle offscreen particles. Particle
+advection samples only the wind components and speed.
+
+The signed 147 and 148 APKs ran sequentially on one Android 15 emulator
+with a matched Muscat forecast fixture, WebGL2, zoom 5/6, 280 wind
+particles and the same 480×1000 display at 213 dpi. Across 55 frame
+intervals per layer, thermal p95 was 150.0 → 133.4 ms and wind p95 was
+300.0 → 233.4 ms. Intervals over 34 ms were 51 → 52 for thermal and
+55 → 55 for wind, within the predefined tolerance. After a 32 px pan,
+wind retained 0 → 280 particles and 280 advanced in 148. The central
+pixel's alpha increased 189 → 199 for heat and 128 → 168 for wind, on
+an 8-bit scale. This is a renderer comparison under software graphics
+using matched inputs, with no claim of absolute device frame rate or
+higher-resolution meteorological data. Live network and physical-phone
+performance remain unmeasured here. The upgrade from 147 preserved the
+settings and widget. [Android 15 evidence](https://github.com/alrasby/taqsi-android-weather-qa/actions/runs/52149008214)
