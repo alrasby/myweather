@@ -18,7 +18,7 @@ recovery patches, APKs where available, delivery status and test results.
 | 139 | Faster first frame, regressions in dateline and Sapporo motion. Delivered as Test only. |
 | 140 | Restored 138 movement policy with a faster cold-start path. Better Sapporo motion, but no dateline improvement over 138. Private QA. |
 | 141 | Candidate archived on private QA main. Early next-hour cloud reads completed on Android 15. Motion improved in Muscat, but the dateline and Sapporo regressions blocked delivery and integration. |
-| 142 | Candidate on the 138 playback path. Prepare the next complete cloud, rain and snow raster only after visible coverage is certified. Conditional Android 15 delivery gate in progress. |
+| 142 | Signed candidate archived on private QA main. Prepared the next three-layer raster after certification of the visible viewport. Motion improved in Muscat, but dateline and Sapporo regressions blocked Drive delivery and production source integration. |
 
 This record precedes candidate source integration. Keep model sources and
 the production identity intact. Do not promote Test-only findings as
@@ -38,3 +38,19 @@ sampled frames. Retained coverage can display a valid hour while the next
 one is still being prepared. An early read of one variable does not
 certify a whole frame and did not eliminate the wait in this trial.
 Production source stays at the integrated 138 checkpoint.
+
+
+## Test 142 matched Android 15 comparison
+
+| Location | First full viewport frame, 138 → 142 | Longest observed composition gap, 138 → 142 |
+| --- | ---: | ---: |
+| Dateline | 10.366 → 7.894 s | 15.604 → 24.887 s |
+| Muscat | 10.474 → 11.870 s | 47.832 → 30.227 s |
+| Sapporo | 9.553 → 10.147 s | 24.644 → 33.349 s |
+
+Sapporo used a fresh Android 15 run with the installation order reversed
+after two failed 138 WebView diagnostic attempts. Each valid pair used the
+same model run, valid hour and region settings. All three sites recorded
+one fully prepared successor in 142. The dateline run recorded 17 samples
+without either retained or spatial ECMWF coverage on 142 and zero on 138.
+Production sources and the 138 integration remain unchanged.
