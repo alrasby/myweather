@@ -18,6 +18,7 @@ recovery patches, APKs where available, delivery status and test results.
 | 139 | Faster first frame, regressions in dateline and Sapporo motion. Delivered as Test only. |
 | 140 | Restored 138 movement policy with a faster cold-start path. Better Sapporo motion, but no dateline improvement over 138. Private QA. |
 | 141 | Candidate archived on private QA main. Early next-hour cloud reads completed on Android 15. Motion improved in Muscat, but the dateline and Sapporo regressions blocked delivery and integration. |
+| 142 | Candidate on the 138 playback path. Prepare the next complete cloud, rain and snow raster only after visible coverage is certified. Conditional Android 15 delivery gate in progress. |
 
 This record precedes candidate source integration. Keep model sources and
 the production identity intact. Do not promote Test-only findings as
