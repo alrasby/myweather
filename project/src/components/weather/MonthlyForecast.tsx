@@ -153,11 +153,11 @@ export function MonthlyForecast({ place, bundle, lang, unit }: {
                 data-near={near ? "" : undefined}
                 className="wx-monthly-day">
                 <span className="wx-monthly-date">{formatNumber(i + 1, lang)}</span>
-                {reading && (mode === "temp" ? <>
+                {reading && <div className="wx-monthly-reading">{mode === "temp" ? <>
                   <span className="font-bold">{temp(reading.high)}</span>
                   <span className="wx-monthly-low">{temp(reading.low)}</span>
                 </> : <span className="font-bold">{reading.rain !== null && Number.isFinite(reading.rain)
-                  ? formatNumber(reading.rain, lang, 1) : "—"}</span>)}
+                  ? formatNumber(reading.rain, lang, 1) : "—"}</span>}</div>}
               </div>
             );
           })}

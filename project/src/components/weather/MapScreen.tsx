@@ -1910,14 +1910,13 @@ export function MapScreen({ lang, active, forecastTime = null, initialLayer }: {
               <span ref={valueRef} className="min-w-0 whitespace-nowrap text-end font-semibold leading-tight text-accent"
                 role="status">—</span>
             </div>
-            <div className="mt-1 flex flex-wrap justify-between gap-x-2 text-[0.65rem] text-muted">
-              <span ref={provenanceRef}>{lang === "ar" ? "توقع النموذج" : "Model forecast"}</span>
-              <span>{lang === "ar" ? "الرصد: لا يوجد رادار زمني لهذه الطبقة" : "Observations: no timed radar for this layer"}</span>
-            </div>
+            <span ref={provenanceRef} className="sr-only">
+              {lang === "ar" ? "توقع النموذج" : "Model forecast"}
+            </span>
             <div ref={coverageStatusRef} hidden role="status"
               className="mt-1 text-center text-[0.625rem] text-muted" />
-            <div className="mt-0.5 h-1 rounded-full" style={{ background: gradient }} />
-            <div className="mt-0.5 flex justify-between text-[0.65rem] leading-none text-muted" dir="ltr">
+            <div className="mt-1.5 h-1.5 rounded-full ring-1 ring-inset ring-current/15" style={{ background: gradient }} />
+            <div className="mt-1 flex justify-between text-[0.65rem] font-medium leading-none tabular-nums text-fg" dir="ltr">
               {ticks.map((tick) => <span key={tick}>{tickText(tick, kind, prefs, lang)}</span>)}
             </div>
           </div>

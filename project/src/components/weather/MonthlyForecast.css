@@ -6,6 +6,9 @@
   --monthly-control: #193c54;
   --monthly-highlight: #214d65;
   --monthly-accent: #94e4f6;
+  --monthly-reading: #a4cbe317;
+  --monthly-near: #ffd980;
+  --monthly-near-ink: #3c270c;
   background-color: rgb(16 43 64 / 80%);
   backdrop-filter: blur(18px);
   color: var(--monthly-ink);
@@ -21,6 +24,9 @@ html.light .wx-monthly-dialog {
   --monthly-control: #dfedf6;
   --monthly-highlight: #cbe9f4;
   --monthly-accent: #145c79;
+  --monthly-reading: #23557013;
+  --monthly-near: #ffe2a0;
+  --monthly-near-ink: #402a0b;
   background-color: rgb(237 248 255 / 80%);
 }
 
@@ -114,7 +120,8 @@ html.light .wx-monthly-dialog {
 }
 
 .wx-monthly-weekday {
-  padding-block: .35rem;
+  border-block: 1px solid var(--monthly-line);
+  padding-block: .4rem;
   font-size: clamp(.56rem, 2.6vw, .75rem);
   font-weight: 600;
 }
@@ -124,26 +131,36 @@ html.light .wx-monthly-dialog {
   min-width: 0;
   min-height: 3.65rem;
   flex-direction: column;
-  align-items: center;
-  border: 1px solid transparent;
-  border-radius: .65rem;
-  padding-block: .25rem;
+  align-items: stretch;
+  padding-block: .2rem;
   font-variant-numeric: tabular-nums;
   line-height: 1.25;
 }
 
-.wx-monthly-day[data-near] {
-  background: var(--monthly-highlight);
-  border-color: var(--monthly-line);
-}
-
-.wx-monthly-day[aria-current="date"] {
-  border-color: var(--monthly-accent);
-}
-
 .wx-monthly-date {
-  margin-block-end: .2rem;
+  align-self: center;
+  margin-block-end: .25rem;
   font-weight: 600;
+}
+
+.wx-monthly-reading {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 2.05rem;
+  border-radius: .55rem;
+  padding: .18rem .05rem;
+  background: var(--monthly-reading);
+}
+
+.wx-monthly-day[data-near] .wx-monthly-reading {
+  background: var(--monthly-near);
+  color: var(--monthly-near-ink);
+}
+
+.wx-monthly-day[data-near] .wx-monthly-low {
+  color: inherit;
+  opacity: .85;
 }
 
 .wx-monthly-day[aria-current="date"] .wx-monthly-date {
@@ -176,7 +193,7 @@ html.light .wx-monthly-dialog {
   height: .65rem;
   border: 1px solid var(--monthly-line);
   border-radius: .2rem;
-  background: var(--monthly-highlight);
+  background: var(--monthly-near);
 }
 
 @media (min-width: 420px) {

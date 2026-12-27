@@ -98,3 +98,17 @@ The calendar dialog uses an 80 percent opaque surface in light and dark
 themes, an in-app month picker, direct temperature and rain controls,
 and distinct short-range and current-day styling. Forecast providers and
 date ranges are unchanged. Test 146 uses the existing Test signing identity.
+
+## Test 147 calendar and map controls
+
+The map playback panel no longer reserves a visible row for radar availability.
+Model provenance remains available to assistive technology, and loading and
+held-frame messages remain tied to actual availability. The thicker legend and
+higher-contrast values improve readability with the existing layer palettes.
+The renderer already interpolates wind and temperature textures. This build
+keeps its source grid and rendering resolution to avoid claiming finer data
+or introducing a playback cost without a measured device comparison.
+
+The monthly calendar separates date labels from reading tiles. Warm tiles
+identify short-range forecasts, with a separate current-day marker. The
+dialog keeps 80 percent background opacity and its localized controls.
