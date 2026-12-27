@@ -37,7 +37,7 @@ export const LAYERS: readonly LayerDef[] = [
     key: "tempLayer",
     unit: "°C",
     range: [-10, 52],
-    alpha: 0.74,
+    alpha: 0.78,
     stops: [
       { v: -10, hex: "#1240D8" },
       { v: 0, hex: "#2AA8FF" },

@@ -3,7 +3,7 @@ import type { Map as LeafletMap } from "leaflet";
 import { nearestWorldLongitude, windScreenStepDegrees } from "@/weather/windProjection";
 import { usablePrecipitationGrid } from "@/weather/rainRasterQuality";
 import type { LiveCyclone } from "@/weather/cyclones";
-import { covers, indexToMs, mercY, mercYView, sampleGrid } from "@/weather/grid";
+import { covers, indexToMs, mercY, mercYView, sampleGrid, sampleWind } from "@/weather/grid";
 import { buildLutBytes, colorAt, layerByKind, LAYERS } from "@/weather/layers";
 import { paintCyclones, type PaintedSystem } from "@/weather/synoptic";
 import type { FieldSample, GridField, Lang, ShadeKind, WindUnit } from "@/weather/types";
@@ -110,12 +110,12 @@ void main() {
   float alpha;
   if (u_kind == 0) {
     float t = clamp((spd - u_range.x) / span, 0.0, 1.0);
-    col = texture(u_lut, vec2(t, 0.5)).rgb;
-    alpha = 0.5 * u_alphaMul;
+    col = texture(u_lut, vec2((0.5 + t * 255.0) / 256.0, 0.5)).rgb;
+    alpha = u_alphaMul;
   } else if (u_kind == 1) {
     float t = clamp((temp - u_range.x) / span, 0.0, 1.0);
-    col = texture(u_lut, vec2(t, 0.5)).rgb;
-    alpha = 0.74 * u_alphaMul;
+    col = texture(u_lut, vec2((0.5 + t * 255.0) / 256.0, 0.5)).rgb;
+    alpha = u_alphaMul;
   } else {
     mm = max(0.0, mm);
     vec4 sn = mix(texture(u_cloud0, uv), texture(u_cloud1, uv), u_mix);
@@ -174,6 +174,8 @@ function floatToHalf(val: number): number {
   if (mant & 0x1000) half = (half + 1) & 0xffff;
   return half;
 }
+
+type WindSample = NonNullable<ReturnType<typeof sampleWind>>;
 
 type WindPoint = { x: number; y: number };
 
@@ -312,30 +314,12 @@ export class FieldEngine {
   private last = 0;
   private zoomSeen = -1;
   private dpr = 1;
-  private onMoveStart = () => {
-    if (this.kind !== 0) return;
-    // A screen-projected wind trail cannot survive a Leaflet pan/zoom:
-    // its historical points refer to a different map transform. Keep
-    // particle positions and original wind speed, discard only old paths.
-    // After a fling the old particles still occupied the entire particle
-    // budget in the PREVIOUS viewport. Clearing trails alone did not
-    // redistribute them, producing a small island of wind streaks.
-    this.particles.length = 0;
-    this.partCtx?.clearRect(0, 0, this.partCanvas.width, this.partCanvas.height);
-  };
   private onMove = () => {
+    // Trails store coordinates, so they stay anchored on a pan. Off-screen
+    // particles are recycled by drawParticles in the new viewport.
     this.drawField();
-    if (this.kind === 0) {
-      this.particles.length = 0;
-      this.drawParticles(0);
-    }
   };
   private onZoom = () => {
-    // Wind traces are screen-projected from geographic coordinates; a zoom
-    // transforms historical tail points disproportionately. Keep the particle
-    // positions and count, but rebuild their trails after zoom settles.
-    if (this.kind === 0) this.particles.length = 0;
-    this.zoomSeen = this.map?.getZoom() ?? this.zoomSeen;
     this.drawField();
   };
   private settle = () => {
@@ -385,8 +369,6 @@ export class FieldEngine {
     }
     // requestAnimationFrame already redraws during gestures. Avoid redundant
     // synchronous WebGL draws on every Leaflet move/zoom event.
-    map.on("movestart", this.onMoveStart);
-    map.on("zoomstart", this.onMoveStart);
     map.on("moveend", this.onMove);
     map.on("zoomend", this.onZoom);
     map.on("viewreset", this.onMove);
@@ -563,8 +545,6 @@ export class FieldEngine {
     this.playing = false;
     if (this.raf) cancelAnimationFrame(this.raf);
     this.raf = 0;
-    this.map?.off("movestart", this.onMoveStart);
-    this.map?.off("zoomstart", this.onMoveStart);
     this.map?.off("moveend", this.onMove);
     this.map?.off("zoomend", this.onZoom);
     this.map?.off("viewreset", this.onMove);
@@ -943,7 +923,7 @@ export class FieldEngine {
     gl.uniform1i(this.loc.u_kind ?? null, this.kind);
     gl.uniform1f(this.loc.u_mix ?? null, t);
     gl.uniform2f(this.loc.u_range ?? null, layer.range[0], layer.range[1]);
-    gl.uniform1f(this.loc.u_alphaMul ?? null, 1);
+    gl.uniform1f(this.loc.u_alphaMul ?? null, this.kind === 2 ? 1 : layer.alpha);
     gl.uniform1f(this.loc.u_bytes ?? null, this.byteMode ? 1 : 0);
     gl.uniform1f(this.loc.u_time ?? null, performance.now() / 1000);
     gl.uniform2f(this.loc.u_texSize ?? null, grid.cols, grid.rows);
@@ -1222,7 +1202,6 @@ export class FieldEngine {
       this.paintOverlay();
       return;
     }
-    const rain = this.kind === 2;
     // Leaflet rounds latLngToContainerPoint to integer pixels. Keep the
     // fractional position for wind, which often moves less than 1 px/frame.
     const zoomNow = map.getZoom();
@@ -1237,29 +1216,24 @@ export class FieldEngine {
       for (const p of this.particles) p.trail.length = 0;
     }
     this.zoomSeen = zoomNow;
-    const cap = this.kind === 2 ? Math.max(this.particleTarget, 680) : this.particleTarget;
+    const cap = this.particleTarget;
     let born = 0;
     const bornCap = 110;
     while (this.particles.length < cap && born < bornCap) {
       born += 1;
       const spawned = this.spawn(grid);
-      if (!spawned) {
-        if (rain) continue;
-        break;
-      }
+      if (!spawned) break;
       this.particles.push(spawned);
     }
     if (this.particles.length > cap) this.particles.length = cap;
     ctx.lineCap = "butt";
     ctx.lineJoin = "miter";
     for (const p of this.particles) {
-      p.life -= dt * (rain ? 0.32 : 0.28);
-      const sample = sampleGrid(grid, p.lat, p.lon, this.hour);
+      p.life -= dt * 0.28;
+      const sample = sampleWind(grid, p.lat, p.lon, this.hour);
       const here = projectWind(p.lat, p.lon);
-      const snowHere = (sample?.snow ?? 0) >= 0.03 || (sample?.snowDepth ?? 0) >= 0.02;
-      const rainOk = !rain || snowHere;
       const outside = !here || here.x < -48 || here.y < -48 || here.x > cssW + 48 || here.y > cssH + 48;
-      if (!sample || p.life <= 0 || outside || !rainOk || !here) {
+      if (!sample || p.life <= 0 || outside || !here) {
         const next = this.spawn(grid);
         if (!next) {
           p.life = 0;
@@ -1272,11 +1246,10 @@ export class FieldEngine {
         p.trail = next.trail;
         continue;
       }
-      if (dt > 0 && !rain) this.advect(p, sample, dt, grid, projectWind);
-      const fade = this.fade(p, rain);
+      if (dt > 0) this.advect(p, sample, dt, grid, projectWind);
+      const fade = this.fade(p);
       if (fade < 0.04) continue;
-      if (rain) this.strokeRain(ctx, p, sample, fade, sample.snow ?? 0);
-      else this.strokeWind(ctx, p, sample, fade, projectWind);
+      this.strokeWind(ctx, p, sample, fade, projectWind);
     }
     this.zoomSeen = this.map?.getZoom() ?? this.zoomSeen;
     this.paintOverlay();
@@ -1284,7 +1257,7 @@ export class FieldEngine {
 
   /** سرعة الشاشة تتبع كم/س. الأثر خط عرض/طول فيبقى على الخريطة عند التحريك. */
   private advect(
-    p: Particle, sample: FieldSample, dt: number, grid: GridField,
+    p: Particle, sample: WindSample, dt: number, grid: GridField,
     project: (lat: number, lon: number) => WindPoint,
   ) {
     let lat = p.lat;
@@ -1297,7 +1270,7 @@ export class FieldEngine {
       lat = moved.lat;
       lon = moved.lon;
       if (grid && s + 1 < steps) {
-        const next = sampleGrid(grid, lat, lon, this.hour);
+        const next = sampleWind(grid, lat, lon, this.hour);
         if (next) cur = next;
       }
     }
@@ -1306,7 +1279,7 @@ export class FieldEngine {
     this.pushTrail(p, project);
   }
 
-  private windStep(lat: number, lon: number, sample: FieldSample, dt: number): { lat: number; lon: number } | null {
+  private windStep(lat: number, lon: number, sample: WindSample, dt: number): { lat: number; lon: number } | null {
     const map = this.map;
     if (!map || dt <= 0) return null;
     const mag = Math.hypot(sample.u, sample.v);
@@ -1335,14 +1308,13 @@ export class FieldEngine {
     }
   }
 
-  private fade(p: Particle, rain = false): number {
+  private fade(p: Particle): number {
     const age = Math.max(0, p.max - p.life);
-    if (rain) return Math.min(1, age / 0.16, p.life / 0.4);
     return Math.min(1, age / 0.25, p.life / 0.45);
   }
 
   private strokeWind(
-    ctx: CanvasRenderingContext2D, p: Particle, sample: FieldSample, fade: number,
+    ctx: CanvasRenderingContext2D, p: Particle, sample: WindSample, fade: number,
     project: (lat: number, lon: number) => WindPoint,
   ) {
     // Draw the live head every frame. Clip the tail at a fractional point
@@ -1373,7 +1345,7 @@ export class FieldEngine {
     if (Math.hypot(head.x - tail.x, head.y - tail.y) < 2) return;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    ctx.lineWidth = 1.05;
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.moveTo(tail.x, tail.y);
     for (let i = 1; i < xy.length - 1; i++) {
@@ -1387,26 +1359,8 @@ export class FieldEngine {
     light.addColorStop(0, "rgba(238,248,255,0)");
     light.addColorStop(0.36, `rgba(213,237,251,${0.16 * fade})`);
     light.addColorStop(0.75, `rgba(233,247,255,${0.45 * fade})`);
-    light.addColorStop(1, `rgba(250,253,255,${0.76 * fade})`);
+    light.addColorStop(1, `rgba(250,253,255,${0.84 * fade})`);
     ctx.strokeStyle = light;
-    ctx.stroke();
-  }
-
-  private strokeRain(ctx: CanvasRenderingContext2D, p: Particle, _sample: FieldSample, fade: number, _mm: number) {
-    const here = this.local(p.lat, p.lon);
-    if (!here) return;
-    const r = 2.1;
-    ctx.lineCap = "round";
-    ctx.strokeStyle = `rgba(255,255,255,${(0.82 * fade).toFixed(3)})`;
-    ctx.lineWidth = 1.05;
-    ctx.beginPath();
-    for (let k = 0; k < 3; k++) {
-      const a = (Math.PI / 3) * k + 0.4;
-      const dx = Math.cos(a) * r;
-      const dy = Math.sin(a) * r;
-      ctx.moveTo(here.x - dx, here.y - dy);
-      ctx.lineTo(here.x + dx, here.y + dy);
-    }
     ctx.stroke();
   }
 
@@ -1432,7 +1386,6 @@ export class FieldEngine {
   }
 
   private spawn(grid: GridField): Particle | null {
-    if (this.kind === 2) return this.spawnRain(grid);
     const box = this.frameBox;
     const map = this.map;
     if (!box || !map) return null;
@@ -1440,7 +1393,7 @@ export class FieldEngine {
       const lat = box.south + Math.random() * (box.north - box.south);
       let lon = box.west + Math.random() * Math.max(0.01, box.east - box.west);
       if (lon > 180) lon -= 360;
-      const sample = sampleGrid(grid, lat, lon, this.hour);
+      const sample = sampleWind(grid, lat, lon, this.hour);
       if (!sample || sample.spd < 1.2) continue;
       const max = 2.6 + Math.random() * 2.2;
       return { lat, lon, life: max, max, trail: this.seedWindTrail(grid, lat, lon, sample) };
@@ -1449,7 +1402,7 @@ export class FieldEngine {
   }
 
   /** ذيل جاهز عكس الريح حتى يظهر الخيط فوراً لا كنقطة. */
-  private seedWindTrail(grid: GridField, lat: number, lon: number, sample: FieldSample): { lat: number; lon: number }[] {
+  private seedWindTrail(grid: GridField, lat: number, lon: number, sample: WindSample): { lat: number; lon: number }[] {
     const map = this.map;
     const back: { lat: number; lon: number }[] = [];
     if (!map) return [{ lat, lon }];
@@ -1470,18 +1423,13 @@ export class FieldEngine {
       if (lo < -180) lo += 360;
       if (la > 84 || la < -78) break;
       back.push({ lat: la, lon: lo });
-      const next = sampleGrid(grid, la, lo, this.hour);
+      const next = sampleWind(grid, la, lo, this.hour);
       if (!next) break;
       cur = next;
     }
     back.reverse();
     back.push({ lat, lon });
     return back;
-  }
-
-  /** المطر والثلج لون متصل فقط، بلا نجوم ولا علامات. */
-  private spawnRain(_grid: GridField): Particle | null {
-    return null;
   }
 }
 
@@ -1517,7 +1465,7 @@ function shade(
   }
   const value = kind === 0 ? s.spd : s.temp;
   const [r, g, b] = colorAt(layer.stops, Math.max(range[0], Math.min(range[1], value)));
-  const a = (kind === 0 ? 0.66 : 0.74) * alphaMul;
+  const a = layer.alpha * alphaMul;
   return `rgba(${r},${g},${b},${a})`;
 }
 

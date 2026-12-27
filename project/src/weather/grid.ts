@@ -731,6 +731,20 @@ export function sampleNearestRain(grid: GridField, lat: number, lon: number, hou
   return a + (b - a) * t;
 }
 
+// Particle advection only needs the wind vector and its speed.
+export function sampleWind(grid: GridField, lat: number, lon: number, hour: number): Pick<FieldSample, "u" | "v" | "spd"> | null {
+  const { h0, h1, t } = blendIndex(grid.hours, hour);
+  const sample = (field: Float32Array) => {
+    const first = sampleScalar(grid, field, lat, lon, h0);
+    return h0 === h1 || (t === 0 && first !== null)
+      ? first : mix(first, sampleScalar(grid, field, lat, lon, h1), t);
+  };
+  const u = sample(grid.u);
+  const v = sample(grid.v);
+  const spd = sample(grid.spd);
+  return u === null || v === null || spd === null ? null : { u, v, spd };
+}
+
 export function sampleGrid(grid: GridField, lat: number, lon: number, hourIndex: number): FieldSample | null {
   const { h0, h1, t } = blendIndex(grid.hours, hourIndex);
   const temp = mix(sampleScalar(grid, grid.temp, lat, lon, h0), sampleScalar(grid, grid.temp, lat, lon, h1), t);
