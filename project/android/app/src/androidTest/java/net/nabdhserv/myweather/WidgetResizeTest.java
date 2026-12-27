@@ -17,12 +17,22 @@ import org.json.JSONObject;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
 @RunWith(AndroidJUnit4.class)
 public class WidgetResizeTest {
+    @Test
+    public void galleryKeepsSixFamiliesAndLegacyDesignsRemainAddressable() {
+        assertArrayEquals(new String[]{"classic", "horizon", "timeline", "weekly", "detail", "dual"},
+            WidgetStudio.GALLERY_DESIGNS);
+        assertEquals(13, WidgetStudio.DESIGNS.length);
+        assertTrue(java.util.Arrays.asList(WidgetStudio.DESIGNS)
+            .containsAll(java.util.Arrays.asList(WidgetStudio.GALLERY_DESIGNS)));
+    }
+
     @Test
     public void everyDesignReplacesRowsDuringResizeAndRefresh() {
         var instrumentation = InstrumentationRegistry.getInstrumentation();
