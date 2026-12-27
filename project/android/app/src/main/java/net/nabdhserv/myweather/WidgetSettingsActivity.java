@@ -523,7 +523,7 @@ public class WidgetSettingsActivity extends AppCompatActivity {
             Bundle extras = new Bundle();
             extras.putParcelable(AppWidgetManager.EXTRA_APPWIDGET_PREVIEW,
                 WeatherWidget.widgetSurface(this, previewWidth(), previewHeight(), appearance));
-            var provider = new ComponentName(this, WeatherWidget.providerForPreview(previewSize));
+            var provider = new ComponentName(this, WeatherWidget.providerForPreview("dual".equals(design) ? 1 : previewSize));
             if (!manager.requestPinAppWidget(provider, extras, callback)) {
                 callback.cancel();
                 Toast.makeText(this, R.string.widget_pin_unsupported, Toast.LENGTH_LONG).show();

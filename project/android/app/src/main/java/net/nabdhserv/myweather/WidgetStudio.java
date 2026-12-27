@@ -72,6 +72,10 @@ final class WidgetStudio {
         content.setInt(R.id.root, "setLayoutDirection", root.optBoolean("rtl", true)
             ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         String design = a.design();
+        float density = context.getResources().getDisplayMetrics().density;
+        int horizontal = Math.round((width < 112 ? 4 : width < 180 ? 7 : 10) * density);
+        int vertical = Math.round((height < 64 ? 2 : 5) * density);
+        content.setViewPadding(R.id.studio_content, horizontal, vertical, horizontal, vertical);
         String tint = effectiveTint(a, data);
         String shape = WeatherWidget.widgetShape(a.shape(), width, height);
         boolean dark = WeatherWidget.isDarkGlass(context, tint, a.dark());
@@ -275,13 +279,13 @@ final class WidgetStudio {
             if (second.trim().isEmpty() || (other == root && !second.equals(root.optString("id")))) {
                 other = new JSONObject();
             }
-            if (width < 112 && height < 126) {
+            if (width < 112 && height < 142) {
                 add(dualLine(data, false));
                 add(dualLine(other, true));
                 return;
             }
-            boolean showIcon = width < 112 || (width >= 180 && height >= 58);
-            boolean showTime = height >= 64 && (width < 112 || width >= 245);
+            boolean showIcon = width < 112 || (width >= 172 && height >= 64);
+            boolean showTime = height >= 72 && (width < 112 || width >= 245);
             var firstRow = row();
             firstRow.addView(R.id.studio_row, dualTile(data, false, showIcon, showTime));
             var secondTile = dualTile(other, true, showIcon, showTime);
@@ -307,15 +311,21 @@ final class WidgetStudio {
 
         RemoteViews dualLine(JSONObject city, boolean second) {
             var line = new RemoteViews(context.getPackageName(), R.layout.widget_studio_city_line);
-            text(line, R.id.studio_label, dualName(city, second), secondary, 9);
-            text(line, R.id.studio_value, dualTemperature(city), color, 12);
+            text(line, R.id.studio_label, dualName(city, second), secondary, width < 72 ? 8 : 10);
+            text(line, R.id.studio_value, dualTemperature(city), dualTemperatureInk(second), width < 72 ? 10 : 13);
             return line;
         }
 
         RemoteViews dualTile(JSONObject city, boolean second, boolean showIcon, boolean showTime) {
-            return tile(dualName(city, second), dualTemperature(city),
+            var tile = tile(dualName(city, second), dualTemperature(city),
                 showTime && city.has("timezone") ? cityClock(city) : "",
                 showIcon ? city.optString("icon") : "", height < 70 ? 16 : 23);
+            tile.setTextColor(R.id.studio_value, dualTemperatureInk(second));
+            return tile;
+        }
+
+        int dualTemperatureInk(boolean second) {
+            return second ? (dark ? 0xFFA8E9FB : 0xFF125A73) : color;
         }
 
         void details() {

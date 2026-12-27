@@ -107,7 +107,7 @@ public final class WidgetGalleryActivity extends AppCompatActivity {
             name.setPadding(0, dp(8), 0, 0);
             name.setTypeface(null, android.graphics.Typeface.BOLD);
             card.addView(name);
-            String cells = switch (size) {
+            String cells = "dual".equals(design) ? "1 × 1 – 1 × 4" : switch (size) {
                 case 0 -> "2 × 2";
                 case 2 -> "4 × 3";
                 default -> "4 × 1";
