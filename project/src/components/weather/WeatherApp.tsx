@@ -64,6 +64,7 @@ export function WeatherApp() {
     return () => observer.disconnect();
   }, []);
   const [tab, setTab] = useState<TabId>("home");
+  const [mapForecastTime, setMapForecastTime] = useState<number | null>(null);
   const [placesOpen, setPlacesOpen] = useState(false);
   const [systemDark, setSystemDark] = useState(false);
   const [clock, setClock] = useState(() => Date.now());
@@ -278,14 +279,18 @@ export function WeatherApp() {
             ) : tab === "settings" ? (
               <SettingsScreen lang={lang} />
             ) : (
-              <HomeScreen lang={lang} onOpenPlaces={() => setPlacesOpen(true)} />
+              <HomeScreen lang={lang} onOpenPlaces={() => setPlacesOpen(true)} onOpenRainForecast={time => {
+                warmSpatialMetadata();
+                setMapForecastTime(time);
+                setTab("map");
+              }} />
             )}
           </div>
         </section>
         <section className={`relative min-h-0 min-w-0 flex-1 ${tab === "map" ? "" : "hidden"}`}>
           {showMap ? (
             <Suspense fallback={<div className="h-full" />}>
-              <MapScreen lang={lang} active={tab === "map"} />
+              <MapScreen lang={lang} active={tab === "map"} forecastTime={mapForecastTime} />
             </Suspense>
           ) : null}
         </section>
@@ -309,6 +314,7 @@ export function WeatherApp() {
                   warmSpatialMetadata();
                   void loadMapScreen().catch(() => undefined);
                 }
+                setMapForecastTime(null);
                 setTab(id);
               }}
               aria-current={tab === id ? "page" : undefined}

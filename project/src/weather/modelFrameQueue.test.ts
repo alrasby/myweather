@@ -243,3 +243,9 @@ test("compact playback starts the successor before crossing a ready hour", () =>
   ready.add(12);
   assert.equal(canAdvanceSpatialTime(11, ready, blocked, loading, false, base), true);
 });
+
+
+test("zoom recovery rebuilds the missing base before a successor that playback cannot yet use", () => {
+  assert.deepEqual(planSpatialRequests(6, 30, new Set(), new Set([7]), new Set(),
+    false, 0, true, false, false, true), { cancel: [7], start: 6 });
+});

@@ -1,3 +1,4 @@
+import { MonthlyForecast } from "@/components/weather/MonthlyForecast";
 import { TemperatureAnniversary } from "@/components/weather/TemperatureAnniversary";
 import { previousYearDate } from "@/weather/temperatureAnniversary";
 import { todayForecast } from "@/weather/todayForecast";
@@ -32,7 +33,9 @@ import { activePlace, useWeather } from "@/weather/store";
 import { MAX_CACHED_PLACES } from "@/weather/types";
 import type { DayPoint, HourPoint, Lang, Prefs, QuietHours, WeatherBundle } from "@/weather/types";
 
-export function HomeScreen({ lang, onOpenPlaces }: { lang: Lang; onOpenPlaces: () => void }) {
+export function HomeScreen({ lang, onOpenPlaces, onOpenRainForecast }: {
+  lang: Lang; onOpenPlaces: () => void; onOpenRainForecast: (time: number) => void;
+}) {
   const places = useWeather((s) => s.places);
   const activeId = useWeather((s) => s.activeId);
   const peek = useWeather((s) => s.peek);
@@ -442,6 +445,12 @@ export function HomeScreen({ lang, onOpenPlaces }: { lang: Lang; onOpenPlaces: (
               <span className="font-semibold">{lang === "ar" ? "ملخص اليوم" : "Today’s outlook"}</span>
               {" · "}
               <TodayForecastText summary={forecastSummary} timezone={bundle.timezone} lang={lang} prefs={prefs} />
+              {forecastSummary.kind !== "daily" && forecastSummary.kind !== "gust" && (
+                <button type="button" className="mt-1 block min-h-11 rounded-full border border-line px-3 font-semibold"
+                  onClick={() => onOpenRainForecast(forecastSummary.time)}>
+                  {lang === "ar" ? "عرض وقت الهطول على الخريطة" : "Show precipitation time on map"}
+                </button>
+              )}
             </aside>
           )}
 
@@ -456,8 +465,9 @@ export function HomeScreen({ lang, onOpenPlaces }: { lang: Lang; onOpenPlaces: (
           </section>
 
           <section className="wx-card wx-daily-card mt-3 overflow-hidden px-2.5 py-3">
-            <div className="mb-1 px-1">
+            <div className="mb-1 flex flex-wrap items-center justify-between gap-2 px-1">
               <h2 className="text-base font-semibold text-fg">{t(lang, "daily")}</h2>
+              <MonthlyForecast key={`${place.id}:${place.lat}:${place.lon}:${bundle.timezone}`} place={place} bundle={bundle} lang={lang} unit={prefs.temp} />
             </div>
             <div>
               {bundle.daily.slice(0, 15).map((d) => {

@@ -5,7 +5,7 @@
 // decoding before beginning a second model hour. Both limits are bounded
 // to avoid stalling animation or offline provider failure indefinitely.
 export const SPATIAL_PREFETCH_GRACE_MS = 8500;
-export const SPATIAL_PLAYBACK_VIEWPORT_GRACE_MS = 5000;
+export const SPATIAL_PLAYBACK_VIEWPORT_GRACE_MS = 1200;
 
 /** Avoid cancelling an expensive native forecast decode for every tiny pan.
  * A real viewport shift (>35% of either dimension) or zoom invalidates

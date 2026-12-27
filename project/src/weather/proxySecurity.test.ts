@@ -19,3 +19,9 @@ test("rejects SSRF via private networks, credentials, mixed schemes and redirect
     "https://api.open-meteo.com/" + "x".repeat(3200),
   ]) assert.throws(() => validatedWeatherProxyUrl(value), value);
 });
+
+test("only the seasonal forecast path is proxied for the seasonal host", () => {
+  const valid = "https://seasonal-api.open-meteo.com/v1/seasonal?latitude=23.6";
+  assert.equal(validatedWeatherProxyUrl(valid), valid);
+  assert.throws(() => validatedWeatherProxyUrl("https://seasonal-api.open-meteo.com/v1/other"));
+});

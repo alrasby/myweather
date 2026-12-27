@@ -15,7 +15,7 @@ import { currentBounds, getProtocolInstance, omProtocol } from "@openmeteo/weath
 import { SpatialAdmissionError, SpatialRenderAdmission } from "./spatialRenderAdmission.ts";
 import { SpatialDatasetKeys, captureSpatialWorkerData } from "./spatialDatasetKeys.ts";
 import { SpatialRangeFlights } from "./spatialRangeFlights.ts";
-import type { OmProtocolSettings, OmUrlState, RenderableColorScale } from "@openmeteo/weather-map-layer";
+import type { OmProtocolSettings, OmUrlState, RenderableColorScale, Bounds } from "@openmeteo/weather-map-layer";
 
 type ReadKey = string;
 type RasterTask = { z: number; x: number; y: number; size: number };
@@ -248,7 +248,11 @@ export class SpatialViewportRenderer {
   private admission = new SpatialRenderAdmission(MAX_PENDING_TILES + 2, 64, 15_000);
   private disabled = false;
 
-  constructor(enable: boolean, currentFrame: () => number | null = () => null) {
+  private readonly readBounds: () => Bounds | undefined;
+
+  constructor(enable: boolean, currentFrame: () => number | null = () => null,
+    readBounds: () => Bounds | undefined = () => currentBounds) {
+    this.readBounds = readBounds;
     this.currentFrame = currentFrame;
     if (!enable || typeof Worker === "undefined") return;
     try {
@@ -321,7 +325,8 @@ export class SpatialViewportRenderer {
     controller: AbortController, config: OmProtocolSettings): Promise<OmUrlState | null> {
     // Capture the actual tile-aligned source bounds at request time; never
     // share a decoded field with an unrelated viewport or pinned model hour.
-    const requestedBounds = currentBounds ? [...currentBounds] : null;
+    const bounds = this.readBounds();
+    const requestedBounds: Bounds | null = bounds ? [...bounds] : null;
     if (!controller.signal.aborted && parsed.frame === null) {
       const queryAt = parsed.key.indexOf("?");
       const deltaParam = queryAt < 0 ? null :
@@ -358,7 +363,19 @@ export class SpatialViewportRenderer {
           }
         };
       try {
-        const requestSettings = { ...config, postReadCallback: recordRead };
+        const requestSettings: OmProtocolSettings = {
+          ...config,
+          // Freeze source bounds per read so a pan cannot change the crop
+          // between admission, metadata resolution and the actual decode.
+          resolveRequest: (url, settings) => {
+            const request = config.resolveRequest(url, settings);
+            return {
+              ...request,
+              dataOptions: { ...request.dataOptions, bounds: requestedBounds ?? undefined },
+            };
+          },
+          postReadCallback: recordRead,
+        };
         return await resolveCurrentSpatialState(
           () => omProtocol({
             url: `${parsed.key}/${parsed.tile.z}/${parsed.tile.x}/${parsed.tile.y}`,
@@ -512,7 +529,7 @@ export class SpatialViewportRenderer {
     }
     this.jobs = [];
   }
-  clear() {
+  retireViewport() {
     // The map has already removed old Leaflet layers. Drop callbacks and
     // queued dataset requests for retired viewports, not just worker copies.
     this.datasetFlights.cancelAll();
@@ -520,6 +537,9 @@ export class SpatialViewportRenderer {
       job.signal.removeEventListener("abort", job.onAbort);
       job.reject(new DOMException("Viewport retired", "AbortError"));
     }
+  }
+  clear() {
+    this.retireViewport();
     for (const slot of this.slots) {
       slot.cache.clear();
       slot.bytes = 0;

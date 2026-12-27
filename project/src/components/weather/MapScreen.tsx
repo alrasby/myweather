@@ -93,7 +93,9 @@ function sameFetch(a: FetchBox | null, b: FetchBox | null): boolean {
   return true;
 }
 
-export function MapScreen({ lang, active }: { lang: Lang; active: boolean }) {
+export function MapScreen({ lang, active, forecastTime = null }: {
+  lang: Lang; active: boolean; forecastTime?: number | null;
+}) {
   const places = useWeather((s) => s.places);
   const activeId = useWeather((s) => s.activeId);
   const prefs = useWeather((s) => s.prefs);
@@ -132,6 +134,8 @@ export function MapScreen({ lang, active }: { lang: Lang; active: boolean }) {
   const detailRef = useRef<GridField | null>(null);
   const sliderRef = useRef<HTMLInputElement>(null);
   const timeRef = useRef<HTMLSpanElement>(null);
+  const provenanceRef = useRef<HTMLSpanElement>(null);
+  const pendingForecastTime = useRef(forecastTime);
   const timelineUtcRef = useRef<number | null>(null);
   const visualClockRef = useRef<{timeMs:number;status:string;gapMinutes:number|null}|null>(null);
   const valueRef = useRef<HTMLSpanElement>(null);
@@ -181,7 +185,7 @@ export function MapScreen({ lang, active }: { lang: Lang; active: boolean }) {
       });
   };
   diagnosticsOpenRef.current = weatherDiagnosticsOpen;
-  const [kind, setKind] = useState<ShadeKind>(prefs.mapLayer);
+  const [kind, setKind] = useState<ShadeKind>(forecastTime !== null ? 2 : prefs.mapLayer);
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const [pins, setPins] = useState<Array<LiveCyclone & { x: number; y: number }>>([]);
@@ -207,19 +211,35 @@ export function MapScreen({ lang, active }: { lang: Lang; active: boolean }) {
     engine.canAdvanceRainTime = (timeMs) => modelRef.current?.canAdvanceTo(timeMs) ?? true;
     engineRef.current = engine;
     let lastRainLabelAt = 0;
+    const updateVisibleTime = (timeMs: number) => {
+      const label = timeRef.current;
+      if (!label) return;
+      label.dataset.forecastTime = String(timeMs);
+      label.textContent = formatClock(timeMs, tzRef.current, langRef.current);
+    };
     const refreshSourceClock = () => {
       const timeline = timelineUtcRef.current;
       if (dead || timeline === null || kindRef.current !== 2) return;
       const clock = modelRef.current?.getMapClock(timeline) ?? null;
       visualClockRef.current = clock;
-      if (timeRef.current)
-        timeRef.current.textContent = formatClock(clock?.timeMs ?? timeline, tzRef.current, langRef.current);
+      updateVisibleTime(clock?.timeMs ?? timeline);
     };
 
     // PERF PROBE: embedded ONLY in dedicated debug QA builds. Production
     // Vite bundles constant-fold this condition out of the shipped app.
     let probeReported = false;
     const paint = (info: FrameInfo) => {
+      if (kindRef.current === 2 && pendingForecastTime.current !== null && engine.hasSourceRain()) {
+        const target = pendingForecastTime.current;
+        const times = engine.activeGrid()?.times ?? [];
+        if (times.length && target >= times[0]! && target <= times[times.length - 1]!) {
+          const hour = times.reduce((best, time, index) =>
+            Math.abs(time - target) < Math.abs(times[best]! - target) ? index : best, 0);
+          pendingForecastTime.current = null;
+          engine.setHour(hour);
+          return;
+        }
+      }
       playbackWaitRef.current = info.playbackWaitingMs;
       timelineUtcRef.current = Number.isFinite(info.timeMs) ? info.timeMs : null;
       visualClockRef.current = kindRef.current === 2
@@ -271,10 +291,15 @@ export function MapScreen({ lang, active }: { lang: Lang; active: boolean }) {
       }
       const current = prefsRef.current;
       const language = langRef.current;
-      if (timeRef.current) {
-        timeRef.current.textContent = formatClock(
-          visualClockRef.current?.timeMs ?? info.timeMs, tzRef.current, language);
+      if (provenanceRef.current) {
+        const ar = language === "ar";
+        const spatial = kindRef.current === 2 &&
+          (modelRef.current?.isSpatialVisible() || modelRef.current?.hasZoomSnapshot());
+        const label = spatial ? (ar ? "توقع نموذج ECMWF" : "ECMWF model forecast") :
+          (ar ? "توقع النموذج" : "Model forecast");
+        if (provenanceRef.current.textContent !== label) provenanceRef.current.textContent = label;
       }
+      updateVisibleTime(visualClockRef.current?.timeMs ?? info.timeMs);
       if (coverageStatusRef.current) {
         const rain = kindRef.current === 2;
         const held = rain && visualClockRef.current?.status === "held-real-frame"
@@ -392,7 +417,7 @@ export function MapScreen({ lang, active }: { lang: Lang; active: boolean }) {
           doubleClickZoom: false,
         });
         const here = placeRef.current;
-        map.setView([here.lat, here.lon], 5);
+        map.setView([here.lat, here.lon], 6);
         const imageryUrl = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
         // Source-backed, very low-resolution ESRI imagery gives quick, real
         // global coverage during fast long-distance pans. At z3 the former
@@ -662,6 +687,7 @@ export function MapScreen({ lang, active }: { lang: Lang; active: boolean }) {
         mapRef.current = map;
         engine.attach(map);
         engine.setKind(kindRef.current);
+        if (pendingForecastTime.current !== null) engine.seekRainForecast(pendingForecastTime.current);
         setReady(true);
         if (import.meta.env.VITE_MYWEATHER_PERF_PROBE === "1")
           console.info("MYWEATHER_QA_MAP_MOUNT");
@@ -708,7 +734,11 @@ export function MapScreen({ lang, active }: { lang: Lang; active: boolean }) {
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready) return;
-    map.flyTo([place.lat, place.lon], Math.max(map.getZoom(), 6), { duration: 0.7 });
+    const center = map.getCenter();
+    if (Math.abs(center.lat - place.lat) > 0.0001 ||
+        Math.abs(((center.lng - place.lon + 540) % 360) - 180) > 0.0001) {
+      map.flyTo([place.lat, place.lon], Math.max(map.getZoom(), 6), { duration: 0.7 });
+    }
   }, [place.id, ready]);
 
   useEffect(() => {
@@ -723,8 +753,8 @@ export function MapScreen({ lang, active }: { lang: Lang; active: boolean }) {
   }, [kind, ready]);
 
   useEffect(() => {
-    setKind(prefs.mapLayer);
-  }, [prefs.mapLayer]);
+    if (forecastTime === null) setKind(prefs.mapLayer);
+  }, [prefs.mapLayer, forecastTime]);
 
   useEffect(() => {
     if (modelRef.current instanceof ReadyTileModel) modelRef.current.setDataSaver(prefs.dataSaver);
@@ -1462,6 +1492,7 @@ export function MapScreen({ lang, active }: { lang: Lang; active: boolean }) {
               } else {
                 rainTapRef.current = { count: 0, last: 0 };
               }
+              pendingForecastTime.current = null;
               setKind(id);
               setPrefs({ mapLayer: id });
             }}
@@ -1862,7 +1893,10 @@ export function MapScreen({ lang, active }: { lang: Lang; active: boolean }) {
                 onPointerUp={() => {
                   dragRef.current = false;
                 }}
-                onInput={(e) => engineRef.current?.setHour(Number(e.currentTarget.value))}
+                onInput={(e) => {
+                  pendingForecastTime.current = null;
+                  engineRef.current?.setHour(Number(e.currentTarget.value));
+                }}
               />
             </div>
             <div dir={lang==="ar"?"rtl":"ltr"}
@@ -1875,6 +1909,10 @@ export function MapScreen({ lang, active }: { lang: Lang; active: boolean }) {
               </span>
               <span ref={valueRef} className="min-w-0 whitespace-nowrap text-end font-semibold leading-tight text-accent"
                 role="status">—</span>
+            </div>
+            <div className="mt-1 flex flex-wrap justify-between gap-x-2 text-[0.65rem] text-muted">
+              <span ref={provenanceRef}>{lang === "ar" ? "توقع النموذج" : "Model forecast"}</span>
+              <span>{lang === "ar" ? "الرصد: لا يوجد رادار زمني لهذه الطبقة" : "Observations: no timed radar for this layer"}</span>
             </div>
             <div ref={coverageStatusRef} hidden role="status"
               className="mt-1 text-center text-[0.625rem] text-muted" />

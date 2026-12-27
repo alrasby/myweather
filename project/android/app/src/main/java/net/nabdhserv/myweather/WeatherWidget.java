@@ -329,7 +329,7 @@ public class WeatherWidget extends AppWidgetProvider {
         views.setTextColor(R.id.temp, fg);
         float density = densityOf(context);
         int iconDp = iconDp(w, h, wide, tall);
-        bindGlyph(views, data.optString("icon", "cloud"), dark, density, iconDp);
+        bindGlyph(context, views, data, dark, density, iconDp);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             views.setViewLayoutWidth(R.id.flip, iconDp, TypedValue.COMPLEX_UNIT_DIP);
             views.setViewLayoutHeight(R.id.flip, iconDp, TypedValue.COMPLEX_UNIT_DIP);
@@ -410,10 +410,15 @@ public class WeatherWidget extends AppWidgetProvider {
         return Math.max(18, Math.min(available, Math.min(cap, desired)));
     }
 
-    private static void bindGlyph(RemoteViews views, String name, boolean dark, float density, int dp) {
+    private static void bindGlyph(Context context, RemoteViews views, JSONObject data, boolean dark,
+                                  float density, int dp) {
         int px = Math.max(96, Math.round(dp * density));
-        Bitmap[] frames = WeatherGlyphs.frames(name, px, dark);
-        views.setImageViewBitmap(R.id.icon_a, frames[0]);
+        String name = data.optString("icon", "cloud");
+        Bitmap glyph = ("moon".equals(name) || "partly-night".equals(name))
+            ? WeatherGlyphs.studioFrame(context, name, px, dark,
+                WeatherGlyphs.currentLunarPhase(data, System.currentTimeMillis()), data.optBoolean("lunarSouth"))
+            : WeatherGlyphs.frame(name, px, dark, 0);
+        views.setImageViewBitmap(R.id.icon_a, glyph);
     }
 
     private static void bindDays(RemoteViews views, JSONObject data, int fg, boolean dark, float density, int maxRows) {

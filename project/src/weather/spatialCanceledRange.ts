@@ -7,13 +7,13 @@
 const PINNED_ECMWF_OM = /^https:\/\/openmeteo\.s3\.amazonaws\.com\/data_spatial\/ecmwf_ifs\/\d{4}\/\d{2}\/\d{2}\/\d{4}Z\/\d{4}-\d{2}-\d{2}T\d{4}\.om$/;
 const CACHE_ITEM_BYTES = 512 * 1024;
 type ByteRange = {start:number;end:number;length:number};
-function byteRange(request:string|null|undefined):ByteRange|null {
+function byteRange(request:string|null|undefined, limit = CACHE_ITEM_BYTES):ByteRange|null {
   const match=/^bytes=(\d+)-(\d+)$/i.exec(request??"");
   if(!match)return null;
   const start=Number(match[1]),end=Number(match[2]);
   const length=end-start+1;
   return Number.isSafeInteger(start)&&Number.isSafeInteger(end)&&
-    end>=start&&length>0&&length<=CACHE_ITEM_BYTES?{start,end,length}:null;
+    end>=start&&length>0&&length<=limit?{start,end,length}:null;
 }
 /** Only exact, immutable pinned ECMWF forecast files qualify. */
 export function canRetainStartedEcmwfRange(
@@ -28,7 +28,14 @@ export function certifiedAbortedEcmwfRange(
   status:number,responseContentRange:string|null,receivedBytes:number,
 ):boolean {
   if(!canRetainStartedEcmwfRange(url,method,requestRange)||status!==206)return false;
-  const wanted=byteRange(requestRange)!;
+  return matchesEcmwfByteRange(requestRange, status, responseContentRange, receivedBytes);
+}
+
+export function matchesEcmwfByteRange(
+  requestRange: string | null | undefined, status: number, responseContentRange: string | null, receivedBytes: number,
+): boolean {
+  const wanted = byteRange(requestRange, Number.MAX_SAFE_INTEGER);
+  if (!wanted || status !== 206) return false;
   if(receivedBytes!==wanted.length)return false;
   const match=/^bytes\s+(\d+)-(\d+)\/(\d+)$/i.exec(responseContentRange??"");
   if(!match)return false;

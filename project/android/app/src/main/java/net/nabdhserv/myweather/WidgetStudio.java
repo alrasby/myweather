@@ -310,7 +310,8 @@ final class WidgetStudio {
             return formatter.format(new Date());
         }
         Bitmap glyph(String icon) {
-            return glyphs.computeIfAbsent(icon, name -> WeatherGlyphs.frame(name, glyphPixels, dark, 0));
+            return glyphs.computeIfAbsent(icon, name -> WeatherGlyphs.studioFrame(context, name, glyphPixels, dark,
+                    WeatherGlyphs.currentLunarPhase(data, System.currentTimeMillis()), data.optBoolean("lunarSouth")));
         }
     }
 

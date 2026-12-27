@@ -456,6 +456,12 @@ export class FieldEngine {
     this.drawField();
   }
 
+  seekRainForecast(timeMs: number) {
+    if (this.kind !== 2 || !Number.isFinite(timeMs)) return;
+    const origin = rainClockWithoutGrid(this.rainClockOriginMs, 0);
+    this.setHour(Math.round((timeMs - origin) / 3_600_000));
+  }
+
   setPlaying(on: boolean) {
     this.playing = on;
     if (!on) this.weatherWaitSince = null;

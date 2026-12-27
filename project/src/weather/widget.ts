@@ -1,4 +1,5 @@
 import { readCacheFile } from "@/weather/api";
+import { moonState } from "@/weather/astro";
 import { dayKey, formatDayLabel, formatPercent, formatTemp, formatWind, placeTitle } from "@/weather/format";
 import { t, weatherKey } from "@/weather/i18n";
 import { localeFor } from "@/weather/locale";
@@ -31,6 +32,9 @@ function citySnap(bundle: WeatherBundle, place: Place, lang: Lang, unit: TempUni
   const detail = lang.toLowerCase().split("-")[0] === "ar";
   return {
     snapshotDateKey: today,
+    lunarAt: now,
+    lunarPhase: moonState(now).frac,
+    lunarSouth: place.lat < 0,
     feels: formatTemp(bundle.current.feels, unit, lang),
     humidity: formatPercent(bundle.current.humidity, lang),
     humidityValue: Number.isFinite(bundle.current.humidity) ? bundle.current.humidity : null,

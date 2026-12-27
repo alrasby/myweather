@@ -130,3 +130,19 @@ test("dateline wraps remain geographic, and malformed viewports never manufactur
  assert.deepEqual(spatialTileAlignedBounds({west:NaN,east:10,south:1,north:20},5,512),
   spatialViewportBounds({west:NaN,east:10,south:1,north:20}));
 });
+
+test("a wrapped tile-aligned latitude band avoids upstream's all-latitude snap", async () => {
+  const om = await import("@openmeteo/weather-map-layer");
+  const band = spatialTileAlignedBounds({ west: 174, east: 185, south: -25, north: -10 }, 6, 512);
+  const gaussian = om.defaultOmProtocolSettings.domainOptions.find(domain => domain.value === "ecmwf_ifs");
+  assert.ok(gaussian);
+  om.updateCurrentBounds(band);
+  const snapped = om.currentBounds;
+  assert.ok(snapped && snapped[1] < -85 && snapped[3] > 85);
+  const full = om.getRanges(gaussian.grid, snapped);
+  const bounded = om.getRanges(gaussian.grid, band);
+  const elements = (ranges: typeof full) => ranges.reduce((total, range) => total * (range.end - range.start), 1);
+  assert.ok(elements(bounded) < elements(full) / 3);
+  const wrappedCopy = spatialTileAlignedBounds({ west: -186, east: -175, south: -25, north: -10 }, 6, 512);
+  assert.deepEqual(wrappedCopy, band);
+});

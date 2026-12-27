@@ -735,3 +735,10 @@ separate ring and dual-city tools, and widget-to-city Home navigation are
 staged on feature/widget-studio from stable 114. See
 docs/WIDGET-STUDIO-ACCEPTANCE.md for the requirement-by-requirement status.
 Full acceptance and integration into main remain pending.
+
+## Test 138 source integration
+
+Test 138's widget, calendar and map changes are integrated into main source
+under the existing production identity. The separate signed QA build and
+Android verification are archived on private QA main. See
+[weather map roadmap](docs/WEATHER-MAP-ROADMAP.md) for results and product scope.

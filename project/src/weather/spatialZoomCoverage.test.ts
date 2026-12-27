@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {spatialZoomCaptureBounds,spatialZoomNeedsNewCoverage} from "./spatialZoomCoverage.ts";
+import {retainedWorldCoverage,spatialZoomCaptureBounds,spatialZoomNeedsNewCoverage} from "./spatialZoomCoverage.ts";
 
 test("a different Leaflet zoom requires newly delivered coherent tiles",()=>{
  assert.equal(spatialZoomNeedsNewCoverage(7,6),true);
@@ -27,4 +27,12 @@ test("zoom capture clips at the poles and respects exact tile boundaries", () =>
   assert.deepEqual(bounds, { left: 512, top: 0, right: 1024, bottom: 2048 });
   assert.equal(spatialZoomCaptureBounds(
     { x: 0, y: -600 }, { x: 300, y: -520 }, { x: 512, y: 512 }, 3), null);
+});
+
+test("retained weather crosses the dateline without counting uncovered pixels", () => {
+  const last = { left: 980, right: 1070, top: 60, bottom: 170 };
+  assert.deepEqual(retainedWorldCoverage({ left: -20, right: 20, top: 80, bottom: 160 }, last, 1024),
+    { shift: -1, overlaps: true, complete: true });
+  assert.deepEqual(retainedWorldCoverage({ left: -20, right: 60, top: 80, bottom: 160 }, last, 1024),
+    { shift: -1, overlaps: true, complete: false });
 });
