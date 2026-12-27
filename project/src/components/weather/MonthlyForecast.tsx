@@ -1,7 +1,8 @@
-import { CalendarDays, X } from "lucide-react";
+import { CalendarDays, Check, ChevronDown, Droplets, Thermometer, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { dayKey, formatNumber, formatTemp, placeTitle } from "@/weather/format";
 import { proxyFetch } from "@/weather/net";
+import "./MonthlyForecast.css";
 import type { Lang, Place, Prefs, WeatherBundle } from "@/weather/types";
 
 type Reading = { high: number | null; low: number | null; rain: number | null };
@@ -15,6 +16,7 @@ type SeasonalDaily = {
 export function MonthlyForecast({ place, bundle, lang, unit }: {
   place: Place; bundle: WeatherBundle; lang: Lang; unit: Prefs["temp"];
 }) {
+  const monthPicker = useRef<HTMLDetailsElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   const [monthIndex, setMonthIndex] = useState(0);
@@ -80,31 +82,66 @@ export function MonthlyForecast({ place, bundle, lang, unit }: {
         <CalendarDays size={17} aria-hidden="true" />
         {ar ? "توقعات الأشهر" : "Monthly outlook"}
       </button>
-      <dialog ref={dialog} onClose={() => setOpen(false)} aria-labelledby="monthly-forecast-heading"
-        className="wx-monthly-dialog wx-card fixed inset-0 m-auto max-h-[85dvh] w-[calc(100%-1.5rem)] max-w-xl overflow-auto rounded-3xl border border-line p-4 text-fg backdrop:bg-black/55"
+      <dialog ref={dialog} onClose={() => {
+        setOpen(false);
+        monthPicker.current?.removeAttribute("open");
+      }} aria-labelledby="monthly-forecast-heading"
+        className="wx-monthly-dialog fixed inset-0 m-auto max-h-[85dvh] w-[calc(100%-1.5rem)] max-w-xl overflow-auto rounded-3xl border border-line p-4 text-fg backdrop:bg-black/45"
         dir={ar ? "rtl" : "ltr"}>
         <header className="mb-4 flex items-start justify-between gap-3">
           <div>
             <h2 id="monthly-forecast-heading" className="text-lg font-bold">{ar ? "توقعات الأشهر" : "Monthly outlook"}</h2>
-            <p className="text-sm">{placeTitle(place, lang)}</p>
+            <p className="wx-monthly-place text-sm">{placeTitle(place, lang)}</p>
           </div>
           <button type="button" onClick={() => dialog.current?.close()} aria-label={ar ? "إغلاق" : "Close"}
             className="grid size-11 place-items-center rounded-full border border-line"><X size={19} /></button>
         </header>
-        <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] gap-2">
-          <select aria-label={ar ? "الشهر" : "Month"} value={monthIndex} onChange={e => setMonthIndex(Number(e.target.value))}
-            className="min-h-11 rounded-xl border border-line bg-transparent px-2">
-            {months.map((date, i) => <option key={i} value={i}>{monthLabel.format(date)}</option>)}
-          </select>
-          <select aria-label={ar ? "البيانات" : "Metric"} value={mode} onChange={e => setMode(e.target.value === "rain" ? "rain" : "temp")}
-            className="min-h-11 rounded-xl border border-line bg-transparent px-2">
-            <option value="temp">{ar ? "الحرارة" : "Temperature"}</option>
-            <option value="rain">{ar ? "الأمطار" : "Rain"}</option>
-          </select>
+        <div className="wx-monthly-controls">
+          <details ref={monthPicker} className="wx-monthly-picker"
+            onBlur={event => {
+              if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+            }}
+            onKeyDown={event => {
+              if (event.key !== "Escape" || !event.currentTarget.open) return;
+              event.preventDefault();
+              event.stopPropagation();
+              event.currentTarget.open = false;
+              event.currentTarget.querySelector("summary")?.focus();
+            }}>
+            <summary aria-label={`${ar ? "الشهر" : "Month"} · ${monthLabel.format(first)}`}>
+              <CalendarDays size={16} aria-hidden="true" />
+              <span>{monthLabel.format(first)}</span>
+              <ChevronDown size={15} aria-hidden="true" />
+            </summary>
+            <div className="wx-monthly-options">
+              {months.map((date, i) => (
+                <button key={date.getTime()} type="button" aria-pressed={i === monthIndex}
+                  onClick={() => {
+                    setMonthIndex(i);
+                    const picker = monthPicker.current;
+                    if (picker) {
+                      picker.open = false;
+                      picker.querySelector("summary")?.focus();
+                    }
+                  }}>
+                  {monthLabel.format(date)}
+                  {i === monthIndex && <Check size={17} aria-hidden="true" />}
+                </button>
+              ))}
+            </div>
+          </details>
+          <div className="wx-monthly-metrics" role="group" aria-label={ar ? "البيانات" : "Metric"}>
+            <button type="button" aria-pressed={mode === "temp"} onClick={() => setMode("temp")}>
+              <Thermometer size={15} aria-hidden="true" />{ar ? "الحرارة" : "Temperature"}
+            </button>
+            <button type="button" aria-pressed={mode === "rain"} onClick={() => setMode("rain")}>
+              <Droplets size={15} aria-hidden="true" />{ar ? "الأمطار" : "Rain"}
+            </button>
+          </div>
         </div>
-        <div className="grid grid-cols-7 gap-1 text-center text-xs">
+        <div className="wx-monthly-grid grid grid-cols-7 gap-1 text-center">
           {Array.from({ length: 7 }, (_, i) => (
-            <span key={`weekday-${i}`} className="truncate py-1">{weekdays.format(Date.UTC(2024, 0, 7 + i))}</span>
+            <span key={i} className="wx-monthly-weekday">{weekdays.format(Date.UTC(2024, 0, 7 + i))}</span>
           ))}
           {Array.from({ length: first.getUTCDay() }, (_, i) => <span key={`blank-${i}`} aria-hidden="true" />)}
           {Array.from({ length: days }, (_, i) => {
@@ -113,21 +150,24 @@ export function MonthlyForecast({ place, bundle, lang, unit }: {
             const reading = near ?? (date >= today ? seasonal?.get(date) : undefined);
             return (
               <div key={date} aria-current={date === today ? "date" : undefined}
-                className={`flex min-h-14 min-w-0 flex-col items-center justify-start rounded-lg border py-1 tabular-nums ${date === today ?
-                  "border-current" : near ? "border-line bg-current/10" : "border-transparent"}`}>
-                <span className="mb-1 font-medium">{formatNumber(i + 1, lang)}</span>
+                data-near={near ? "" : undefined}
+                className="wx-monthly-day">
+                <span className="wx-monthly-date">{formatNumber(i + 1, lang)}</span>
                 {reading && (mode === "temp" ? <>
                   <span className="font-bold">{temp(reading.high)}</span>
-                  <span className="opacity-75">{temp(reading.low)}</span>
+                  <span className="wx-monthly-low">{temp(reading.low)}</span>
                 </> : <span className="font-bold">{reading.rain !== null && Number.isFinite(reading.rain)
                   ? formatNumber(reading.rain, lang, 1) : "—"}</span>)}
               </div>
             );
           })}
         </div>
-        <p className="mt-3 text-xs leading-relaxed">
-          {ar ? "الخلايا المظللة تعرض التوقعات القريبة. بقية القيم تقديرات موسمية من Open‑Meteo للأشهر الثلاثة المقبلة، وقد تتغير. الأمطار بالملّيمتر."
-            : "Shaded days show the short-range forecast. Other values are seasonal estimates from Open‑Meteo for the next three months and may change. Rain is in millimetres."}
+        <p className="wx-monthly-note">
+          <span className="wx-monthly-key">
+            {ar ? "توقعات قريبة" : "Short-range forecast"}
+          </span>
+          {ar ? "بقية القيم تقديرات موسمية قابلة للتغيّر من Open‑Meteo. الأمطار بالملّيمتر."
+            : "Other values are seasonal estimates from Open‑Meteo and may change. Rain is in millimetres."}
         </p>
         {failed ? <div role="status" className="mt-2 text-sm">
           {ar ? "تعذّر تحميل التوقع الموسمي." : "Seasonal outlook unavailable."}

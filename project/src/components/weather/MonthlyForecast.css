@@ -1,0 +1,187 @@
+.wx-monthly-dialog {
+  --monthly-surface: #102b40;
+  --monthly-ink: #f3f9ff;
+  --monthly-muted: #bfd4e3;
+  --monthly-line: #a4cbe33d;
+  --monthly-control: #193c54;
+  --monthly-highlight: #214d65;
+  --monthly-accent: #94e4f6;
+  background-color: rgb(16 43 64 / 80%);
+  backdrop-filter: blur(18px);
+  color: var(--monthly-ink);
+  border-color: var(--monthly-line);
+  box-shadow: 0 18px 56px #010e2452;
+}
+
+html.light .wx-monthly-dialog {
+  --monthly-surface: #edf8ff;
+  --monthly-ink: #123148;
+  --monthly-muted: #35576c;
+  --monthly-line: #23557035;
+  --monthly-control: #dfedf6;
+  --monthly-highlight: #cbe9f4;
+  --monthly-accent: #145c79;
+  background-color: rgb(237 248 255 / 80%);
+}
+
+.wx-monthly-place,
+.wx-monthly-weekday,
+.wx-monthly-low,
+.wx-monthly-note {
+  color: var(--monthly-muted);
+}
+
+.wx-monthly-controls {
+  display: grid;
+  gap: .5rem;
+  margin-block-end: .8rem;
+}
+
+.wx-monthly-picker {
+  position: relative;
+  z-index: 1;
+}
+
+.wx-monthly-picker summary,
+.wx-monthly-options button,
+.wx-monthly-metrics button {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  min-height: 44px;
+  padding-inline: .75rem;
+  font-size: .875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.wx-monthly-picker summary,
+.wx-monthly-metrics {
+  border: 1px solid var(--monthly-line);
+  border-radius: .85rem;
+  background: var(--monthly-control);
+}
+
+.wx-monthly-picker summary::-webkit-details-marker {
+  display: none;
+}
+
+.wx-monthly-picker summary span {
+  flex: 1;
+}
+
+.wx-monthly-options {
+  position: absolute;
+  inset: calc(100% + .25rem) 0 auto;
+  padding: .25rem;
+  border: 1px solid var(--monthly-line);
+  border-radius: .85rem;
+  background: var(--monthly-surface);
+  box-shadow: 0 8px 24px #091c3860;
+}
+
+.wx-monthly-options button {
+  justify-content: space-between;
+  width: 100%;
+  border-radius: .6rem;
+}
+
+.wx-monthly-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .2rem;
+  padding: .2rem;
+}
+
+.wx-monthly-metrics button {
+  justify-content: center;
+  border-radius: .65rem;
+  padding-inline: .25rem;
+}
+
+.wx-monthly-controls button[aria-pressed="true"] {
+  background: var(--monthly-highlight);
+  color: var(--monthly-accent);
+}
+
+.wx-monthly-dialog :is(button, summary):focus-visible {
+  outline: 2px solid var(--monthly-accent);
+  outline-offset: -2px;
+}
+
+.wx-monthly-grid {
+  font-size: .75rem;
+}
+
+.wx-monthly-weekday {
+  padding-block: .35rem;
+  font-size: clamp(.56rem, 2.6vw, .75rem);
+  font-weight: 600;
+}
+
+.wx-monthly-day {
+  display: flex;
+  min-width: 0;
+  min-height: 3.65rem;
+  flex-direction: column;
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: .65rem;
+  padding-block: .25rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+
+.wx-monthly-day[data-near] {
+  background: var(--monthly-highlight);
+  border-color: var(--monthly-line);
+}
+
+.wx-monthly-day[aria-current="date"] {
+  border-color: var(--monthly-accent);
+}
+
+.wx-monthly-date {
+  margin-block-end: .2rem;
+  font-weight: 600;
+}
+
+.wx-monthly-day[aria-current="date"] .wx-monthly-date {
+  background: var(--monthly-accent);
+  color: var(--monthly-surface);
+  border-radius: 1rem;
+  padding-inline: .35rem;
+}
+
+.wx-monthly-note {
+  margin-block-start: .85rem;
+  border-block-start: 1px solid var(--monthly-line);
+  padding-block-start: .65rem;
+  font-size: .75rem;
+  line-height: 1.55;
+}
+
+.wx-monthly-key {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  margin-block-end: .2rem;
+  color: var(--monthly-ink);
+  font-weight: 650;
+}
+
+.wx-monthly-key::before {
+  content: "";
+  width: .65rem;
+  height: .65rem;
+  border: 1px solid var(--monthly-line);
+  border-radius: .2rem;
+  background: var(--monthly-highlight);
+}
+
+@media (min-width: 420px) {
+  .wx-monthly-controls {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+  }
+}
