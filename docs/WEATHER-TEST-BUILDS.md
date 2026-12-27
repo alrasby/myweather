@@ -72,3 +72,22 @@ forecast-hour problems in the initial attempts. The original 142 count of
 results compare 138 with 143. Test 143 remained animated with gaps of
 varying duration and retained coverage during every sampled transition.
 Production app source remains the 138 integration.
+
+## Test 144 source integration and Test 145 candidate
+
+The 114 line already contained the 138 source integration at `4c1d3bb`.
+This change brings that line to the archived Test 144 application source,
+keeping the production application ID, build metadata and display labels.
+Test 145 is the same integrated application source with the dedicated
+Test identity and version code 145.
+
+The 144 Android 15 runs showed better retention than 138 and a shorter
+antimeridian pause. Sapporo still had a longer playback gap than 143,
+and Muscat regressed versus 143 in the reversed-order run. These results
+support preserving the work in source control. Production promotion
+requires a separate decision and validation.
+[Matched Android 15 evidence](https://github.com/alrasby/taqsi-android-weather-qa/actions/runs/52081258575)
+
+The owner confirmed Google Play serves version 1.0.0, build 100.
+The checked-in production build identity is 114. Performance against
+the Play-distributed build 100 has not been measured.

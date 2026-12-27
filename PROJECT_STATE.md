@@ -742,3 +742,12 @@ Test 138's widget, calendar and map changes are integrated into main source
 under the existing production identity. The separate signed QA build and
 Android verification are archived on private QA main. See
 [weather map roadmap](docs/WEATHER-MAP-ROADMAP.md) for results and product scope.
+
+## Test 144 source preservation
+
+Integrated the archived Test 144 application changes into the 114 line
+that already had the Test 138 checkpoint. The production build identity
+is 114. The owner confirmed the published Google Play build is 100.
+The separate Test 145 candidate uses the integrated source and existing
+Test signing identity. See [weather build ledger](docs/WEATHER-TEST-BUILDS.md)
+for the Android measurements and remaining playback regressions.

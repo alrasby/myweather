@@ -35,3 +35,16 @@ test("uses the strongest remaining gust or falls back to the daily forecast", ()
   assert.deepEqual(todayForecast(bundle, Date.parse("2026-12-22T19:30:00Z")), { kind: "daily", code: 2, high: 28 });
   assert.equal(todayForecast(bundle, Date.parse("2026-12-22T20:00:00Z")), null);
 });
+
+test("reports an end window only at a consecutive dry forecast hour", () => {
+  const bundle = forecast([
+    ["2026-12-22T17:00:00Z", 61, 2, 0],
+    ["2026-12-22T18:00:00Z", 61, 1, 0],
+    ["2026-12-22T19:00:00Z", 2, 0, 0],
+  ]);
+  assert.deepEqual(todayForecast(bundle, now), {
+    kind: "rain", time: bundle.hourly[0]!.t, end: bundle.hourly[2]!.t,
+  });
+  bundle.hourly.splice(1, 1);
+  assert.deepEqual(todayForecast(bundle, now), { kind: "rain", time: bundle.hourly[0]!.t });
+});

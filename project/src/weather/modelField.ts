@@ -70,7 +70,7 @@ export type WeatherModelDiagnostics = {
   /** A certified same-zoom source is held while nearby tile edges refresh. */
   viewportHeld?: boolean;
   lastZoomTransition?: { validTime: string; visibleMs: number; reason: string } | null;
-  zoomSnapshot?: { visible: boolean; validTime: string | null; visibleMs: number };
+  zoomSnapshot?: { visible: boolean; overlaps?: boolean; validTime: string | null; visibleMs: number };
   /** Number of truly overlapping source holds in this renderer session. */
   viewportHoldActivations?: number;
   /** Same-zoom pans that avoided unconditional opacity-zero reset. */
@@ -107,6 +107,7 @@ export type WeatherModelDiagnostics = {
   rateLimitedResponses: number;
   rateLimitRemainingMs: number;
   viewportTransition?: { zoom: number; firstCoverageMs: number | null; firstCompleteMs: number | null } | null;
+  successorPreparation?: { started: number; completed: number };
   startupMs: { metadata: number | null; firstCloudReady: number | null; firstCompleteReady: number | null };
 };
 
@@ -520,6 +521,8 @@ export class ModelField {
   private playbackActive = false;
   private allowIdlePlaybackPrime = false;
   private idlePrimeBase: number | null = null;
+  private preparedSuccessorStarts = 0;
+  private preparedSuccessorCompletions = 0;
   private sourceBackedFallback = false;
   private fallbackForMissingHour = false;
   private lastSyncAt = 0;
@@ -556,7 +559,7 @@ export class ModelField {
   private firstCloudReadyMs: number | null = null;
   private firstCompleteReadyMs: number | null = null;
   private updateBoundsListener: (() => void) | null = null;
-  private zoomSnapshot: { overlay: ImageOverlay; makeBounds: typeof import("leaflet").latLngBounds; tiles: RetainedTileFootprint; time: number; visibleSince: number | null } | null = null;
+  private zoomSnapshot: { overlay: ImageOverlay; canvas: HTMLCanvasElement; makeBounds: typeof import("leaflet").latLngBounds; tiles: RetainedTileFootprint; time: number; visibleSince: number | null } | null = null;
   private retrySpatialMetadata: (() => void) | null = null;
   private metadataRetryAt = Infinity;
   private zoomStartListener: (() => void) | null = null;
@@ -605,12 +608,23 @@ export class ModelField {
     overlay.setOpacity(1);
   }
 
-  hasZoomSnapshot(): boolean {
-    const overlay = this.zoomSnapshot?.overlay;
+  private hasRetainedPixels(requireComplete = false): boolean {
+    const snapshot = this.zoomSnapshot;
     const coverage = this.retainedCoverage();
-    return !!overlay && overlay.options.opacity !== 0 && !!this.map?.hasLayer(overlay) &&
-      (overlay.getElement()?.naturalWidth ?? 0) > 0 &&
-      coverage?.shift === 0 && coverage.complete;
+    return !!snapshot && snapshot.overlay.options.opacity !== 0 &&
+      !!this.map?.hasLayer(snapshot.overlay) && snapshot.canvas.isConnected &&
+      coverage?.shift === 0 && (requireComplete ? coverage.complete : coverage.overlaps);
+  }
+
+  hasZoomSnapshot(): boolean {
+    return this.hasRetainedPixels(true);
+  }
+
+  private showRetainedPixels() {
+    if (!this.zoomSnapshot || !this.retainedCoverage()?.overlaps) return;
+    this.alignRetainedWorld();
+    this.zoomSnapshot.overlay.setOpacity(1);
+    this.zoomSnapshot.visibleSince ??= performance.now();
   }
 
   private moveStartListener: (() => void) | null = null;
@@ -706,6 +720,9 @@ export class ModelField {
       cancelledSpeculation = false;
       lastSampleAt = 0;
       this.viewportMoving = true;
+      // Suspend new speculative scheduling during the gesture. The
+      // geographically aware move handler retires a successor only on a
+      // real change of region or zoom, including normalized world copies.
     };
     const onMove = () => {
       this.alignRetainedWorld();
@@ -756,6 +773,7 @@ export class ModelField {
         [...this.frames.values()].some(frame => spatialZoomNeedsNewCoverage(frame.requestedZoom, zoom));
       const policyChanged = this.refreshSpatialBudget();
       if (zoomChanged || policyChanged) {
+        this.showRetainedPixels();
         for (const step of [...this.frames.keys()]) this.discardFrame(step);
         this.orderKey = "";
         this.spatialVisible = false;
@@ -764,18 +782,17 @@ export class ModelField {
         this.viewportSettleTimer = null;
         this.viewportSettleUntil = 0;
         this.speculationResumeAt = Date.now() + 1200;
-        const snapshot = this.zoomSnapshot?.overlay;
-        if (snapshot && this.retainedCoverage()?.overlaps) {
-          snapshot.addTo(map).setOpacity(1);
-          if (this.hasZoomSnapshot() && this.zoomSnapshot && this.zoomSnapshot.visibleSince === null) {
-            this.zoomSnapshot.visibleSince = performance.now();
-          }
-        }
         if (this.visible && !this.hasZoomSnapshot()) this.onMiss?.();
         this.pump();
         return;
       }
-      if (this.zoomSnapshot?.overlay.options.opacity === 0) this.clearZoomSnapshot("pan-unneeded");
+      // A seam pan can invalidate the current tile generation even when
+      // Leaflet's zoom is unchanged. Keep the captured tiles until the
+      // viewport has been re-certified, including across a following pinch.
+      const currentFrame = this.frames.get(this.base);
+      if (currentFrame?.coverageSnapshot?.().every(layer => layer.complete) !== true) {
+        this.showRetainedPixels();
+      }
       if (!this.spatialBudget.allow) return;
       // The next settled viewport is a single decoding generation. Repeated
       // moveend events during a continental fling must not immediately
@@ -843,8 +860,8 @@ export class ModelField {
       const frame = step === null ? undefined : this.frames.get(step);
       const time = step === null ? undefined : this.times[step];
       const zoom = map.getZoom();
-      if (!frame?.ready || (!this.spatialVisible && !frame.viewportHeld) ||
-          frame.opacity < 0.49 || time === undefined) return;
+      if (!frame || frame.opacity < 0.49 || time === undefined ||
+          (!frame.ready && !frame.viewportHeld && !this.spatialVisible)) return;
       const pixels = map.getPixelBounds();
       const min = pixels.min;
       const max = pixels.max;
@@ -854,7 +871,9 @@ export class ModelField {
         const size = layer.getTileSize?.();
         return size?.x === tileSize.x && size.y === tileSize.y;
       })) return;
-      const capture = spatialZoomCaptureBounds(min, max, tileSize, zoom);
+      const capture = spatialZoomCaptureBounds(
+        { x: min.x - tileSize.x, y: min.y - tileSize.y },
+        { x: max.x + tileSize.x, y: max.y + tileSize.y }, tileSize, zoom);
       if (!capture) return;
       const { left, top, right, bottom } = capture;
       const width = right - left, height = bottom - top;
@@ -876,7 +895,7 @@ export class ModelField {
           for (const tile of Object.values(layer._tiles ?? {})) {
             const coords = tile.coords;
             const image = tile.el;
-            if (!tile.loaded || !tile.current || coords?.z !== zoom ||
+            if (!tile.loaded || coords?.z !== zoom ||
                 coords.x === undefined || coords.y === undefined ||
                 image?.style?.visibility === "hidden" || image?.style?.opacity === "0" ||
                 (!(image instanceof HTMLCanvasElement) && !(image instanceof HTMLImageElement)) ||
@@ -905,32 +924,22 @@ export class ModelField {
               tileSize.x * scale, tileSize.y * scale);
           }
         }
-        // Fade inward from the captured geographic bounds without
-        // extending or resampling the forecast beyond its actual coverage.
-        ctx.globalCompositeOperation = "destination-out";
-        const w = canvas.width, h = canvas.height;
-        const edge = Math.min(32, w / 8, h / 8);
-        for (const [x, y, dx, dy, fillWidth, fillHeight] of [
-          [0, 0, edge, 0, edge, h], [w - edge, 0, edge, 0, edge, h],
-          [0, 0, 0, edge, w, edge], [0, h - edge, 0, edge, w, edge],
-        ]) {
-          const mask = ctx.createLinearGradient(x!, y!, x! + dx!, y! + dy!);
-          const reverse = x! > 0 || y! > 0;
-          mask.addColorStop(0, reverse ? "transparent" : "black");
-          mask.addColorStop(1, reverse ? "black" : "transparent");
-          ctx.fillStyle = mask;
-          ctx.fillRect(x!, y!, fillWidth!, fillHeight!);
-        }
         const bounds = leaflet.latLngBounds(
           map.unproject([left, top], zoom), map.unproject([right, bottom], zoom));
-        const overlay = leaflet.imageOverlay(canvas.toDataURL(), bounds, { pane: "wx-zoom-weather", opacity: 0 });
-        overlay.on("load", () => {
-          if (this.zoomSnapshot?.overlay !== overlay || this.spatialVisible || !this.hasZoomSnapshot()) return;
-          this.zoomSnapshot.visibleSince ??= performance.now();
-          this.onLive?.();
-          this.onClockFrameChanged?.();
-        });
-        this.zoomSnapshot = { overlay, makeBounds: leaflet.latLngBounds, tiles, time, visibleSince: null };
+        // Keep the existing drawn canvas as a positioned Leaflet overlay.
+        // Encoding PNG and waiting on a second image decode left an
+        // interval with neither the retired grids nor the retained raster.
+        const CanvasOverlay = leaflet.ImageOverlay.extend({
+          _initImage(this: { _image: HTMLCanvasElement; _zoomAnimated?: boolean }) {
+            this._image = canvas;
+            canvas.classList.add("leaflet-image-layer");
+            if (this._zoomAnimated) canvas.classList.add("leaflet-zoom-animated");
+            canvas.style.pointerEvents = "none";
+            canvas.setAttribute("aria-hidden", "true");
+          },
+        }) as typeof ImageOverlay;
+        const overlay = new CanvasOverlay("", bounds, { pane: "wx-zoom-weather", opacity: 0 });
+        this.zoomSnapshot = { overlay, canvas, makeBounds: leaflet.latLngBounds, tiles, time, visibleSince: null };
         overlay.addTo(map);
       } catch {
         // Unsupported or unreadable raster: use the existing source fallback.
@@ -1053,7 +1062,6 @@ export class ModelField {
       // During a gesture, only already-rendered ECMWF pixels can move the
       // clock. Recheck the live viewport, since Leaflet's ready flag can
       // still describe the viewport before the pan or zoom.
-      if (this.hasZoomSnapshot()) return false;
       const steps = f > 0 ? [i, i + 1] : [i];
       return steps.every(step => {
         const frame = this.frames.get(step);
@@ -1067,7 +1075,8 @@ export class ModelField {
     for (const [step, frame] of this.frames) if (frame.ready && !frame.viewportHeld) ready.add(step);
     // Prior georeferenced source pixels remain visible during a nearby pan,
     // but must NOT authorize advancing into an unrendered forecast hour.
-    if ([...this.frames.values()].some(frame => frame.viewportHeld && frame.opacity > 0.1)) return false;
+    if (this.frames.get(i)?.viewportHeld ||
+        (f > 0 && this.frames.get(i + 1)?.viewportHeld)) return false;
     const blocked = new Set<number>();
     for (const [step, until] of this.failedUntil) if (until > Date.now()) blocked.add(step);
     return canAdvanceSpatialTime(i, ready, blocked, this.loading, this.sourceBackedFallback, f > 0 ? this.base : null);
@@ -1166,6 +1175,7 @@ export class ModelField {
       lastZoomTransition: this.lastZoomTransition,
       zoomSnapshot: {
         visible: this.hasZoomSnapshot(),
+        overlaps: this.hasRetainedPixels(),
         validTime: this.zoomSnapshot ? new Date(this.zoomSnapshot.time).toISOString() : null,
         visibleMs: this.zoomSnapshot?.visibleSince == null ? 0 :
           Math.round(performance.now() - this.zoomSnapshot.visibleSince),
@@ -1217,6 +1227,7 @@ export class ModelField {
         firstCoverageMs: this.viewportTransition.firstCoverageMs,
         firstCompleteMs: this.viewportTransition.firstCompleteMs,
       } : null,
+      successorPreparation: { started: this.preparedSuccessorStarts, completed: this.preparedSuccessorCompletions },
       startupMs: {
         metadata: this.metadataReadyMs,
         firstCloudReady: this.firstCloudReadyMs,
@@ -1346,14 +1357,21 @@ export class ModelField {
       this.refreshSince = now;
     }
     const refreshAge = viewportRefreshing ? now - this.refreshSince : 0;
+    const currentCovered = !!current?.ready && !current.viewportHeld &&
+      !this.loading.has(this.base) && current.loaded.every(Boolean) &&
+      current.coverageSnapshot?.().every(layer => layer.complete) === true;
+    // Once real coverage for this viewport is complete and gestures have
+    // settled, the immediate successor can fill all three hidden layers.
+    // Retained imagery never qualifies as completed viewport work.
+    const certifiedSuccessorWindow = currentCovered && !viewportRefreshing &&
+      (!this.viewportTransition || performance.now() - this.viewportTransition.startedAt >= 260);
     // Give the first Play tap a head start using the same decoder budget.
     // Start once per visible session, only after all present layers finish
     // and the viewport has remained idle. A seek still cancels this work.
     const primeFirstPlaybackHour = !this.playbackActive && this.allowIdlePlaybackPrime &&
       this.blend === 0 && (this.idlePrimeBase === this.base
         ? this.loading.has(this.base + 1)
-        : this.idlePrimeBase === null && !!current?.ready && !viewportRefreshing &&
-          current.layerFinishedAt.every(at => at > 0 && now - at >= 1500));
+        : this.idlePrimeBase === null && certifiedSuccessorWindow && !!current);
     // On compact Android views, start the second lookahead during the blend
     // rather than at the hour boundary. Only one incomplete hour can load.
     // Keep an already-started lookahead if the playhead's fraction falls.
@@ -1366,7 +1384,7 @@ export class ModelField {
       (this.viewportTransition !== null && performance.now() - this.viewportTransition.startedAt < 4000);
     const plan = planSpatialRequests(
       this.base, this.times.length, ready, this.loading, blocked, viewportRefreshing, refreshAge, this.playbackActive, this.viewportMoving, deferSecondLookahead,
-      now < this.speculationResumeAt && this.blend < 0.65, primeFirstPlaybackHour,
+      now < this.speculationResumeAt && this.blend < 0.65, primeFirstPlaybackHour, certifiedSuccessorWindow,
     );
 
     // Cancel obsolete decoding before scheduling the most relevant forecast.
@@ -1374,10 +1392,11 @@ export class ModelField {
     for (const step of plan.cancel) this.discardFrame(step);
     this.dropFar(this.base);
     if (plan.start !== null && !this.frames.has(plan.start) && !this.loading.has(plan.start)) {
+      if (plan.start > this.base && !certifiedSuccessorWindow) return;
       if (primeFirstPlaybackHour && plan.start === this.base + 1) this.idlePrimeBase = this.base;
       this.failedUntil.delete(plan.start);
       this.mount(plan.start, this.compactSpatialTiles &&
-        (this.firstCompleteReadyMs === null || recoveringViewport));
+        (this.firstCompleteReadyMs === null || recoveringViewport), plan.start === this.base + 1);
     }
   }
 
@@ -1423,12 +1442,13 @@ export class ModelField {
     return false;
   }
 
-  private mount(step: number, quickCoverage = false) {
+  private mount(step: number, quickCoverage = false, preparedSuccessor = false) {
     const adapter = this.adapter;
     const map = this.map;
     if (!adapter || !map) return;
     const token = ++this.seq;
     this.loading.add(step);
+    if (preparedSuccessor) this.preparedSuccessorStarts++;
     // Model tiles are expensive to decode: keep the current frame stable while
     // dragging/pinching, then fetch the new viewport once interaction settles.
     // Use coherent ECMWF model fields for actual cloud shape, precipitation
@@ -1578,6 +1598,7 @@ export class ModelField {
       frame.ready = ready;
       this.orderKey = "";
       if (ready) {
+        if (preparedSuccessor && step === this.base + 1) this.preparedSuccessorCompletions++;
         frame.lastCertifiedView = rasterView();
         frame.viewportHoldStartedAt = 0;
         frame.coverageZoom = map.getZoom();
@@ -1851,7 +1872,8 @@ export class ModelField {
     // after either first real tile or a bounded 1.3-second deadline.
     made[0]!.on("tileload", mountSnow);
     made[1]!.on("tileload", mountSnow);
-    frame.snowStartTimer = window.setTimeout(mountSnow, quickCoverage ? 250 : 1300);
+    if (preparedSuccessor) mountSnow();
+    else frame.snowStartTimer = window.setTimeout(mountSnow, quickCoverage ? 250 : 1300);
   }
 
   /** الساعة الأقدم تخفت بينما الساعة الأحدث تظهر، فتنساب الكتل بدل القفزة. */
@@ -1888,11 +1910,7 @@ export class ModelField {
     if (plan.goals.size === 0 && this.spatialVisible &&
         (cooldown || spatialRateLimit.remainingMs() > 0)) {
       this.zoomStartListener?.();
-      const snapshot = this.zoomSnapshot?.overlay;
-      if (snapshot && this.map && this.retainedCoverage()?.overlaps) {
-        snapshot.setOpacity(1);
-        if (this.hasZoomSnapshot()) this.zoomSnapshot!.visibleSince ??= performance.now();
-      }
+      this.showRetainedPixels();
     }
     const preview = !fallbackForHour && !cooldown && plan.goals.size === 0 && requested &&
       !requested.ready && requested.previewReady ? requested : null;
@@ -1965,12 +1983,16 @@ export class ModelField {
       (sum, frame) => sum + (frame.ready ? Math.max(0, frame.opacity) : 0), 0,
     );
     const replacementReady = !this.zoomSnapshot || [...this.frames.values()].some(frame =>
-      frame.ready && !frame.viewportHeld && frame.opacity > 0.01 &&
+      frame.ready && !frame.viewportHeld && frame.opacity >= 0.49 &&
       frame.coverageZoom === this.map?.getZoom() &&
       frame.coverageSnapshot?.().every(layer => layer.complete));
+    if (!replacementReady) this.showRetainedPixels();
     const nextVisible = !fallbackForHour && this.diagnosticMode !== "fallback" &&
       completedOpacity >= 0.88 && replacementReady;
-    if (nextVisible && !this.viewportMoving) this.clearZoomSnapshot("replacement-ready");
+    if (nextVisible) {
+      if (this.viewportMoving) this.zoomSnapshot?.overlay.setOpacity(0);
+      else this.clearZoomSnapshot("replacement-ready");
+    }
     if (spatialCoverageChanged(this.spatialVisible, nextVisible)) {
       this.spatialVisible = nextVisible;
       // Visibility changes require switching the fallback renderer. Repeated

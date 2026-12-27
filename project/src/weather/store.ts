@@ -69,6 +69,7 @@ function readPrefs(): Prefs {
       lang: oneOf(raw.lang, ["system", "ar", "en"] as const, DEFAULT_PREFS.lang),
       theme: oneOf(raw.theme, ["sun", "system", "light", "dark"] as const, DEFAULT_PREFS.theme),
       mapLayer: raw.mapLayer === 0 || raw.mapLayer === 1 || raw.mapLayer === 2 ? raw.mapLayer : DEFAULT_PREFS.mapLayer,
+      mapLayerChosen: raw.mapLayerChosen ?? (raw.mapLayer === 0 || raw.mapLayer === 1 || raw.mapLayer === 2),
       refreshMin: oneOf(String(raw.refreshMin), ["0", "15", "30", "60", "180", "360"] as const, String(DEFAULT_PREFS.refreshMin)) === String(raw.refreshMin)
         ? (raw.refreshMin as Prefs["refreshMin"])
         : DEFAULT_PREFS.refreshMin,

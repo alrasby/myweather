@@ -46,6 +46,7 @@ export type Prefs = {
   /** يُضبط عند لمس مفتاح الأعاصير حتى لا نُعيد فتحه بعد إغلاقه يدويًا. */
   stormsSet?: boolean;
   mapLayer: ShadeKind;
+  mapLayerChosen?: boolean;
   refreshMin: RefreshMin;
   alerts: boolean;
   wifiOnly: boolean;
@@ -193,6 +194,7 @@ export const DEFAULT_PREFS: Prefs = {
   dismissedTodayOutlooks: {},
   storms: true,
   mapLayer: 1,
+  mapLayerChosen: false,
   refreshMin: 15,
   alerts: true,
   wifiOnly: false,

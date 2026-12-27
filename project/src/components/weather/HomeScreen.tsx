@@ -543,6 +543,12 @@ function TodayForecastText({ summary, timezone, lang, prefs }: {
     ar: { rain: "أمطار متوقعة", snow: "ثلوج متوقعة", storm: "عواصف رعدية متوقعة" },
     en: { rain: "Rain expected", snow: "Snow expected", storm: "Thunderstorms expected" },
   };
+  if (summary.end !== undefined) {
+    const end = <bdi>{formatHour24(summary.end, timezone)}</bdi>;
+    return lang === "ar"
+      ? <>{weather.ar[summary.kind]} قرب {time} وحتى نحو {end}</>
+      : <>{weather.en[summary.kind]} around {time} until about {end}</>;
+  }
   return lang === "ar"
     ? <>{weather.ar[summary.kind]} قرب {time}</>
     : <>{weather.en[summary.kind]} around {time}</>;

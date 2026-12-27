@@ -41,6 +41,7 @@ export function planSpatialRequests(
   deferSecondLookahead = false,
   recentlyPanned = false,
   primeFirstPlaybackHour = false,
+  certifiedSuccessorWindow = false,
 ): { cancel: number[]; start: number | null } {
   // Keep two upcoming hours prepared without decoding more than one
   // incomplete frame at a time. The second lookahead becomes eligible only
@@ -69,7 +70,8 @@ export function planSpatialRequests(
   // current viewport. Keep any already-running lookahead, but launch no new
   // speculative model until movement has been idle for a bounded interval.
   // Missing requested-hour data always takes priority without this throttle.
-  const deferNewSpeculation = recentlyPanned && ready.has(requested);
+  const deferNewSpeculation = recentlyPanned && ready.has(requested) &&
+    !(certifiedSuccessorWindow && candidates[0] === requested + 1);
   const desired = deferred || deferNewSpeculation ? null : candidates[0] ?? null;
   // Don't abort an in-flight speculative hour for a *small* gesture. Only
   // large pans/zoom discard it in ModelField; otherwise retain its cached

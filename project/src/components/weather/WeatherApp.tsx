@@ -1,3 +1,4 @@
+import { todayForecast } from "@/weather/todayForecast";
 import { foregroundRefresh } from "@/weather/foregroundRefresh";
 import { celestialMotion } from "@/weather/celestialMotion";
 import { Capacitor, SystemBars, SystemBarsStyle, SystemBarType } from "@capacitor/core";
@@ -46,6 +47,7 @@ export function WeatherApp() {
   const prefs = useWeather((s) => s.prefs);
   const bundle = useWeather((s) => s.bundle);
   const estimated = useWeather((s) => s.estimated);
+  const stale = useWeather((s) => s.stale);
   const here = useWeather((s) => s.here);
   const [herePack, setHerePack] = useState<{ place: NonNullable<typeof here>; bundle: WeatherBundle } | null>(null);
   const [widgetForecastRevision, setWidgetForecastRevision] = useState(0);
@@ -259,6 +261,10 @@ export function WeatherApp() {
   }, [hydrated, bundle?.placeId, place.id, tab, prefs.dataSaver]);
 
   const showMap = tab === "map";
+  const currentOutlook = sky ? todayForecast(sky, clock) : null;
+  const rainSoon = currentOutlook && currentOutlook.kind !== "daily" && currentOutlook.kind !== "gust" &&
+    currentOutlook.time - clock <= 3 * 3_600_000;
+  const initialMapLayer = prefs.mapLayerChosen || estimated || stale || !rainSoon ? prefs.mapLayer : 2;
   const code = sky?.current.code ?? 0;
   const celestial = celestialMotion(place.lat, place.lon, clock, sky?.daily);
 
@@ -290,7 +296,7 @@ export function WeatherApp() {
         <section className={`relative min-h-0 min-w-0 flex-1 ${tab === "map" ? "" : "hidden"}`}>
           {showMap ? (
             <Suspense fallback={<div className="h-full" />}>
-              <MapScreen lang={lang} active={tab === "map"} forecastTime={mapForecastTime} />
+              <MapScreen lang={lang} active={tab === "map"} forecastTime={mapForecastTime} initialLayer={initialMapLayer} />
             </Suspense>
           ) : null}
         </section>

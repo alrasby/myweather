@@ -93,8 +93,8 @@ function sameFetch(a: FetchBox | null, b: FetchBox | null): boolean {
   return true;
 }
 
-export function MapScreen({ lang, active, forecastTime = null }: {
-  lang: Lang; active: boolean; forecastTime?: number | null;
+export function MapScreen({ lang, active, forecastTime = null, initialLayer }: {
+  lang: Lang; active: boolean; forecastTime?: number | null; initialLayer?: ShadeKind;
 }) {
   const places = useWeather((s) => s.places);
   const activeId = useWeather((s) => s.activeId);
@@ -185,7 +185,7 @@ export function MapScreen({ lang, active, forecastTime = null }: {
       });
   };
   diagnosticsOpenRef.current = weatherDiagnosticsOpen;
-  const [kind, setKind] = useState<ShadeKind>(forecastTime !== null ? 2 : prefs.mapLayer);
+  const [kind, setKind] = useState<ShadeKind>(forecastTime !== null ? 2 : initialLayer ?? prefs.mapLayer);
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const [pins, setPins] = useState<Array<LiveCyclone & { x: number; y: number }>>([]);
@@ -753,8 +753,8 @@ export function MapScreen({ lang, active, forecastTime = null }: {
   }, [kind, ready]);
 
   useEffect(() => {
-    if (forecastTime === null) setKind(prefs.mapLayer);
-  }, [prefs.mapLayer, forecastTime]);
+    if (forecastTime === null && prefs.mapLayerChosen) setKind(prefs.mapLayer);
+  }, [prefs.mapLayer, prefs.mapLayerChosen, forecastTime]);
 
   useEffect(() => {
     if (modelRef.current instanceof ReadyTileModel) modelRef.current.setDataSaver(prefs.dataSaver);
@@ -1494,7 +1494,7 @@ export function MapScreen({ lang, active, forecastTime = null }: {
               }
               pendingForecastTime.current = null;
               setKind(id);
-              setPrefs({ mapLayer: id });
+              setPrefs({ mapLayer: id, mapLayerChosen: true });
             }}
             className="map-tool"
             aria-pressed={kind === id}

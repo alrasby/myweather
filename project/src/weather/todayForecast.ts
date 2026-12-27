@@ -15,7 +15,17 @@ export function todayForecast(bundle: WeatherBundle, now: number) {
   if (precipitation) {
     const { code, t } = precipitation;
     const kind = code >= 95 ? "storm" : (code >= 71 && code <= 77) || code === 85 || code === 86 ? "snow" : "rain";
-    return { kind, time: t } as const;
+    let previous = t;
+    let end: number | undefined;
+    for (const row of hours.slice(hours.indexOf(precipitation) + 1)) {
+      if (row.t - previous !== 3_600_000 || !Number.isFinite(row.precip) || row.precip < 0) break;
+      if (row.precip === 0) {
+        end = row.t;
+        break;
+      }
+      previous = row.t;
+    }
+    return end === undefined ? { kind, time: t } as const : { kind, time: t, end } as const;
   }
 
   const gust = hours.reduce<(typeof hours)[number] | undefined>(

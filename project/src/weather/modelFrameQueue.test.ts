@@ -249,3 +249,14 @@ test("zoom recovery rebuilds the missing base before a successor that playback c
   assert.deepEqual(planSpatialRequests(6, 30, new Set(), new Set([7]), new Set(),
     false, 0, true, false, false, true), { cancel: [7], start: 6 });
 });
+
+test("a certified viewport can prepare its immediate successor during post-gesture cooldown", () => {
+  const ready = new Set([6]);
+  const empty = new Set<number>();
+  assert.deepEqual(planSpatialRequests(6, 30, ready, empty, empty,
+    false, 0, true, false, false, true, false, true), { cancel: [], start: 7 });
+  assert.deepEqual(planSpatialRequests(6, 30, ready, empty, empty,
+    false, 0, true, true, false, true, false, true), { cancel: [], start: null });
+  assert.deepEqual(planSpatialRequests(6, 30, new Set([6, 7]), empty, empty,
+    false, 0, true, false, false, true, false, true), { cancel: [], start: null });
+});
