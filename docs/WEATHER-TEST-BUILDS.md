@@ -150,3 +150,21 @@ their original design keys. The adaptive designs use actual launcher
 dimensions. Two cities use compact lines at narrow sizes and side-by-side
 tiles at wider sizes, and show a placeholder for unavailable secondary
 data. The classic renderer is retained.
+
+## Test 149 adaptive widget resize
+
+The six restored families use responsive content insets. Two cities
+uses compact stacked lines at the narrowest width and wider tiles
+with distinct secondary temperature ink. New Two cities widgets use
+the wide Android provider, whose minimum resize width is 48dp.
+Launcher cell sizes can vary by device. The classic renderer and
+per-instance preference keys remain unchanged.
+
+In the Android 15 check, the six families passed 48 framework layout and
+reapply checks. The dual checks included 58, 122, 190 and 256dp widths,
+a taller expansion and the return to compact width. The upgrade from
+signed Test 148 retained two real bindings, Classic and Two cities,
+their independent appearance settings, and the app's stored settings.
+The resizing checks exercise Android RemoteViews and provider metadata
+on an emulator. Samsung One UI gestures and device-specific grid sizing
+were outside this run.
