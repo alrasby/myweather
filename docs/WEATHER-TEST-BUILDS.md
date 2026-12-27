@@ -19,6 +19,7 @@ recovery patches, APKs where available, delivery status and test results.
 | 140 | Restored 138 movement policy with a faster cold-start path. Better Sapporo motion, but no dateline improvement over 138. Private QA. |
 | 141 | Candidate archived on private QA main. Early next-hour cloud reads completed on Android 15. Motion improved in Muscat, but the dateline and Sapporo regressions blocked delivery and integration. |
 | 142 | Signed candidate archived on private QA main. Prepared the next three-layer raster after certification of the visible viewport. Motion improved in Muscat, but dateline and Sapporo regressions blocked Drive delivery and production source integration. |
+| 143 | Candidate using a directly retained viewport raster during zoom and seam transitions. Replacement still requires all three spatial layers. Android 15 comparison and Test delivery pending. |
 
 This record precedes candidate source integration. Keep model sources and
 the production identity intact. Do not promote Test-only findings as
