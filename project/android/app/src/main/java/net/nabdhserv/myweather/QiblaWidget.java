@@ -170,7 +170,7 @@ public final class QiblaWidget extends AppWidgetProvider {
             : Math.min(width - 15, height - (height < 103 ? 45 : 65))));
         var widget = new RemoteViews(context.getPackageName(),
             wide ? R.layout.widget_qibla_wide : square ? R.layout.widget_qibla_square : R.layout.widget_qibla);
-        widget.setInt(R.id.qibla_root, "setLayoutDirection",
+        widget.setInt(R.id.qibla_container, "setLayoutDirection",
             "ar".equals(language) ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         var appearance = options.glassAppearance();
         String tint = WidgetStudio.effectiveTint(context, appearance);
