@@ -168,3 +168,23 @@ their independent appearance settings, and the app's stored settings.
 The resizing checks exercise Android RemoteViews and provider metadata
 on an emulator. Samsung One UI gestures and device-specific grid sizing
 were outside this run.
+
+## Test 150 independent Qibla widget
+
+A separate Android launcher widget uses the navy square and adaptive
+wide treatments approved for Qibla. It shows the latest active city in
+the weather payload and its cached temperature (including updates from
+the existing temperature job). The fixed dial measures the great-circle
+bearing from true north, with a north marker and a Kaaba glyph at the
+bearing. Without coordinates it shows a placeholder. It performs no
+background location or sensor collection. Tapping the widget opens the
+in-app compass, where the foreground location and compass sensor are
+used for true-north alignment when available.
+
+The signed Test 149 → 150 upgrade, bearings for Muscat, London, New York
+and Sydney, unavailable coordinates, the Kaaba marker, LTR and RTL
+square/wide/compact layouts, and temperature placement passed on Android 15.
+The launcher host delivered an actual widget tap and the opened dialog
+responded to an injected true-north heading. Hardware calibration and
+Samsung One UI were outside the emulator test.
+[Android 15 evidence](https://github.com/alrasby/taqsi-android-weather-qa/actions/runs/52218612772)
