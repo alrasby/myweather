@@ -166,8 +166,8 @@ public final class QiblaWidget extends AppWidgetProvider {
         boolean square = !wide && width >= 125 && height >= 115;
         float density = context.getResources().getDisplayMetrics().density;
         int dialDp = Math.max(24, Math.min(176, wide
-            ? Math.min(width / 2 - 9, height - (options.temperature() ? 25 : 12))
-            : Math.min(width - 15, height - (height < 103 ? 45 : 65))));
+            ? Math.min(width / 2 - 9, height - (options.temperature() ? 38 : 25))
+            : Math.min(width - 15, height - (height < 103 ? 44 : 54))));
         var widget = new RemoteViews(context.getPackageName(),
             wide ? R.layout.widget_qibla_wide : square ? R.layout.widget_qibla_square : R.layout.widget_qibla);
         widget.setInt(R.id.qibla_container, "setLayoutDirection",
@@ -186,14 +186,13 @@ public final class QiblaWidget extends AppWidgetProvider {
         widget.setTextColor(R.id.qibla_city, foreground);
         widget.setTextColor(R.id.qibla_temperature, foreground);
         widget.setTextColor(R.id.qibla_settings, foreground);
-        widget.setTextViewTextSize(R.id.qibla_title, android.util.TypedValue.COMPLEX_UNIT_SP, 15 * font);
+        widget.setTextViewTextSize(R.id.qibla_title, android.util.TypedValue.COMPLEX_UNIT_SP, (width < 115 ? 12 : 14) * font);
         widget.setTextViewTextSize(R.id.qibla_city, android.util.TypedValue.COMPLEX_UNIT_SP, 11 * font);
         widget.setTextViewTextSize(R.id.qibla_temperature, android.util.TypedValue.COMPLEX_UNIT_SP, (square ? 11 : 13) * font);
         widget.setTextViewTextSize(R.id.qibla_live, android.util.TypedValue.COMPLEX_UNIT_SP, 11 * font);
         widget.setViewVisibility(R.id.qibla_settings, options.gear() ? View.VISIBLE : View.GONE);
         widget.setTextViewText(R.id.qibla_title, localized.getString(R.string.widget_qibla_title));
         int dialPx = Math.min(352, Math.round(dialDp * density));
-        widget.setViewVisibility(R.id.qibla_title, wide || height >= 103 ? View.VISIBLE : View.GONE);
         String cityName = city.optString("city", localized.getString(R.string.widget_qibla_choose_city));
         if (live != null) {
             cityName = localized.getString(live.location() == null ? R.string.widget_qibla_live_locating :

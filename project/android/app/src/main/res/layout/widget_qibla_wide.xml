@@ -4,7 +4,21 @@
         android:layout_height="match_parent" android:scaleType="fitXY" android:contentDescription="@null" />
 <LinearLayout
     android:id="@+id/qibla_root" android:layout_width="match_parent" android:layout_height="match_parent"
-    android:padding="7dp" android:gravity="center" android:orientation="horizontal">
+    android:padding="7dp" android:gravity="center" android:orientation="vertical">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center_vertical" android:orientation="horizontal" android:paddingHorizontal="4dp"
+        android:paddingBottom="3dp">
+        <ImageView android:layout_width="15dp" android:layout_height="15dp"
+            android:layout_marginEnd="4dp" android:src="@drawable/ic_widget_qibla" android:contentDescription="@null" />
+        <TextView android:id="@+id/qibla_title" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/widget_qibla_title" android:textStyle="bold" android:textSize="15sp"
+            android:maxLines="1" android:includeFontPadding="false" />
+        <TextView android:id="@+id/qibla_city" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:layout_marginStart="6dp" android:gravity="end"
+            android:maxLines="1" android:ellipsize="end" android:textSize="11sp" android:includeFontPadding="false" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:gravity="center_vertical" android:orientation="horizontal">
     <LinearLayout android:layout_width="0dp" android:layout_height="match_parent"
         android:layout_weight="1" android:orientation="vertical" android:gravity="center">
 
@@ -17,12 +31,6 @@
     <LinearLayout android:layout_width="0dp" android:layout_height="match_parent"
         android:layout_weight="1" android:orientation="vertical" android:gravity="center">
 
-    <TextView android:id="@+id/qibla_title" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:text="@string/widget_qibla_title" android:gravity="center" android:textColor="#F3FAFF"
-        android:textStyle="bold" android:textSize="15sp" android:includeFontPadding="false"/>
-    <TextView android:id="@+id/qibla_city" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:gravity="center" android:maxLines="1" android:ellipsize="end" android:textColor="#BCE3F1"
-        android:textSize="11sp" android:includeFontPadding="false"/>
 
 
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -37,5 +45,6 @@
             android:contentDescription="@string/widget_qibla_settings" />
     </LinearLayout>
     </LinearLayout>
+</LinearLayout>
 </LinearLayout>
 </FrameLayout>

@@ -508,18 +508,12 @@ public class WeatherWidget extends AppWidgetProvider {
      * OEMs without a dynamic palette use our established ocean glass fallback.
      */
     static int glassTint(Context context, String choice, boolean dark, int tone, int strength) {
-        int ocean = glassTint("ocean", dark, tone, strength);
-        if (!"adaptive".equals(choice)) return glassTint(choice, dark, tone, strength);
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return ocean;
-
-        // Blend the system accent into the glass using the existing strength
-        // control. This uses Android's palette, with no wallpaper image access.
-        int accent = context.getColor(dark ? android.R.color.system_accent1_800
-            : android.R.color.system_accent1_200);
-        float weight = Math.max(0, Math.min(100, strength)) / 100f;
-        float shade = (Math.max(0, Math.min(100, tone)) - 50) / 100f;
-        int toned = mixRgb(accent, shade < 0 ? Color.WHITE : Color.BLACK, Math.abs(shade) * 0.38f);
-        return mixRgb(ocean, toned, weight);
+        if ("adaptive".equals(choice) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            int accent = context.getColor(dark ? android.R.color.system_accent1_800
+                : android.R.color.system_accent1_200);
+            return tuneGlass(accent, tone, strength);
+        }
+        return glassTint(choice, dark, tone, strength);
     }
 
     /** Colors are separate from opacity: reducing opacity never forces a dark or white wash. */
@@ -529,27 +523,26 @@ public class WeatherWidget extends AppWidgetProvider {
 
     /** Tone and color strength are separate from opacity. */
     static int glassTint(String choice, boolean dark, int tone, int strength) {
-        if ("white".equals(choice)) return 0xFFF3F7FB;
-        if ("black".equals(choice)) return 0xFF111926;
-        int base;
-        switch (choice == null ? "" : choice) {
-            case "midnight": base = 0xFF253C59; break;
-            case "aurora": base = 0xFF245752; break;
-            case "blue":   base = Color.parseColor(dark ? "#1D60C3" : "#75B8FA"); break;
-            case "teal":   base = Color.parseColor(dark ? "#17474B" : "#80DDD1"); break;
-            case "violet": base = Color.parseColor(dark ? "#433C85" : "#B8A9F8"); break;
-            case "rose":   base = Color.parseColor(dark ? "#773E69" : "#F1A6DA"); break;
-            default:       base = Color.parseColor(dark ? "#244C65" : "#91C6E7"); break;
-        }
-        float shade = Math.max(0f, Math.min(100f, tone)) / 100f;
-        float saturation = Math.max(0f, Math.min(100f, strength)) / 100f;
-        int pale = Color.parseColor(dark ? "#749CB9" : "#E7F5FC");
-        int deep = Color.parseColor(dark ? "#081629" : "#193D75");
-        int toned = shade < 0.5f
-            ? mixRgb(base, pale, (0.5f - shade) * 0.85f)
-            : mixRgb(base, deep, (shade - 0.5f) * 0.65f);
-        int neutral = Color.parseColor(dark ? "#6F7C92" : "#DCE4EC");
-        return mixRgb(neutral, toned, saturation);
+        int base = switch (choice == null ? "" : choice) {
+            case "white" -> 0xFFF2F8FC;
+            case "black" -> 0xFF141D2B;
+            case "midnight" -> dark ? 0xFF203B64 : 0xFFABC6EA;
+            case "aurora" -> dark ? 0xFF195758 : 0xFF9BD9CE;
+            case "blue" -> dark ? 0xFF1D60C3 : 0xFF75B8FA;
+            case "teal" -> dark ? 0xFF17474B : 0xFF80DDD1;
+            case "violet" -> dark ? 0xFF433C85 : 0xFFB8A9F8;
+            case "rose" -> dark ? 0xFF773E69 : 0xFFF1A6DA;
+            default -> dark ? 0xFF244C65 : 0xFF91C6E7;
+        };
+        return tuneGlass(base, tone, strength);
+    }
+
+    private static int tuneGlass(int base, int tone, int strength) {
+        int grey = Math.round(Color.red(base) * 0.2126f + Color.green(base) * 0.7152f + Color.blue(base) * 0.0722f);
+        int tinted = mixRgb(Color.rgb(grey, grey, grey), base, strength / 100f);
+        float shade = (Math.max(0, Math.min(100, tone)) - 50) / 50f;
+        return shade < 0 ? mixRgb(tinted, Color.WHITE, -shade * 0.32f)
+            : mixRgb(tinted, Color.BLACK, shade * 0.27f);
     }
 
     private static int mixRgb(int a, int b, float weight) {
@@ -576,15 +569,14 @@ public class WeatherWidget extends AppWidgetProvider {
         int topRgb = mixRgb(tint, Color.WHITE, dark ? 0.16f : 0.27f);
         int bottomRgb = mixRgb(tint, dark ? Color.BLACK : Color.WHITE, dark ? 0.17f : 0.07f);
         boolean midnight = "midnight".equals(tintName);
-        boolean aurora = "aurora".equals(tintName);
-        if (midnight || aurora) {
-            float weight = Math.max(0, Math.min(100, strength)) / 100f;
-            topRgb = mixRgb(topRgb, midnight ? 0xFF465362 : 0xFF205950, weight);
-            bottomRgb = mixRgb(bottomRgb, midnight ? 0xFF122C50 : 0xFF39325F, weight);
+        if ("aurora".equals(tintName)) {
+            int indigo = tuneGlass(dark ? 0xFF313760 : 0xFFBDC9EF, tone, strength);
+            bottomRgb = mixRgb(bottomRgb, indigo, 0.62f);
         }
         Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         if (a == 0) return bmp;
         Canvas canvas = new Canvas(bmp);
+        int layer = a < 255 ? canvas.saveLayerAlpha(0, 0, w, h, a) : 0;
         float shortEdge = Math.min(w, h);
         float r = switch (shape) {
             case "capsule" -> shortEdge * 0.5f;
@@ -598,13 +590,12 @@ public class WeatherWidget extends AppWidgetProvider {
         boolean vertical = "vertical".equals(gradient) || ("auto".equals(gradient) && midnight);
         paint.setShader(new LinearGradient(0, 0, horizontal ? w : vertical ? 0 : w * 0.22f,
             horizontal ? 0 : h,
-            Color.argb(a, Color.red(topRgb), Color.green(topRgb), Color.blue(topRgb)),
-            Color.argb(a, Color.red(bottomRgb), Color.green(bottomRgb), Color.blue(bottomRgb)),
+            topRgb, bottomRgb,
             Shader.TileMode.CLAMP));
         canvas.drawRoundRect(box, r, r, paint);
         // Interior frosted sheen follows requested opacity; does not wash out
         // the entire rectangle or block the live wallpaper.
-        int glow = Math.min(100, Math.round(a * (dark ? 0.36f : 0.22f)));
+        int glow = dark ? 78 : 56;
         paint.setShader(new android.graphics.RadialGradient(
             w * 0.14f, h * 0.03f, Math.max(w * 0.72f, h),
             new int[]{ Color.argb(glow, 242, 253, 255),
@@ -617,13 +608,14 @@ public class WeatherWidget extends AppWidgetProvider {
         paint.setShader(null);
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(Math.max(1.1f, 0.95f * density));
-        paint.setColor(Color.argb(Math.min(190, 36 + Math.round(a * 0.58f)),
+        paint.setColor(Color.argb(174,
             226, 244, 255));
         canvas.drawRoundRect(box, r, r, paint);
         paint.setStrokeWidth(Math.max(1f, 0.55f * density));
-        paint.setColor(Color.argb(Math.round(a * 0.23f), 20, 49, 85));
+        paint.setColor(Color.argb(58, 20, 49, 85));
         canvas.drawRoundRect(new RectF(inset + density, inset + density,
             w - inset - density, h - inset - density), Math.max(0f, r - density), Math.max(0f, r - density), paint);
+        if (layer != 0) canvas.restoreToCount(layer);
         return bmp;
     }
 

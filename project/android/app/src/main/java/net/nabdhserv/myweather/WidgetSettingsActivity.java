@@ -179,16 +179,11 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         ((TextView) findViewById(R.id.labelAlpha)).setText(getString(R.string.widget_opacity));
         ((TextView) findViewById(R.id.labelTheme)).setText(getString(R.string.widget_theme));
         ((TextView) findViewById(R.id.labelTint)).setText(getString(R.string.widget_tint));
-        ((TextView) findViewById(R.id.tintOcean)).setText(getString(R.string.widget_tint_ocean));
         ((TextView) findViewById(R.id.tintAdaptive)).setText(getString(R.string.widget_tint_adaptive));
         ((TextView) findViewById(R.id.tintWhite)).setText(getString(R.string.widget_tint_white));
         ((TextView) findViewById(R.id.tintBlack)).setText(getString(R.string.widget_tint_black));
-        ((TextView) findViewById(R.id.tintBlue)).setText(getString(R.string.widget_tint_blue));
         ((TextView) findViewById(R.id.labelTone)).setText(getString(R.string.widget_tone));
         ((TextView) findViewById(R.id.labelStrength)).setText(getString(R.string.widget_strength));
-        ((TextView) findViewById(R.id.tintTeal)).setText(getString(R.string.widget_tint_teal));
-        ((TextView) findViewById(R.id.tintViolet)).setText(getString(R.string.widget_tint_violet));
-        ((TextView) findViewById(R.id.tintRose)).setText(getString(R.string.widget_tint_rose));
         ((TextView) findViewById(R.id.labelStyle)).setText(getString(R.string.widget_style));
         ((TextView) findViewById(R.id.labelCity)).setText(getString(R.string.widget_city));
         ((TextView) findViewById(R.id.light)).setText(getString(R.string.widget_light));
@@ -245,22 +240,17 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         });
         findViewById(R.id.light).setOnClickListener(v -> {
             dark = false;
-            if ("black".equals(tint) || "adaptive".equals(tint)) tint = "ocean";
+            if ("black".equals(tint) || "adaptive".equals(tint)) tint = "white";
             refreshDraft();
         });
         findViewById(R.id.dark).setOnClickListener(v -> {
             dark = true;
-            if ("white".equals(tint) || "adaptive".equals(tint)) tint = "ocean";
+            if ("white".equals(tint) || "adaptive".equals(tint)) tint = "midnight";
             refreshDraft();
         });
-        bindTint(R.id.tintOcean, "ocean");
         bindTint(R.id.tintAdaptive, "adaptive");
         bindTint(R.id.tintWhite, "white");
         bindTint(R.id.tintBlack, "black");
-        bindTint(R.id.tintBlue, "blue");
-        bindTint(R.id.tintTeal, "teal");
-        bindTint(R.id.tintViolet, "violet");
-        bindTint(R.id.tintRose, "rose");
         bindTint(R.id.tintMidnight, "midnight");
         bindTint(R.id.tintAurora, "aurora");
         bindAppearance(R.id.gradientAuto, "auto", true);
@@ -274,6 +264,7 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         toneBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar seekBar, int value, boolean fromUser) {
                 tone = value;
+                paintTintChips();
                 showAlpha();
             }
             @Override public void onStartTrackingTouch(SeekBar seekBar) {}
@@ -284,6 +275,7 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         intensityBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar seekBar, int value, boolean fromUser) {
                 strength = value;
+                paintTintChips();
                 showAlpha();
             }
             @Override public void onStartTrackingTouch(SeekBar seekBar) {}
@@ -418,17 +410,8 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         findViewById(R.id.studioMetric).setVisibility("ring".equals(design) ? View.VISIBLE : View.GONE);
         findViewById(R.id.styleOptions).setVisibility(!qibla && "classic".equals(design) ? View.VISIBLE : View.GONE);
         findViewById(R.id.clockOptions).setVisibility(!qibla && "classic".equals(design) && clock && !forecast ? View.VISIBLE : View.GONE);
-        tintChip(R.id.tintAdaptive, "adaptive");
-        tintChip(R.id.tintWhite, "white");
-        tintChip(R.id.tintBlack, "black");
-        tintChip(R.id.tintOcean, "ocean");
-        tintChip(R.id.tintBlue, "blue");
+        paintTintChips();
         updatePreview(true);
-        tintChip(R.id.tintTeal, "teal");
-        tintChip(R.id.tintViolet, "violet");
-        tintChip(R.id.tintRose, "rose");
-        tintChip(R.id.tintMidnight, "midnight");
-        tintChip(R.id.tintAurora, "aurora");
         chip(R.id.gradientAuto, "auto".equals(gradient));
         chip(R.id.gradientHorizontal, "horizontal".equals(gradient));
         chip(R.id.gradientVertical, "vertical".equals(gradient));
@@ -463,6 +446,14 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         });
     }
 
+    private void paintTintChips() {
+        tintChip(R.id.tintAdaptive, "adaptive");
+        tintChip(R.id.tintWhite, "white");
+        tintChip(R.id.tintBlack, "black");
+        tintChip(R.id.tintMidnight, "midnight");
+        tintChip(R.id.tintAurora, "aurora");
+    }
+
     private void tintChip(int id, String name) {
         TextView view = findViewById(id);
         boolean selected = name.equals(tint);
@@ -470,7 +461,12 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         background.setCornerRadius(dp(18));
         int color = WeatherWidget.glassTint(this, name,
             WeatherWidget.isDarkGlass(this, name, dark), tone, strength);
-        background.setColor(color);
+        background.setOrientation(GradientDrawable.Orientation.TL_BR);
+        background.setColors(new int[]{
+            androidx.core.graphics.ColorUtils.blendARGB(color, Color.WHITE, 0.16f),
+            androidx.core.graphics.ColorUtils.blendARGB(color, Color.BLACK, 0.08f)
+        });
+        view.setSelected(selected);
         background.setStroke(dp(selected ? 3 : 1), selected ? 0xFFDEA73D : 0xFF98A7B6);
         view.setBackground(background);
         double luma = 0.299 * Color.red(color) + 0.587 * Color.green(color) + 0.114 * Color.blue(color);
