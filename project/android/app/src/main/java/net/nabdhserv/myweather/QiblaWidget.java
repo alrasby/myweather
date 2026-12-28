@@ -156,7 +156,6 @@ public final class QiblaWidget extends AppWidgetProvider {
         int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
         Intent intent = QiblaLiveService.intent(context, id);
         if (active) return PendingIntent.getService(context, id, intent.setAction(QiblaLiveService.STOP), flags);
-        if (QiblaLiveService.canStart(context)) return PendingIntent.getForegroundService(context, id, intent, flags);
         return PendingIntent.getActivity(context, id, new Intent(context, QiblaLivePermissionActivity.class)
             .putExtra(QiblaLiveService.WIDGET_ID, id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), flags);
     }

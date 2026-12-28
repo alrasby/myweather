@@ -11,6 +11,7 @@ import java.util.ArrayList;
 
 /** Opens only from the explicit Live widget action when a runtime permission is needed. */
 public final class QiblaLivePermissionActivity extends Activity {
+    private boolean prepareStart;
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         if (state != null) return;
@@ -21,8 +22,15 @@ public final class QiblaLivePermissionActivity extends Activity {
         }
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
             != PackageManager.PERMISSION_GRANTED) missing.add(Manifest.permission.POST_NOTIFICATIONS);
-        if (missing.isEmpty()) startOrExplain();
+        if (missing.isEmpty()) prepareStart = true;
         else requestPermissions(missing.toArray(new String[0]), 10);
+    }
+
+    @Override protected void onPostResume() {
+        super.onPostResume();
+        if (!prepareStart) return;
+        prepareStart = false;
+        getWindow().getDecorView().post(this::startOrExplain);
     }
 
     @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
