@@ -255,3 +255,17 @@ Android staging.
 Android 15 QA passed the 152-to-153 in-place upgrade and Qibla gear,
 city picker, save and reopen checks in Actions run 52235318610.
 The Samsung One UI crash was not reproduced or verified on Samsung hardware.
+
+### Test 155 Qibla compass and shared widget customization
+
+Source checkpoints `cd502f1` and `6e51500` bring the Qibla alignment indicator
+and the shared weather-widget customization screen into main. With a calibrated
+true-north reading, the app and live widget indicate alignment within five
+degrees. The compass card also shows the shortest turn to Qibla.
+
+The editor uses the weather-widget glass controls and an inline city list.
+The settings gear is shown by default and can be hidden per installed widget.
+The in-app widget gallery can reopen each installed compass editor. The existing
+provider, settings activity and preference keys are retained. Build 155 is a Test
+staging version with the dedicated Test signing identity. Visual verification on
+Samsung One UI is pending.
