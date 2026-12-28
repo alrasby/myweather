@@ -312,3 +312,5 @@ passed the in-place upgrade from 156, preservation of Classic, Dual and Qibla
 bindings and preferences, and measured layout checks in Arabic and English
 from 85 × 65 dp to 310 × 240 dp. Samsung One UI interaction is pending.
 Candidate SHA-256 `2e6786dec4fbe03bef5103f84d6eabe15959db88ab1b14db1559baa92bc740b5`.
+The [signed APK in MyWeather](https://drive.google.com/file/d/1mm44FLsItHzqK4VNQKOD4nc9WuCHQm64/view)
+was verified against the candidate SHA-256 above.
