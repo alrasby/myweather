@@ -307,6 +307,8 @@ provider identities and saved customization keys are preserved.
 Candidate built from `11e2e36` with staged Test version code 157. Its signing
 identity matches Test 156. The Android 15 gate covers an in-place upgrade,
 persisted preferences, Arabic and English layouts, and measured widget sizes.
-The GitHub CLI rejected the current Cloud credential before the QA push.
-Android acceptance, main integration and Drive delivery are pending.
+[Android 15 QA](https://github.com/alrasby/taqsi-android-weather-qa/actions/runs/52258431420)
+passed the in-place upgrade from 156, preservation of Classic, Dual and Qibla
+bindings and preferences, and measured layout checks in Arabic and English
+from 85 × 65 dp to 310 × 240 dp. Samsung One UI interaction is pending.
 Candidate SHA-256 `2e6786dec4fbe03bef5103f84d6eabe15959db88ab1b14db1559baa92bc740b5`.
