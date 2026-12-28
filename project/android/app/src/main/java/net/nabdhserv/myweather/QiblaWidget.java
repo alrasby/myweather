@@ -92,12 +92,13 @@ public final class QiblaWidget extends AppWidgetProvider {
         boolean wide = width >= 185 && width > height * 1.4;
         float density = context.getResources().getDisplayMetrics().density;
         int dialDp = Math.max(20, Math.min(128, wide
-            ? Math.min(width / 2 - 12, height - 27) : Math.min(width - 22, height - 73)));
+            ? Math.min(width / 2 - 12, height - 27) : Math.min(width - 22, height - (height < 103 ? 49 : 73))));
         var widget = new RemoteViews(context.getPackageName(),
             wide ? R.layout.widget_qibla_wide : R.layout.widget_qibla);
         widget.setInt(R.id.qibla_root, "setLayoutDirection",
             city.optBoolean("rtl", true) ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         int dialPx = Math.min(256, Math.round(dialDp * density));
+        widget.setViewVisibility(R.id.qibla_title, wide || height >= 103 ? View.VISIBLE : View.GONE);
         widget.setImageViewBitmap(R.id.qibla_dial, dial(dialPx, angle));
         widget.setTextViewText(R.id.qibla_city, city.optString("city", context.getString(R.string.widget_qibla_choose_city)));
         String angleLabel = Double.isFinite(angle)
@@ -141,18 +142,17 @@ public final class QiblaWidget extends AppWidgetProvider {
         paint.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
         paint.setTextSize(19);
         paint.setTextAlign(Paint.Align.CENTER);
-        canvas.drawText("N", 80, 42, paint);
         if (Double.isFinite(bearing)) {
             canvas.save();
             canvas.rotate((float) bearing, 80, 80);
             paint.setColor(GOLD);
             paint.setStrokeWidth(4);
             paint.setStrokeCap(Paint.Cap.ROUND);
-            canvas.drawLine(80, 80, 80, 27, paint);
+            canvas.drawLine(80, 80, 80, 32, paint);
             Path arrow = new Path();
-            arrow.moveTo(80, 16);
-            arrow.lineTo(72, 31);
-            arrow.lineTo(88, 31);
+            arrow.moveTo(80, 25);
+            arrow.lineTo(73, 37);
+            arrow.lineTo(87, 37);
             arrow.close();
             canvas.drawPath(arrow, paint);
             canvas.restore();
@@ -170,6 +170,11 @@ public final class QiblaWidget extends AppWidgetProvider {
             canvas.drawRect(x + 2, y + 2, x + 5, y + 6, paint);
             canvas.drawCircle(80, 80, 4, paint);
         }
+        paint.setColor(0xFF14304D);
+        canvas.drawRoundRect(67, 4, 93, 23, 7, 7, paint);
+        paint.setColor(CYAN);
+        paint.setTextSize(15);
+        canvas.drawText("N", 80, 19, paint);
         return bitmap;
     }
 }
