@@ -18,13 +18,16 @@ final class WidgetForecast {
                               WeatherWidget.WidgetAppearance appearance) {
         boolean strip = width >= 220 && height < 128;
         boolean detail = width >= 285 && height >= 220;
-        int count = strip ? Math.min(5, Math.max(3, (width - 72) / 39)) : detail ? 6 : 3;
+        int columnsWidth = width - (strip ? 88 : 22);
+        int columnWidth = Math.max(34, Math.round(42 * Math.min(1.25f, appearance.font() / 100f)));
+        int count = Math.max(2, Math.min(strip ? 5 : 6, columnsWidth / columnWidth));
         int layout = detail ? R.layout.widget_forecast_detail : strip
             ? R.layout.widget_forecast_strip : R.layout.widget_forecast_compact;
         var prefs = WeatherWidget.prefs(context);
         JSONObject root = WeatherWidget.readPayload(prefs);
         JSONObject data = WeatherWidget.pickCity(root, appearance.city());
         var views = new RemoteViews(context.getPackageName(), layout);
+        WeatherWidget.fitInsets(views, R.id.widget_body, context, width, height);
         boolean rtl = root.optBoolean("rtl", true);
         views.setInt(R.id.root, "setLayoutDirection", rtl ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         String tint = appearance.tint();
@@ -43,14 +46,13 @@ final class WidgetForecast {
         JSONArray days = data.optJSONArray("forecast");
         views.removeAllViews(R.id.forecast_columns);
         int visible = 0;
-        float scale = appearance.font() / 100f;
+        float scale = Math.min(appearance.font() / 100f, height < 120 ? 1.05f : 1.25f);
         for (int i = 0; days != null && i < days.length() && visible < count; i++) {
             JSONObject day = days.optJSONObject(i);
             if (day == null || day.optString("dateKey").compareTo(today) < 0) continue;
             var column = new RemoteViews(context.getPackageName(), strip
                 ? R.layout.widget_forecast_short_column : R.layout.widget_forecast_day_column);
-            String weekday = strip || detail && width < 340 ? "short"
-                : !detail && width < 195 ? "abbreviated" : "weekday";
+            String weekday = strip || columnsWidth / count < 48 ? "short" : "abbreviated";
             text(column, R.id.forecast_weekday, day.optString(weekday, day.optString("weekday")),
                 color, 11 * scale);
             if (!strip) {
@@ -85,6 +87,7 @@ final class WidgetForecast {
             text(views, R.id.forecast_conditions, currentDetails ? data.optString("conditionsLabel") : "", color, 13 * scale);
             text(views, R.id.forecast_sun, currentDetails ? data.optString("sunLabel") : "", color, 13 * scale);
             text(views, R.id.forecast_extra, currentDetails ? data.optString("extraLabel") : "", muted, 12 * scale);
+            views.setViewVisibility(R.id.forecast_detail_body, currentDetails ? View.VISIBLE : View.GONE);
         }
         return views;
     }

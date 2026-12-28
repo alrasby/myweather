@@ -85,31 +85,42 @@ final class WidgetStudio {
             content.setImageViewBitmap(R.id.bg, WeatherWidget.glass(
                 Math.max(3, Math.round(width * pixelRatio)), Math.max(3, Math.round(height * pixelRatio)),
                 a.opacity(), dark, pixelRatio, tint, a.tone(), a.strength(), a.gradient(), shape, context));
-        } else content.setViewVisibility(R.id.bg, View.INVISIBLE);
-        var studio = new WidgetStudioRows(context, content, prefs, root, data, dark, a.font(), width, height);
+        }
+        content.setViewVisibility(R.id.bg, a.opacity() > 0 ? View.VISIBLE : View.INVISIBLE);
+        int sections = switch (design) {
+            case "horizon" -> height >= 128 ? 2 : 1;
+            case "timeline", "weekly" -> height >= 144 ? 2 : 1;
+            case "detail" -> height >= 198 && width >= 180 && !data.optString("sunLabel").isEmpty()
+                ? 3 : height >= 122 ? 2 : 1;
+            case "dual" -> width < 118 ? 2 : 1;
+            case "calendar" -> height >= 150 ? 2 : 1;
+            default -> 1;
+        };
+        var studio = new WidgetStudioRows(context, content, prefs, root, data, dark, a.font(),
+            width - (width < 112 ? 8 : width < 180 ? 14 : 20), height, sections);
         switch (design) {
             case "mini" -> studio.current(false);
             case "horizon" -> {
                 studio.current(width >= 205 && height >= 58);
-                if (height >= 132) studio.hours();
+                if (sections == 2) studio.hours();
             }
             case "timeline" -> {
-                if (height >= 145) studio.current(false);
+                if (sections == 2) studio.current(false);
                 studio.hours();
             }
             case "ring" -> studio.ring(a.metric());
             case "weekly" -> {
-                if (height >= 145) studio.current(false);
+                if (sections == 2) studio.current(false);
                 studio.week();
             }
             case "detail" -> {
                 studio.current(width >= 205 && height >= 58);
-                if (height >= 128 && width >= 180) studio.details();
-                else if (height >= 128) studio.hours();
+                if (sections > 1 && width >= 180) studio.details(sections == 3);
+                else if (sections > 1) studio.hours();
             }
             case "dual" -> studio.dual(a.secondCity());
             case "week_ranges" -> studio.rangeForecast(false);
-            case "calendar" -> { studio.week(); if (height >= 150) studio.details(); }
+            case "calendar" -> { studio.week(); if (height >= 150) studio.details(false); }
             case "detail_ranges" -> studio.rangeForecast(true);
             default -> studio.current(true);
         }
@@ -146,10 +157,10 @@ final class WidgetStudio {
         final int glyphPixels;
         final java.util.Map<String, Bitmap> glyphs = new java.util.HashMap<>();
         final float scale;
-        final int width, height;
+        final int width, height, rowHeight;
 
         WidgetStudioRows(Context context, RemoteViews content, android.content.SharedPreferences prefs,
-                         JSONObject root, JSONObject data, boolean dark, int font, int width, int height) {
+                         JSONObject root, JSONObject data, boolean dark, int font, int width, int height, int sections) {
             this.context = context;
             this.content = content;
             this.prefs = prefs;
@@ -157,13 +168,14 @@ final class WidgetStudio {
             this.data = data;
             this.width = width;
             this.height = height;
+            this.rowHeight = Math.max(1, (height - (height < 64 ? 4 : 10)) / sections);
             this.rtl = root.optBoolean("rtl", true);
             this.roomy = height >= 128;
             this.dark = dark;
             this.glyphPixels = Math.min(96, Math.round(28 * context.getResources().getDisplayMetrics().density));
             this.color = dark ? 0xFFF5FAFF : 0xFF142839;
             this.secondary = dark ? 0xFFD2E2EE : 0xFF355168;
-            this.scale = Math.min(font / 100f, height < 80 ? 1f : 1.2f);
+            this.scale = Math.min(font / 100f, rowHeight < 65 ? 0.95f : rowHeight < 80 ? 1.05f : 1.25f);
         }
 
         String label(String ar, String en) { return rtl ? ar : en; }
@@ -179,8 +191,12 @@ final class WidgetStudio {
         RemoteViews cityTile(JSONObject city, boolean detail) {
             String temp = WidgetTemperatureJob.temperature(WidgetTemperatureJob.effective(prefs, city), city,
                 root.optString("unit","c"), root.optString("locale","en"));
-            return tile(city.optString("city", context.getString(R.string.app_name)), temp,
-                detail ? "" : city.optString("condition"), city.optString("icon", "cloud"), roomy ? 30 : 24);
+            var tile = new RemoteViews(context.getPackageName(), R.layout.widget_studio_current);
+            text(tile, R.id.studio_label, city.optString("city", context.getString(R.string.app_name)), secondary, width < 105 ? 10 : 12);
+            text(tile, R.id.studio_value, temp, color, rowHeight < 50 ? 18 : roomy ? 29 : 23);
+            text(tile, R.id.studio_note, !detail && rowHeight >= 64 ? city.optString("condition") : "", secondary, 11);
+            bindTileGlyph(tile, rowHeight >= 54 && width >= 105 ? city.optString("icon", "cloud") : "");
+            return tile;
         }
 
         void hours() {
@@ -188,7 +204,7 @@ final class WidgetStudio {
             JSONArray hours = data.optJSONArray("hourly");
             var row = row();
             int shown = 0;
-            for (int i = 0; hours != null && i < hours.length() && shown < Math.max(1, Math.min(5, (width - 20) / 53)); i++) {
+            for (int i = 0; hours != null && i < hours.length() && shown < Math.max(1, Math.min(5, width / Math.max(43, Math.round(scale * 52)))); i++) {
                 JSONObject h = hours.optJSONObject(i);
                 if (h == null || h.optLong("time") + 3_600_000 <= now) continue;
                 String label = h.optString("label");
@@ -207,10 +223,11 @@ final class WidgetStudio {
             for (int i = 0; days != null && i < days.length() && count < Math.max(1, Math.min(6, (width - 20) / Math.max(46, Math.round(scale * 58)))); i++) {
                 JSONObject d = days.optJSONObject(i);
                 if (d == null || d.optString("dateKey").compareTo(today) < 0) continue;
-                String day = (today.equals(d.optString("dateKey")) ? "• " : "")
-                    + d.optString("abbreviated") + " " + d.optString("date");
-                row.addView(R.id.studio_row, tile(day, d.optString("high"),
-                    d.optString("low") + " · " + d.optString("rain"), d.optString("icon"), 14));
+                String day = (today.equals(d.optString("dateKey")) ? "• " : "") + d.optString("abbreviated");
+                var column = tile(day, d.optString("high"),
+                    d.optString("low") + (rowHeight >= 94 ? " · " + d.optString("rain") : ""), d.optString("icon"), 14);
+                text(column, R.id.studio_date, rowHeight >= 78 ? d.optString("date") : "", secondary, 10);
+                row.addView(R.id.studio_row, column);
                 count++;
             }
             add(count == 0 ? unavailable() : row);
@@ -224,7 +241,7 @@ final class WidgetStudio {
             boolean current = height >= 144;
             boolean metrics = detail && height >= 215;
             if (current) current(detail);
-            if (metrics) details();
+            if (metrics) details(false);
             int remaining = height - 10 - (current ? 66 : 0) - (metrics ? 53 : 0);
             ranges(Math.max(2, Math.min(4, remaining / 28)));
         }
@@ -268,7 +285,10 @@ final class WidgetStudio {
             double value = data.optDouble(key);
             text(tile, R.id.studio_note, Double.isFinite(value)
                 ? caption + " · " + Math.round(value) + ("uv".equals(metric) ? "" : "%") : data.optString("condition"), secondary, 11);
-            if (Double.isFinite(value)) tile.setImageViewBitmap(R.id.studio_glyph, ringMark(value / ("uv".equals(metric) ? 11 : 100)));
+            if (Double.isFinite(value)) {
+                tile.setViewVisibility(R.id.studio_glyph, View.VISIBLE);
+                tile.setImageViewBitmap(R.id.studio_glyph, ringMark(value / ("uv".equals(metric) ? 11 : 100)));
+            }
             row.addView(R.id.studio_row, tile);
             add(row);
         }
@@ -279,17 +299,17 @@ final class WidgetStudio {
             if (second.trim().isEmpty() || (other == root && !second.equals(root.optString("id")))) {
                 other = new JSONObject();
             }
-            if (width < 112 && height < 142) {
+            if (width < 104 && height < 142) {
                 add(dualLine(data, false));
                 add(dualLine(other, true));
                 return;
             }
-            boolean showIcon = width < 112 || (width >= 172 && height >= 64);
-            boolean showTime = height >= 72 && (width < 112 || width >= 245);
+            boolean showIcon = rowHeight >= 64 && (width < 104 || width >= 158);
+            boolean showTime = rowHeight >= 74 && (width < 104 || width >= 222);
             var firstRow = row();
             firstRow.addView(R.id.studio_row, dualTile(data, false, showIcon, showTime));
             var secondTile = dualTile(other, true, showIcon, showTime);
-            if (width < 112) {
+            if (width < 104) {
                 add(firstRow);
                 var secondRow = row();
                 secondRow.addView(R.id.studio_row, secondTile);
@@ -328,7 +348,7 @@ final class WidgetStudio {
             return second ? (dark ? 0xFFA8E9FB : 0xFF125A73) : color;
         }
 
-        void details() {
+        void details(boolean showSun) {
             var row = row();
             row.addView(R.id.studio_row, tile(label("الرطوبة","Humidity"),data.optString("humidity"),data.optString("visibilityLabel"),"",14));
             String direction = data.has("windDirection") && !data.isNull("windDirection")
@@ -336,7 +356,7 @@ final class WidgetStudio {
             row.addView(R.id.studio_row, tile(label("الرياح","Wind"),data.optString("windLabel")+direction,data.optString("pressureLabel"),"",14));
             row.addView(R.id.studio_row, tile("UV",data.optString("uvValue","—"),"","",14));
             add(row);
-            if (roomy && !data.optString("sunLabel").isEmpty()) {
+            if (showSun) {
                 var sun = row();
                 sun.addView(R.id.studio_row, tile("", data.optString("sunLabel"), "", "", 12));
                 add(sun);
@@ -355,14 +375,23 @@ final class WidgetStudio {
 
         RemoteViews tile(String label, String value, String note, String icon, int size) {
             var views = new RemoteViews(context.getPackageName(), R.layout.widget_studio_tile);
-            boolean shortWidget = height < 64;
+            boolean shortWidget = rowHeight < 56;
             text(views, R.id.studio_label, label, secondary, shortWidget ? 10 : 12);
             text(views, R.id.studio_value, value, color, shortWidget ? Math.min(size, 15) : size);
-            text(views, R.id.studio_note, shortWidget ? "" : note, secondary, 11);
-            boolean showIcon = !shortWidget && !icon.isEmpty();
-            views.setViewVisibility(R.id.studio_glyph, showIcon ? View.VISIBLE : View.GONE);
-            if (showIcon) views.setImageViewBitmap(R.id.studio_glyph, glyph(icon));
+            text(views, R.id.studio_note, rowHeight < 65 ? "" : note, secondary, 11);
+            bindTileGlyph(views, shortWidget ? "" : icon);
             return views;
+        }
+
+        void bindTileGlyph(RemoteViews views, String icon) {
+            views.setViewVisibility(R.id.studio_glyph, icon.isEmpty() ? View.GONE : View.VISIBLE);
+            if (icon.isEmpty()) return;
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                int size = rowHeight < 72 ? 19 : rowHeight < 100 ? 25 : 30;
+                views.setViewLayoutWidth(R.id.studio_glyph, size, TypedValue.COMPLEX_UNIT_DIP);
+                views.setViewLayoutHeight(R.id.studio_glyph, size, TypedValue.COMPLEX_UNIT_DIP);
+            }
+            views.setImageViewBitmap(R.id.studio_glyph, glyph(icon));
         }
 
         void text(RemoteViews row, int view, String value, int tint, int size) {

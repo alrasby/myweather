@@ -280,6 +280,13 @@ public class WeatherWidget extends AppWidgetProvider {
         return views;
     }
 
+    static void fitInsets(RemoteViews views, int body, Context context, int width, int height) {
+        float density = densityOf(context);
+        int x = Math.round((width < 100 ? 5 : width < 165 ? 8 : width < 250 ? 11 : 15) * density);
+        int y = Math.round((height < 64 ? 2 : height < 108 ? 5 : height < 170 ? 8 : 11) * density);
+        views.setViewPadding(body, x, y, x, y);
+    }
+
     static RemoteViews widgetSurface(Context context, int w, int h, WidgetAppearance appearance) {
         if (!"classic".equals(appearance.design())) return WidgetStudio.render(context, w, h, appearance);
         if (appearance.forecast() && (h >= 105 || w >= 220 && h >= 64)) {
@@ -312,6 +319,7 @@ public class WeatherWidget extends AppWidgetProvider {
             timed = clock;
         }
         RemoteViews views = new RemoteViews(context.getPackageName(), layout);
+        fitInsets(views, R.id.widget_body, context, w, h);
         JSONObject root = readPayload(prefs(context));
         JSONObject data = pickCity(root, appearance.city());
         boolean rtl = root.optBoolean("rtl", true);
@@ -350,7 +358,7 @@ public class WeatherWidget extends AppWidgetProvider {
             views.setTextColor(R.id.date, muted);
         }
         if (forecast) bindDays(views, data, fg, dark, density, h >= 190 ? 4 : 3);
-        int font = appearance.font();
+        int font = Math.min(appearance.font(), w < 105 || h < 60 ? 100 : h < 106 ? 120 : MAX_FONT);
         // Short cards with a deeper launcher slot can use more of it.
         float fit = 1f;
         if (!tall && !timed && w >= 145 && h >= 54) {

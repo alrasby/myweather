@@ -172,6 +172,7 @@ public final class QiblaWidget extends AppWidgetProvider {
             wide ? R.layout.widget_qibla_wide : square ? R.layout.widget_qibla_square : R.layout.widget_qibla);
         widget.setInt(R.id.qibla_container, "setLayoutDirection",
             "ar".equals(language) ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+        WeatherWidget.fitInsets(widget, R.id.qibla_root, context, width, height);
         var appearance = options.glassAppearance();
         String tint = WidgetStudio.effectiveTint(context, appearance);
         boolean dark = WeatherWidget.isDarkGlass(context, tint, appearance.dark());
@@ -181,7 +182,7 @@ public final class QiblaWidget extends AppWidgetProvider {
             appearance.opacity(), dark, raster, tint, appearance.tone(), appearance.strength(),
             appearance.gradient(), WeatherWidget.widgetShape(appearance.shape(), width, height), context));
         int foreground = WeatherWidget.widgetTextColor(context, tint, dark);
-        float font = appearance.font() / 100f;
+        float font = Math.min(appearance.font() / 100f, width < 115 || height < 105 ? 1.05f : 1.25f);
         widget.setTextColor(R.id.qibla_title, foreground);
         widget.setTextColor(R.id.qibla_city, foreground);
         widget.setTextColor(R.id.qibla_temperature, foreground);

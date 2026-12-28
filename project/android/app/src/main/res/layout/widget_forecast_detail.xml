@@ -2,9 +2,9 @@
     android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent">
     <ImageView android:id="@+id/bg" android:layout_width="match_parent" android:layout_height="match_parent"
         android:scaleType="fitXY" android:contentDescription="@null"/>
-    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+    <LinearLayout android:id="@+id/widget_body" android:layout_width="match_parent" android:layout_height="match_parent"
         android:orientation="vertical" android:paddingHorizontal="8dp" android:paddingVertical="7dp">
-        <LinearLayout android:id="@+id/forecast_columns" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical"/><LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="8dp" android:orientation="vertical">
+        <LinearLayout android:id="@+id/forecast_columns" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical"/><LinearLayout android:id="@+id/forecast_detail_body" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="8dp" android:orientation="vertical">
         <TextView android:id="@+id/forecast_date" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp" android:gravity="center" android:maxLines="1" android:ellipsize="end" />
         <TextView android:id="@+id/forecast_conditions" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp" android:gravity="center" android:maxLines="1" android:ellipsize="end" android:paddingTop="5dp"/>
         <TextView android:id="@+id/forecast_sun" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp" android:gravity="center" android:maxLines="1" android:ellipsize="end" android:paddingTop="5dp"/>
