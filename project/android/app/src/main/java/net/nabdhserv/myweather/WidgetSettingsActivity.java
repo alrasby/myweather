@@ -31,6 +31,11 @@ import org.json.JSONObject;
 import java.util.Locale;
 
 public class WidgetSettingsActivity extends AppCompatActivity {
+    protected boolean isQibla() { return false; }
+    private boolean qibla;
+    private boolean qiblaGear, qiblaTemperature, qiblaLive;
+    private QiblaWidget.Options originalQibla;
+
     private int widgetId = AppWidgetManager.INVALID_APPWIDGET_ID;
     private boolean configuring;
     private int alpha = 60;
@@ -90,6 +95,7 @@ public class WidgetSettingsActivity extends AppCompatActivity {
             return insets;
         });
         widgetId = getIntent().getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID);
+        qibla = isQibla();
         configuring = widgetId != AppWidgetManager.INVALID_APPWIDGET_ID;
         if (configuring) {
             Intent data = new Intent();
@@ -98,6 +104,10 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         }
         var manager = AppWidgetManager.getInstance(this);
         var info = configuring ? manager.getAppWidgetInfo(widgetId) : null;
+        if (qibla && configuring && java.util.Arrays.stream(QiblaWidget.ids(this)).noneMatch(id -> id == widgetId)) {
+            finish();
+            return;
+        }
         if (info != null) {
             String provider = info.provider.getClassName();
             if (provider.equals(WeatherWidget.Compact.class.getName())) previewSize = 0;
@@ -120,7 +130,14 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         var initial = WeatherWidget.readAppearance(WeatherWidget.prefs(this), widgetId);
         String selectedDesign = getIntent().getStringExtra(WidgetGalleryActivity.DESIGN);
         addingFromGallery = !configuring && selectedDesign != null;
-        if (addingFromGallery) {
+        if (qibla) {
+            addingFromGallery = !configuring;
+            originalQibla = QiblaWidget.options(this, widgetId);
+            initial = originalQibla.glassAppearance();
+            qiblaGear = originalQibla.gear();
+            qiblaTemperature = originalQibla.temperature();
+            qiblaLive = originalQibla.live();
+        } else if (addingFromGallery) {
             initial = WidgetStudio.withDesign(initial, selectedDesign);
             previewSize = WidgetStudio.recommendedSize(selectedDesign);
         }
@@ -149,6 +166,14 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         forecast = initial.forecast();
         twelveHour = initial.twelveHour();
         placeId = initial.city();
+        if (qibla) {
+            placeId = savedInstanceState == null ? originalQibla.city() : initial.city();
+            if (savedInstanceState != null) {
+                qiblaGear = savedInstanceState.getBoolean("qiblaGear", qiblaGear);
+                qiblaTemperature = savedInstanceState.getBoolean("qiblaTemperature", qiblaTemperature);
+                qiblaLive = savedInstanceState.getBoolean("qiblaLive", qiblaLive);
+            }
+        }
 
         ((TextView) findViewById(R.id.title)).setText(getString(R.string.widget_config_title));
         ((TextView) findViewById(R.id.labelAlpha)).setText(getString(R.string.widget_opacity));
@@ -286,6 +311,18 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         bindSteps(R.id.tone, R.id.toneMinus, R.id.tonePlus, 1);
         bindSteps(R.id.strength, R.id.strengthMinus, R.id.strengthPlus, 1);
         cities = findViewById(R.id.cities);
+        if (qibla) {
+            LinearLayout controls = (LinearLayout) cities.getParent();
+            LinearLayout sections = (LinearLayout) controls.getParent();
+            var sectionLayout = controls.getLayoutParams();
+            sections.removeView(controls);
+            sections.addView(controls, 0, sectionLayout);
+            ((TextView) findViewById(R.id.labelCity)).setText(R.string.widget_qibla_city_setting);
+            addQiblaToggle(controls, R.string.widget_qibla_show_gear, qiblaGear, checked -> qiblaGear = checked);
+            addQiblaToggle(controls, R.string.widget_qibla_show_temperature, qiblaTemperature, checked -> qiblaTemperature = checked);
+            addQiblaToggle(controls, R.string.widget_qibla_show_live, qiblaLive, checked -> qiblaLive = checked);
+            if (configuring) findViewById(R.id.pinWidget).setVisibility(View.GONE);
+        }
         showAlpha();
         paintChips();
         buildCities();
@@ -339,8 +376,15 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         var appearance = draftAppearance();
         WidgetGalleryActivity.showPreviewBackdrop(backdrop, appearance);
         // The application context keeps framework views from being substituted by AppCompat.
-        View sample = WeatherWidget.widgetSurface(this, width, height, appearance)
-            .apply(getApplicationContext(), preview);
+        View sample;
+        try {
+            sample = previewSurface(width, height).apply(getApplicationContext(), preview);
+        } catch (android.widget.RemoteViews.ActionException | android.view.InflateException |
+                 android.content.res.Resources.NotFoundException failure) {
+            if (!qibla) throw failure;
+            android.util.Log.w("QiblaWidgetSettings", "Unable to display widget preview", failure);
+            return;
+        }
         sample.setScaleX(previewScale);
         sample.setScaleY(previewScale);
         preview.addView(sample, new FrameLayout.LayoutParams(dp(width), dp(height), Gravity.CENTER));
@@ -360,7 +404,7 @@ public class WidgetSettingsActivity extends AppCompatActivity {
     }
 
     private void paintChips() {
-        ((TextView) findViewById(R.id.title)).setText(WidgetStudio.designTitle(this, design));
+        ((TextView) findViewById(R.id.title)).setText(qibla ? getString(R.string.widget_qibla_settings) : WidgetStudio.designTitle(this, design));
         chip(R.id.clock12, twelveHour);
         chip(R.id.clock24, !twelveHour);
         boolean renderedDark = WeatherWidget.isDarkGlass(this,
@@ -372,8 +416,8 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         chip(R.id.styleForecast, "classic".equals(design) && forecast);
         findViewById(R.id.studioSecondary).setVisibility("dual".equals(design) ? View.VISIBLE : View.GONE);
         findViewById(R.id.studioMetric).setVisibility("ring".equals(design) ? View.VISIBLE : View.GONE);
-        findViewById(R.id.styleOptions).setVisibility("classic".equals(design) ? View.VISIBLE : View.GONE);
-        findViewById(R.id.clockOptions).setVisibility("classic".equals(design) && clock && !forecast ? View.VISIBLE : View.GONE);
+        findViewById(R.id.styleOptions).setVisibility(!qibla && "classic".equals(design) ? View.VISIBLE : View.GONE);
+        findViewById(R.id.clockOptions).setVisibility(!qibla && "classic".equals(design) && clock && !forecast ? View.VISIBLE : View.GONE);
         tintChip(R.id.tintAdaptive, "adaptive");
         tintChip(R.id.tintWhite, "white");
         tintChip(R.id.tintBlack, "black");
@@ -443,8 +487,32 @@ public class WidgetSettingsActivity extends AppCompatActivity {
             tint, tone, strength, alpha, placeId, gradient, shape, design, secondCity, metric);
     }
 
+    private QiblaWidget.Options draftQibla() {
+        return new QiblaWidget.Options(placeId, qiblaTemperature, qiblaLive, originalQibla.ocean(),
+            qiblaGear, draftAppearance());
+    }
+
+    private android.widget.RemoteViews previewSurface(int width, int height) {
+        return qibla ? QiblaWidget.surface(this, AppWidgetManager.INVALID_APPWIDGET_ID, width, height, draftQibla())
+            : WeatherWidget.widgetSurface(this, width, height, draftAppearance());
+    }
+
+    private void addQiblaToggle(LinearLayout parent, int label, boolean value, java.util.function.Consumer<Boolean> change) {
+        var toggle = new androidx.appcompat.widget.SwitchCompat(this);
+        toggle.setText(label);
+        toggle.setTextColor(0xFF142D40);
+        toggle.setMinHeight(dp(48));
+        toggle.setChecked(value);
+        toggle.setOnCheckedChangeListener((view, checked) -> {
+            change.accept(checked);
+            refreshDraft();
+        });
+        parent.addView(toggle, new LinearLayout.LayoutParams(-1, -2));
+    }
+
     private void confirmDiscard() {
-        if (original.equals(draftAppearance())) {
+        if (original.equals(draftAppearance()) && (!qibla || originalQibla.gear() == qiblaGear
+            && originalQibla.live() == qiblaLive && originalQibla.temperature() == qiblaTemperature)) {
             finish();
             return;
         }
@@ -461,6 +529,11 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         try {
             outState.putString("draft", draftAppearance().toJson().toString());
             outState.putInt("previewSize", previewSize);
+            if (qibla) {
+                outState.putBoolean("qiblaGear", qiblaGear);
+                outState.putBoolean("qiblaTemperature", qiblaTemperature);
+                outState.putBoolean("qiblaLive", qiblaLive);
+            }
         } catch (org.json.JSONException ignored) {
             // The saved appearance remains available if serializing the draft fails.
         }
@@ -491,9 +564,9 @@ public class WidgetSettingsActivity extends AppCompatActivity {
             .show();
     }
 
-    private int previewWidth() { return hostWidth > 0 ? hostWidth : WidgetStudio.previewWidth(previewSize); }
+    private int previewWidth() { return hostWidth > 0 ? hostWidth : qibla ? 160 : WidgetStudio.previewWidth(previewSize); }
 
-    private int previewHeight() { return hostHeight > 0 ? hostHeight : WidgetStudio.previewHeight(previewSize, draftAppearance()); }
+    private int previewHeight() { return hostHeight > 0 ? hostHeight : qibla ? 160 : WidgetStudio.previewHeight(previewSize, draftAppearance()); }
 
     private void bindSteps(int seekId, int minusId, int plusId, int step) {
         SeekBar bar = findViewById(seekId);
@@ -514,19 +587,19 @@ public class WidgetSettingsActivity extends AppCompatActivity {
             Toast.makeText(this, R.string.widget_pin_unsupported, Toast.LENGTH_LONG).show();
             return;
         }
-        var appearance = draftAppearance();
         try {
             Intent result = new Intent(this, WidgetPinReceiver.class)
                 .setData(Uri.parse("myweather-widget://pin/" + UUID.randomUUID()))
-                .putExtra(WidgetPinReceiver.APPEARANCE, appearance.toJson().toString());
+                .putExtra(qibla ? WidgetPinReceiver.QIBLA_OPTIONS : WidgetPinReceiver.APPEARANCE,
+                    (qibla ? draftQibla().toJson() : draftAppearance().toJson()).toString());
             int flags = PendingIntent.FLAG_ONE_SHOT;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) flags |= PendingIntent.FLAG_MUTABLE;
             // The launcher supplies the newly allocated widget ID to this explicit callback.
             PendingIntent callback = PendingIntent.getBroadcast(this, 0, result, flags);
             Bundle extras = new Bundle();
             extras.putParcelable(AppWidgetManager.EXTRA_APPWIDGET_PREVIEW,
-                WeatherWidget.widgetSurface(this, previewWidth(), previewHeight(), appearance));
-            var provider = new ComponentName(this, WeatherWidget.providerForPreview("dual".equals(design) ? 1 : previewSize));
+                previewSurface(previewWidth(), previewHeight()));
+            var provider = new ComponentName(this, qibla ? QiblaWidget.class : WeatherWidget.providerForPreview("dual".equals(design) ? 1 : previewSize));
             if (!manager.requestPinAppWidget(provider, extras, callback)) {
                 callback.cancel();
                 Toast.makeText(this, R.string.widget_pin_unsupported, Toast.LENGTH_LONG).show();
@@ -543,22 +616,26 @@ public class WidgetSettingsActivity extends AppCompatActivity {
 
     private void buildCities() {
         cities.removeAllViews();
-        addCity("@here", getString(R.string.widget_here));
+        addCity(qibla ? "" : "@here", getString(qibla ? R.string.widget_qibla_follow_city : R.string.widget_here));
         JSONObject root = WeatherWidget.readPayload(WeatherWidget.prefs(this));
         JSONArray list = root.optJSONArray("cities");
         if (list == null || list.length() == 0) {
-            addCity(root.optString("id", ""), root.optString("city", getString(R.string.app_name)));
+            if (!qibla || !root.optString("id").isEmpty()) addCity(root.optString("id", ""), root.optString("city", getString(R.string.app_name)));
         } else {
             for (int i = 0; i < list.length(); i++) {
                 JSONObject city = list.optJSONObject(i);
                 if (city == null) continue;
                 String id = city.optString("id", "");
-                if ("@here".equals(id)) continue;
+                if ("@here".equals(id) || qibla && id.isEmpty()) continue;
                 addCity(id, city.optString("city", ""));
             }
         }
-        if (cities.getChildCount() == 1 && root.optString("id", "").isEmpty()) {
-            /* موقعي فقط حين لا توجد مدينة محفوظة بعد */
+        if (qibla && !placeId.isEmpty()) {
+            boolean listed = false;
+            for (int i = 0; i < cities.getChildCount(); i++) {
+                if (placeId.equals(cities.getChildAt(i).getTag())) listed = true;
+            }
+            if (!listed) addCity(placeId, getString(R.string.widget_qibla_choose_city));
         }
         paintCities();
     }
@@ -586,7 +663,7 @@ public class WidgetSettingsActivity extends AppCompatActivity {
     private void paintCities() {
         String active = WeatherWidget.readPayload(WeatherWidget.prefs(this)).optString("id", "");
         String chosen = placeId == null ? "" : placeId;
-        if (chosen.isEmpty()) chosen = active;
+        if (!qibla && chosen.isEmpty()) chosen = active;
         boolean known = false;
         for (int i = 0; i < cities.getChildCount(); i++) {
             View child = cities.getChildAt(i);
@@ -615,7 +692,15 @@ public class WidgetSettingsActivity extends AppCompatActivity {
             pinWidget();
             return;
         }
-        applyAppearance();
+        if (qibla) {
+            try {
+                QiblaWidget.saveOptions(this, widgetId, draftQibla());
+            } catch (org.json.JSONException invalid) {
+                return;
+            }
+        } else {
+            applyAppearance();
+        }
         if (configuring) {
             Intent data = new Intent();
             data.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId);

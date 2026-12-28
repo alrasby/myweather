@@ -120,4 +120,6 @@
     <string name="widget_qibla_show_temperature">إظهار الحرارة</string>
     <string name="widget_qibla_show_live">إظهار زر مباشر</string>
     <string name="widget_qibla_ocean">زجاج تركوازي</string>
+    <string name="widget_qibla_show_gear">إظهار ترس الإعدادات</string>
+    <string name="widget_qibla_edit_installed">تخصيص ودجت القبلة المثبّت %1$d</string>
 </resources>

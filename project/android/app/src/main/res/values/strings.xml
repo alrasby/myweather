@@ -124,4 +124,6 @@
     <string name="widget_qibla_show_temperature">Show temperature</string>
     <string name="widget_qibla_show_live">Show Live button</string>
     <string name="widget_qibla_ocean">Teal glass</string>
+    <string name="widget_qibla_show_gear">Show settings gear</string>
+    <string name="widget_qibla_edit_installed">Edit installed Qibla widget %1$d</string>
 </resources>

@@ -44,15 +44,29 @@ public final class QiblaWidget extends AppWidgetProvider {
 
     static final String SETTINGS = "qibla_appearance.";
 
-    record Options(String city, boolean temperature, boolean live, boolean ocean) {
+    record Options(String city, boolean temperature, boolean live, boolean ocean, boolean gear,
+                   WeatherWidget.WidgetAppearance appearance) {
+        Options(String city, boolean temperature, boolean live, boolean ocean) {
+            this(city, temperature, live, ocean, true, null);
+        }
+
+        WeatherWidget.WidgetAppearance glassAppearance() {
+            if (appearance != null) return appearance;
+            return new WeatherWidget.WidgetAppearance(false, false, false, 100, true,
+                ocean ? "teal" : "midnight", 50, 75, 85, city, "auto", "rounded", "classic", "", "humidity");
+        }
+
         static Options fromJson(org.json.JSONObject json) {
             return new Options(json.optString("city"), json.optBoolean("temperature", true),
-                json.optBoolean("live", true), json.optBoolean("ocean"));
+                json.optBoolean("live", true), json.optBoolean("ocean"), json.optBoolean("gear", true),
+                json.optJSONObject("appearance") == null ? null :
+                    WeatherWidget.WidgetAppearance.fromJson(json.optJSONObject("appearance")));
         }
 
         org.json.JSONObject toJson() throws org.json.JSONException {
             return new org.json.JSONObject().put("city", city).put("temperature", temperature)
-                .put("live", live).put("ocean", ocean);
+                .put("live", live).put("ocean", ocean).put("gear", gear)
+                .put("appearance", appearance == null ? null : appearance.toJson());
         }
     }
 
@@ -158,8 +172,25 @@ public final class QiblaWidget extends AppWidgetProvider {
             wide ? R.layout.widget_qibla_wide : square ? R.layout.widget_qibla_square : R.layout.widget_qibla);
         widget.setInt(R.id.qibla_root, "setLayoutDirection",
             "ar".equals(language) ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
-        widget.setInt(R.id.qibla_root, "setBackgroundResource",
-            options.ocean() ? R.drawable.widget_qibla_ocean : R.drawable.widget_qibla_glass);
+        var appearance = options.glassAppearance();
+        String tint = WidgetStudio.effectiveTint(context, appearance);
+        boolean dark = WeatherWidget.isDarkGlass(context, tint, appearance.dark());
+        float raster = Math.min(density, Math.min(360f / Math.max(1, width), 280f / Math.max(1, height)));
+        widget.setImageViewBitmap(R.id.qibla_background, WeatherWidget.glass(
+            Math.max(1, Math.round(width * raster)), Math.max(1, Math.round(height * raster)),
+            appearance.opacity(), dark, raster, tint, appearance.tone(), appearance.strength(),
+            appearance.gradient(), WeatherWidget.widgetShape(appearance.shape(), width, height), context));
+        int foreground = WeatherWidget.widgetTextColor(context, tint, dark);
+        float font = appearance.font() / 100f;
+        widget.setTextColor(R.id.qibla_title, foreground);
+        widget.setTextColor(R.id.qibla_city, foreground);
+        widget.setTextColor(R.id.qibla_temperature, foreground);
+        widget.setTextColor(R.id.qibla_settings, foreground);
+        widget.setTextViewTextSize(R.id.qibla_title, android.util.TypedValue.COMPLEX_UNIT_SP, 15 * font);
+        widget.setTextViewTextSize(R.id.qibla_city, android.util.TypedValue.COMPLEX_UNIT_SP, 11 * font);
+        widget.setTextViewTextSize(R.id.qibla_temperature, android.util.TypedValue.COMPLEX_UNIT_SP, (square ? 11 : 13) * font);
+        widget.setTextViewTextSize(R.id.qibla_live, android.util.TypedValue.COMPLEX_UNIT_SP, 11 * font);
+        widget.setViewVisibility(R.id.qibla_settings, options.gear() ? View.VISIBLE : View.GONE);
         widget.setTextViewText(R.id.qibla_title, localized.getString(R.string.widget_qibla_title));
         int dialPx = Math.min(352, Math.round(dialDp * density));
         widget.setViewVisibility(R.id.qibla_title, wide || height >= 103 ? View.VISIBLE : View.GONE);

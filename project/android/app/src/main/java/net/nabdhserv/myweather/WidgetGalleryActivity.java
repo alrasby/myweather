@@ -131,12 +131,23 @@ public final class WidgetGalleryActivity extends AppCompatActivity {
         qiblaPreview.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         compass.addView(qiblaPreview, new LinearLayout.LayoutParams(dp(compassSize), dp(compassSize)));
         qiblaPreview.addView(QiblaWidget.surface(this, AppWidgetManager.INVALID_APPWIDGET_ID, compassSize, compassSize)
-            .apply(this, qiblaPreview), new FrameLayout.LayoutParams(-1, -1));
+            .apply(getApplicationContext(), qiblaPreview), new FrameLayout.LayoutParams(-1, -1));
         var qiblaTitle = label(getString(R.string.widget_qibla_title), 18, 0xFFF1F8FD);
         qiblaTitle.setPadding(0, dp(8), 0, 0);
         compass.addView(qiblaTitle);
         compass.setFocusable(true);
         compass.setOnClickListener(view -> startActivity(new Intent(this, QiblaWidgetSettingsActivity.class)));
+        int index = 0;
+        for (int id : QiblaWidget.ids(this)) {
+            var edit = label(getString(R.string.widget_qibla_edit_installed, ++index), 14, 0xFFF1F8FD);
+            edit.setGravity(Gravity.CENTER);
+            edit.setMinHeight(dp(48));
+            edit.setFocusable(true);
+            edit.setForeground(getDrawable(R.drawable.widget_gallery_press));
+            compass.addView(edit, new LinearLayout.LayoutParams(-1, -2));
+            edit.setOnClickListener(view -> startActivity(new Intent(this, QiblaWidgetSettingsActivity.class)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)));
+        }
     }
 
     static void showPreviewBackdrop(View view, WeatherWidget.WidgetAppearance appearance) {
