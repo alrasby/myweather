@@ -188,3 +188,21 @@ The launcher host delivered an actual widget tap and the opened dialog
 responded to an injected true-north heading. Hardware calibration and
 Samsung One UI were outside the emulator test.
 [Android 15 evidence](https://github.com/alrasby/taqsi-android-weather-qa/actions/runs/52218612772)
+
+## Live Qibla widget candidate
+
+The separate Qibla widget now has a Kaaba picker icon and a square layout
+with the dial beside the large bearing and temperature below. The Live
+action runs a user-visible Android location foreground service for up to
+one minute. It derives true north with the phone location and magnetic
+declination. The session stops on request, when the screen turns off,
+or when its widget is removed. Without a usable reading the widget
+indicates that location or sensor calibration is needed.
+
+The private signed build 151 passed the Android 15 upgrade from 150,
+the adaptive layouts, bearing and marker tests, and a real AppWidgetHost
+tap that started the notified foreground service and stopped it.
+A test angle verifies rotation relative to the phone. Physical sensor
+calibration, One UI picker presentation, and the one-minute timeout were
+not directly exercised.
+[Android 15 evidence](https://github.com/alrasby/taqsi-android-weather-qa/actions/runs/52223050508)
