@@ -44,6 +44,10 @@ public final class QiblaLiveService extends Service implements SensorEventListen
     }
 
     private final Handler main = new Handler(Looper.getMainLooper());
+    private final float[] acceleration = new float[3];
+    private final float[] magnetic = new float[3];
+    private boolean hasAcceleration;
+    private boolean hasMagnetic;
     private final float[] rotation = new float[9];
     private final float[] remapped = new float[9];
     private final float[] orientation = new float[3];
@@ -82,6 +86,7 @@ public final class QiblaLiveService extends Service implements SensorEventListen
         if (intent == null || STOP.equals(intent.getAction())) { stopSelf(); return START_NOT_STICKY; }
         int id = intent.getIntExtra(WIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID);
         if (!canStart(this) || java.util.Arrays.stream(QiblaWidget.ids(this)).noneMatch(value -> value == id)) {
+            android.util.Log.w("QiblaLive", "Widget or permissions unavailable for session");
             stopSelf();
             return START_NOT_STICKY;
         }
@@ -95,6 +100,7 @@ public final class QiblaLiveService extends Service implements SensorEventListen
                 startInputs();
             }
         } catch (IllegalStateException | SecurityException error) {
+            android.util.Log.w("QiblaLive", "Unable to start foreground navigation", error);
             Toast.makeText(this, R.string.widget_qibla_live_unavailable, Toast.LENGTH_SHORT).show();
             stopSelf();
             return START_NOT_STICKY;
@@ -130,8 +136,19 @@ public final class QiblaLiveService extends Service implements SensorEventListen
         sensors = getSystemService(SensorManager.class);
         Sensor sensor = sensors == null ? null : sensors.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
         if (sensor == null && sensors != null) sensor = sensors.getDefaultSensor(Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR);
-        if (sensor == null || !sensors.registerListener(this, sensor, SensorManager.SENSOR_DELAY_UI)) {
+        boolean listening = sensor != null && sensors.registerListener(this, sensor, SensorManager.SENSOR_DELAY_UI);
+        if (!listening && sensors != null) {
+            Sensor accelerometer = sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+            Sensor magnetometer = sensors.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD);
+            if (accelerometer != null && magnetometer != null) {
+                listening = sensors.registerListener(this, accelerometer, SensorManager.SENSOR_DELAY_UI)
+                    && sensors.registerListener(this, magnetometer, SensorManager.SENSOR_DELAY_UI);
+            }
+        }
+        if (!listening) {
+            if (sensors != null) sensors.unregisterListener(this);
             sensors = null;
+            android.util.Log.w("QiblaLive", "No supported direction sensor");
             Toast.makeText(this, R.string.widget_qibla_live_unavailable, Toast.LENGTH_SHORT).show();
             return;
         }
@@ -177,13 +194,25 @@ public final class QiblaLiveService extends Service implements SensorEventListen
     }
 
     @Override public void onSensorChanged(SensorEvent event) {
+        int type = event.sensor.getType();
+        if (type == Sensor.TYPE_ACCELEROMETER) {
+            System.arraycopy(event.values, 0, acceleration, 0, 3);
+            hasAcceleration = true;
+        } else if (type == Sensor.TYPE_MAGNETIC_FIELD) {
+            System.arraycopy(event.values, 0, magnetic, 0, 3);
+            hasMagnetic = true;
+        }
         long now = SystemClock.elapsedRealtime();
         if (now - lastPaint < 250 || current(widgetId) == null) return;
         lastPaint = now;
         boolean low = accuracy < SensorManager.SENSOR_STATUS_ACCURACY_LOW;
         double heading = Double.NaN;
         if (!low && fix != null) {
-            SensorManager.getRotationMatrixFromVector(rotation, event.values);
+            if (type == Sensor.TYPE_ACCELEROMETER || type == Sensor.TYPE_MAGNETIC_FIELD) {
+                if (!hasAcceleration || !hasMagnetic || !SensorManager.getRotationMatrix(rotation, null, acceleration, magnetic)) return;
+            } else {
+                SensorManager.getRotationMatrixFromVector(rotation, event.values);
+            }
             int display = getSystemService(WindowManager.class).getDefaultDisplay().getRotation();
             int x = switch (display) {
                 case Surface.ROTATION_90 -> SensorManager.AXIS_Y;
@@ -210,7 +239,9 @@ public final class QiblaLiveService extends Service implements SensorEventListen
         QiblaWidget.updateOne(this, widgetId);
     }
 
-    @Override public void onAccuracyChanged(Sensor sensor, int accuracy) { this.accuracy = accuracy; }
+    @Override public void onAccuracyChanged(Sensor sensor, int accuracy) {
+        if (sensor.getType() != Sensor.TYPE_ACCELEROMETER) this.accuracy = accuracy;
+    }
 
     @Override public void onDestroy() {
         main.removeCallbacks(finish);

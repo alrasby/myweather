@@ -42,6 +42,7 @@ public final class QiblaLivePermissionActivity extends Activity {
         if (QiblaLiveService.canStart(this)) {
             try { startForegroundService(QiblaLiveService.intent(this, getIntent().getIntExtra(QiblaLiveService.WIDGET_ID, -1))); }
             catch (IllegalStateException | SecurityException error) {
+                android.util.Log.w("QiblaLive", "Unable to request foreground navigation", error);
                 Toast.makeText(this, R.string.widget_qibla_live_unavailable, Toast.LENGTH_SHORT).show();
             }
         } else {
