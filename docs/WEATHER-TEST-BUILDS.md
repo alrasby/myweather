@@ -251,3 +251,7 @@ Test identity was verified against Test 152 before Android 15 interaction
 testing. The private QA repository records the signed APK and runs the upgrade,
 gear, picker, save and reopen checks. The Test number is assigned during
 Android staging.
+
+Android 15 QA passed the 152-to-153 in-place upgrade and Qibla gear,
+city picker, save and reopen checks in Actions run 52235318610.
+The Samsung One UI crash was not reproduced or verified on Samsung hardware.
