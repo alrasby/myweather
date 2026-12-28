@@ -104,4 +104,9 @@
         <item>Rain chance</item>
         <item>UV index</item>
     </string-array>
+    <string name="widget_qibla_title">Qibla</string>
+    <string name="widget_qibla_true_north">From true north</string>
+    <string name="widget_qibla_temperature">Temperature %1$s</string>
+    <string name="widget_qibla_choose_city">Open Taqsi to load a city</string>
+    <string name="widget_qibla_description">Qibla bearing from true north and temperature. Tap for the live compass.</string>
 </resources>

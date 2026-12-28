@@ -1,0 +1,8 @@
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_qibla_description"
+    android:initialLayout="@layout/widget_qibla"
+    android:minWidth="125dp" android:minHeight="115dp"
+    android:minResizeWidth="95dp" android:minResizeHeight="75dp"
+    android:targetCellWidth="2" android:targetCellHeight="2"
+    android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen"
+    android:updatePeriodMillis="1800000" />

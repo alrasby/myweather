@@ -33,8 +33,8 @@ import { activePlace, useWeather } from "@/weather/store";
 import { MAX_CACHED_PLACES } from "@/weather/types";
 import type { DayPoint, HourPoint, Lang, Prefs, QuietHours, WeatherBundle } from "@/weather/types";
 
-export function HomeScreen({ lang, onOpenPlaces, onOpenRainForecast }: {
-  lang: Lang; onOpenPlaces: () => void; onOpenRainForecast: (time: number) => void;
+export function HomeScreen({ lang, onOpenPlaces, onOpenRainForecast, qiblaOpen, onCloseQibla }: {
+  lang: Lang; qiblaOpen: boolean; onCloseQibla: () => void; onOpenPlaces: () => void; onOpenRainForecast: (time: number) => void;
 }) {
   const places = useWeather((s) => s.places);
   const activeId = useWeather((s) => s.activeId);
@@ -88,6 +88,7 @@ export function HomeScreen({ lang, onOpenPlaces, onOpenRainForecast }: {
   const compassPlace = qiblaFix ?? place;
   // Declination must use the phone's measured position, not an unrelated selected city.
   const reading = useDeviceCompass(qiblaFix?.lat ?? Number.NaN, qiblaFix?.lon ?? Number.NaN);
+  const qiblaDialog = useRef<HTMLDialogElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   // The atmospheric sky and the localized hero are separate canvases.
   // Fade BOTH before forecast cards reach the cloud area: neither a fixed
@@ -167,6 +168,17 @@ export function HomeScreen({ lang, onOpenPlaces, onOpenRainForecast }: {
     }).catch(() => undefined)
       .finally(() => setCompassLocating(false));
   };
+
+  const requestQiblaPosition = useEffectEvent(locateCompass);
+  useEffect(() => {
+    const dialog = qiblaDialog.current;
+    if (qiblaOpen && dialog && !dialog.open) {
+      dialog.showModal();
+      requestQiblaPosition();
+    } else if (!qiblaOpen && dialog?.open) {
+      dialog.close();
+    }
+  }, [qiblaOpen]);
 
   useEffect(() => () => { ++locateGen.current; }, []);
 
@@ -519,6 +531,20 @@ export function HomeScreen({ lang, onOpenPlaces, onOpenRainForecast }: {
           <div className="wx-card h-36 animate-pulse" />
         </div>
       ) : null}
+      <dialog ref={qiblaDialog} onClose={onCloseQibla} aria-label={lang === "ar" ? "بوصلة القبلة" : "Qibla compass"}
+        className="wx-card fixed inset-0 m-auto w-[calc(100%-1.5rem)] max-w-sm rounded-3xl p-3 text-fg backdrop:bg-black/55">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <h2 className="font-bold">{lang === "ar" ? "بوصلة القبلة" : "Qibla compass"}</h2>
+          <button type="button" onClick={() => qiblaDialog.current?.close()} aria-label={t(lang, "close")}
+            className="grid size-11 place-items-center rounded-full border border-line"><X size={18} /></button>
+        </div>
+        {qiblaOpen && <QiblaCard lat={compassPlace.lat} lon={compassPlace.lon} reading={reading.trueNorth ? reading : { ...reading, heading: null }}
+          lang={lang} locating={compassLocating} onLocate={locateCompass} />}
+        {qiblaOpen && !reading.trueNorth && <p className="mt-2 text-xs text-muted">
+          {lang === "ar" ? "الزاوية من الشمال الحقيقي. التوجيه الحي يحتاج موقع الهاتف وقراءة الحساس."
+            : "Bearing from true north. Live alignment needs the phone location and sensor reading."}
+        </p>}
+      </dialog>
     </div>
   );
 }
@@ -757,6 +783,7 @@ function HourRibbon({ bundle, lang }: { bundle: WeatherBundle; lang: Lang }) {
   const unit = useWeather((s) => s.prefs.temp);
   const day = bundle.daily[0];
   const hours = day ? hoursForDay(bundle, day) : [];
+  const qiblaDialog = useRef<HTMLDialogElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const [col, setCol] = useState(86);
   const dayKeyStamp = day?.t ?? 0;

@@ -34,7 +34,7 @@ public final class WidgetTemperatureJob extends JobService {
         SharedPreferences prefs = WeatherWidget.prefs(context);
         JobScheduler scheduler = context.getSystemService(JobScheduler.class);
         int minutes = prefs.getInt(INTERVAL, 0);
-        if (minutes <= 0 || WeatherWidget.widgetIds(context).length == 0) {
+        if (minutes <= 0 || (WeatherWidget.widgetIds(context).length == 0 && QiblaWidget.ids(context).length == 0)) {
             scheduler.cancel(JOB_ID);
             return;
         }
@@ -158,6 +158,9 @@ public final class WidgetTemperatureJob extends JobService {
             if ("@here".equals(selected) && payload.optJSONObject("here") == null) continue;
             JSONObject city = WeatherWidget.pickCity(payload, selected);
             if (!city.optString("locationId").isEmpty()) unique.putIfAbsent(city.optString("locationId"), city);
+        }
+        if (QiblaWidget.ids(this).length > 0 && !payload.optString("locationId").isEmpty()) {
+            unique.putIfAbsent(payload.optString("locationId"), payload);
         }
         return new java.util.ArrayList<>(unique.values());
     }

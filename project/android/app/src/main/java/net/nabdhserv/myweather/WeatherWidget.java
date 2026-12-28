@@ -169,6 +169,7 @@ public class WeatherWidget extends AppWidgetProvider {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         int[] ids = widgetIds(context);
         for (int id : ids) render(context, manager, id);
+        QiblaWidget.updateAll(context);
     }
 
     static SharedPreferences prefs(Context context) {

@@ -100,4 +100,9 @@
         <item>احتمال المطر</item>
         <item>مؤشر الأشعة</item>
     </string-array>
+    <string name="widget_qibla_title">القبلة</string>
+    <string name="widget_qibla_true_north">من الشمال الحقيقي</string>
+    <string name="widget_qibla_temperature">درجة الحرارة %1$s</string>
+    <string name="widget_qibla_choose_city">افتح طقسي لتحميل المدينة</string>
+    <string name="widget_qibla_description">اتجاه القبلة من الشمال الحقيقي والحرارة. اضغط لفتح البوصلة الحية.</string>
 </resources>

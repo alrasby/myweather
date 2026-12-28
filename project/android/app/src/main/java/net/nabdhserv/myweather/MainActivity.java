@@ -23,10 +23,35 @@ public class MainActivity extends BridgeActivity {
     private boolean compassBound;
     private boolean widgetBound;
     private boolean returnHome;
+    private boolean qiblaPending;
+    private int qiblaRoute;
+    private int qiblaDelivery = -1;
+
+    private boolean collectQiblaIntent(Intent intent) {
+        if (!intent.getBooleanExtra(QiblaWidget.OPEN_QIBLA, false)) return false;
+        intent.removeExtra(QiblaWidget.OPEN_QIBLA);
+        qiblaPending = true;
+        qiblaRoute++;
+        return true;
+    }
+
+    private void deliverQibla(int attempt, int route) {
+        if (attempt == 0 && qiblaDelivery == route) return;
+        if (!qiblaPending || qiblaRoute != route || isFinishing() || isDestroyed() || attempt >= 24
+            || getBridge() == null || getBridge().getWebView() == null) return;
+        qiblaDelivery = route;
+        WebView web = getBridge().getWebView();
+        web.evaluateJavascript("typeof window.__wxQibla === 'function' && window.__wxQibla()", answer -> {
+            if (qiblaRoute != route) return;
+            if ("true".equals(answer)) qiblaPending = false;
+            else web.postDelayed(() -> deliverQibla(attempt + 1, route), 500);
+        });
+    }
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        collectQiblaIntent(getIntent());
         if (getBridge() != null && getBridge().getWebView() != null) {
             getBridge().getWebView().setBackgroundColor(0xFF0C1424);
         }
@@ -38,7 +63,8 @@ public class MainActivity extends BridgeActivity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        showHome();
+        if (collectQiblaIntent(intent)) deliverQibla(0, qiblaRoute);
+        else showHome();
     }
 
     @Override
@@ -60,6 +86,7 @@ public class MainActivity extends BridgeActivity {
         ensureCompass();
         if (compass != null) compass.onHostResume();
         ensureWidget();
+        if (qiblaPending) deliverQibla(0, qiblaRoute);
         if (returnHome || getIntent().hasExtra(WeatherWidget.OPEN_CITY)) {
             returnHome = false;
             showHome();

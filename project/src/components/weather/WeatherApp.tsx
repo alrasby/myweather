@@ -65,6 +65,7 @@ export function WeatherApp() {
     observer.observe(navigation, { box: "border-box" });
     return () => observer.disconnect();
   }, []);
+  const [qiblaOpen, setQiblaOpen] = useState(false);
   const [tab, setTab] = useState<TabId>("home");
   const [mapForecastTime, setMapForecastTime] = useState<number | null>(null);
   const [placesOpen, setPlacesOpen] = useState(false);
@@ -230,13 +231,20 @@ export function WeatherApp() {
         /* جلسة بلا تخزين */
       }
     };
+    const qibla = () => {
+      home();
+      setQiblaOpen(true);
+      return true as const;
+    };
     window.__wxHome = home;
+    window.__wxQibla = qibla;
     try {
       if (sessionStorage.getItem("myweather-home") === "1") home(sessionStorage.getItem("myweather-widget-city") ?? undefined);
     } catch {
       /* جلسة بلا تخزين */
     }
     return () => {
+      if (window.__wxQibla === qibla) delete window.__wxQibla;
       if (window.__wxHome === home) delete window.__wxHome;
     };
   }, [hydrated]);
@@ -285,7 +293,7 @@ export function WeatherApp() {
             ) : tab === "settings" ? (
               <SettingsScreen lang={lang} />
             ) : (
-              <HomeScreen lang={lang} onOpenPlaces={() => setPlacesOpen(true)} onOpenRainForecast={time => {
+              <HomeScreen lang={lang} qiblaOpen={qiblaOpen} onCloseQibla={() => setQiblaOpen(false)} onOpenPlaces={() => setPlacesOpen(true)} onOpenRainForecast={time => {
                 warmSpatialMetadata();
                 setMapForecastTime(time);
                 setTab("map");
