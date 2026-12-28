@@ -278,3 +278,11 @@ saved appearance with the gear hidden on the installed widget.
 The [delivered APK](https://drive.google.com/file/d/1dGOAFb0duVnJ1gbkwmoxMWgGChfF2zn8/view)
 is in MyWeather and matches SHA-256
 `894fe517ec8e84b799f9fe1f1630dc714a687e214a5988520cbc2be1fffce74c`.
+
+### Test 156 widget glass and Qibla layout
+
+The shared widget editor removes the five-color row. Saved legacy shades
+still render. Tone and saturation now affect all glass presets, and the final
+background layer receives the selected opacity independently of sheen.
+Qibla displays the title and city on one line across the supported layouts.
+The widget provider identities and preference keys are preserved.
