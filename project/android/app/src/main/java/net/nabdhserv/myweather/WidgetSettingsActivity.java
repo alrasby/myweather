@@ -64,10 +64,13 @@ public class WidgetSettingsActivity extends AppCompatActivity {
     }
 
     static Context localizedContext(Context base) {
-        JSONObject payload = WeatherWidget.readPayload(WeatherWidget.prefs(base));
-        if (payload.has("rtl")) {
+        var prefs = WeatherWidget.prefs(base);
+        String language = prefs.getString("widget_ui_language", "");
+        JSONObject payload = WeatherWidget.readPayload(prefs);
+        if (language.isEmpty() && payload.has("rtl")) language = payload.optBoolean("rtl") ? "ar" : "en";
+        if (!language.isEmpty()) {
             Configuration config = new Configuration(base.getResources().getConfiguration());
-            config.setLocale(payload.optBoolean("rtl") ? Locale.forLanguageTag("ar") : Locale.ENGLISH);
+            config.setLocale(Locale.forLanguageTag(language));
             base = base.createConfigurationContext(config);
         }
         return base;

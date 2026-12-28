@@ -159,8 +159,10 @@ public final class WidgetTemperatureJob extends JobService {
             JSONObject city = WeatherWidget.pickCity(payload, selected);
             if (!city.optString("locationId").isEmpty()) unique.putIfAbsent(city.optString("locationId"), city);
         }
-        if (QiblaWidget.ids(this).length > 0 && !payload.optString("locationId").isEmpty()) {
-            unique.putIfAbsent(payload.optString("locationId"), payload);
+        for (int id : QiblaWidget.ids(this)) {
+            JSONObject city = QiblaWidget.cityFor(payload, QiblaWidget.options(this, id));
+            String locationId = city.optString("locationId");
+            if (!locationId.isEmpty()) unique.putIfAbsent(locationId, city);
         }
         return new java.util.ArrayList<>(unique.values());
     }

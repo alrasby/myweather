@@ -1,4 +1,6 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:configure="net.nabdhserv.myweather.QiblaWidgetSettingsActivity"
+    android:widgetFeatures="reconfigurable|configuration_optional"
     android:description="@string/widget_qibla_description"
     android:initialLayout="@layout/widget_qibla"
     android:previewLayout="@layout/widget_qibla_preview"

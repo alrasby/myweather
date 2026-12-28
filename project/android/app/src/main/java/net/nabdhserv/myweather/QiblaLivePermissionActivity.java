@@ -12,6 +12,10 @@ import java.util.ArrayList;
 /** Opens only from the explicit Live widget action when a runtime permission is needed. */
 public final class QiblaLivePermissionActivity extends Activity {
     private boolean prepareStart;
+    @Override protected void attachBaseContext(android.content.Context base) {
+        super.attachBaseContext(WidgetSettingsActivity.localizedContext(base));
+    }
+
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         if (state != null) return;

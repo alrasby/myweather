@@ -692,6 +692,15 @@ public class WeatherWidget extends AppWidgetProvider {
         }
 
         @JavascriptInterface
+        public void setUiLanguage(String language) {
+            if (!"ar".equals(language) && !"en".equals(language)) return;
+            var store = prefs(context);
+            if (language.equals(store.getString("widget_ui_language", ""))) return;
+            store.edit().putString("widget_ui_language", language).apply();
+            QiblaWidget.updateAll(context);
+        }
+
+        @JavascriptInterface
         public void openSettings() {
             Intent intent = new Intent(context, WidgetGalleryActivity.class);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);

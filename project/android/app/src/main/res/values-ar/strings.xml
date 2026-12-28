@@ -113,4 +113,10 @@
     <string name="widget_qibla_live_permissions">اسمح بالموقع والإشعارات لتشغيل القبلة المباشرة.</string>
     <string name="widget_qibla_live_unavailable">القبلة المباشرة غير متاحة. افتح البوصلة في طقسي.</string>
     <string name="widget_qibla_live_here">موقعي</string>
+    <string name="widget_qibla_settings">إعدادات القبلة</string>
+    <string name="widget_qibla_city_setting">مدينة الودجت</string>
+    <string name="widget_qibla_follow_city">اتّباع مدينة التطبيق</string>
+    <string name="widget_qibla_show_temperature">إظهار الحرارة</string>
+    <string name="widget_qibla_show_live">إظهار زر مباشر</string>
+    <string name="widget_qibla_ocean">زجاج تركوازي</string>
 </resources>

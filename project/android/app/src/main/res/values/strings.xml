@@ -117,4 +117,10 @@
     <string name="widget_qibla_live_permissions">Allow location and notifications to start Live Qibla.</string>
     <string name="widget_qibla_live_unavailable">Live Qibla is unavailable. Open the compass in Taqsi.</string>
     <string name="widget_qibla_live_here">My location</string>
+    <string name="widget_qibla_settings">Qibla settings</string>
+    <string name="widget_qibla_city_setting">Widget city</string>
+    <string name="widget_qibla_follow_city">Follow app city</string>
+    <string name="widget_qibla_show_temperature">Show temperature</string>
+    <string name="widget_qibla_show_live">Show Live button</string>
+    <string name="widget_qibla_ocean">Teal glass</string>
 </resources>

@@ -63,8 +63,10 @@ public class MainActivity extends BridgeActivity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        if (collectQiblaIntent(intent)) deliverQibla(0, qiblaRoute);
-        else showHome();
+        if (collectQiblaIntent(intent)) {
+            if (intent.hasExtra(WeatherWidget.OPEN_CITY)) showHome();
+            deliverQibla(0, qiblaRoute);
+        } else showHome();
     }
 
     @Override

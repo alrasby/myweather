@@ -80,12 +80,16 @@ public final class QiblaLiveService extends Service implements SensorEventListen
             || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED);
     }
 
+    @Override protected void attachBaseContext(Context base) {
+        super.attachBaseContext(WidgetSettingsActivity.localizedContext(base));
+    }
+
     @Override public IBinder onBind(Intent ignored) { return null; }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent == null || STOP.equals(intent.getAction())) { stopSelf(); return START_NOT_STICKY; }
         int id = intent.getIntExtra(WIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID);
-        if (!canStart(this) || java.util.Arrays.stream(QiblaWidget.ids(this)).noneMatch(value -> value == id)) {
+        if (!canStart(this) || !QiblaWidget.options(this, id).live() || java.util.Arrays.stream(QiblaWidget.ids(this)).noneMatch(value -> value == id)) {
             android.util.Log.w("QiblaLive", "Widget or permissions unavailable for session");
             stopSelf();
             return START_NOT_STICKY;

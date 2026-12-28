@@ -67,6 +67,8 @@
                 android:resource="@xml/weather_widget_info" />
         </receiver>
 
+        <activity android:name=".QiblaWidgetSettingsActivity" android:exported="true"
+            android:theme="@style/WidgetSettingsTheme" />
         <activity android:name=".QiblaLivePermissionActivity" android:exported="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <service android:name=".QiblaLiveService" android:exported="false" android:foregroundServiceType="location" />
