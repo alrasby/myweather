@@ -175,64 +175,88 @@ public final class QiblaWidget extends AppWidgetProvider {
         Canvas canvas = new Canvas(bitmap);
         canvas.scale(pixels / 160f, pixels / 160f);
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        paint.setColor(0x703A718B);
-        paint.setStyle(Paint.Style.FILL);
-        canvas.drawCircle(80, 80, 74, paint);
+        paint.setColor(0x70407388);
+        canvas.drawCircle(80, 80, 75, paint);
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(1.5f);
+        paint.setStrokeWidth(1.4f);
         paint.setColor(CYAN);
-        canvas.drawCircle(80, 80, 73, paint);
+        canvas.drawCircle(80, 80, 74, paint);
+        paint.setColor(0x729ACADB);
+        canvas.drawCircle(80, 80, 67, paint);
+
         canvas.save();
         canvas.rotate((float) north, 80, 80);
-        for (int i = 0; i < 48; i++) {
-            paint.setAlpha(i % 4 == 0 ? 210 : 100);
+        for (int i = 0; i < 72; i++) {
+            paint.setColor(i % 3 == 0 ? 0xB5C5E9F4 : 0x5FA9D0E1);
+            paint.setStrokeWidth(i % 18 == 0 ? 1.9f : 1.1f);
             canvas.save();
-            canvas.rotate(i * 7.5f, 80, 80);
-            canvas.drawLine(80, 11, 80, i % 4 == 0 ? 21 : 15, paint);
+            canvas.rotate(i * 5f, 80, 80);
+            canvas.drawLine(80, 14, 80, i % 18 == 0 ? 25 : i % 3 == 0 ? 21 : 17, paint);
             canvas.restore();
         }
-        canvas.restore();
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(CYAN);
+        paint.setColor(0xFFFF7585);
+        polygon(canvas, paint, 80, 36, 87, 58, 80, 54, 73, 58);
+        canvas.restore();
+
         paint.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        paint.setTextSize(19);
         paint.setTextAlign(Paint.Align.CENTER);
+        String[] cardinals = {"N", "E", "S", "W"};
+        for (int i = 1; i < cardinals.length; i++) {
+            double radians = Math.toRadians(north + 90 * i);
+            float x = 80 + 51 * (float) Math.sin(radians);
+            float y = 80 - 51 * (float) Math.cos(radians);
+            paint.setColor(CYAN);
+            paint.setTextSize(13);
+            canvas.drawText(cardinals[i], x, y + 4, paint);
+        }
         if (Double.isFinite(bearing)) {
             canvas.save();
             canvas.rotate((float) bearing, 80, 80);
+            paint.setColor(0xFF9C692C);
+            polygon(canvas, paint, 80, 9, 99, 87, 80, 76, 61, 87);
             paint.setColor(GOLD);
-            paint.setStrokeWidth(5.5f);
-            paint.setStrokeCap(Paint.Cap.ROUND);
-            canvas.drawLine(80, 80, 80, 32, paint);
-            Path arrow = new Path();
-            arrow.moveTo(80, 24);
-            arrow.lineTo(69, 41);
-            arrow.lineTo(91, 41);
-            arrow.close();
-            canvas.drawPath(arrow, paint);
+            polygon(canvas, paint, 80, 13, 96, 83, 80, 73, 64, 83);
             canvas.restore();
+
+            // Keep the Kaaba upright even when the needle rotates like the in-app compass.
             double radians = Math.toRadians(bearing);
             float x = 80 + 45 * (float) Math.sin(radians);
             float y = 80 - 45 * (float) Math.cos(radians);
-            paint.setColor(GOLD);
-            canvas.drawCircle(x, y, 15, paint);
+            canvas.save();
+            canvas.translate(x, y);
+            paint.setColor(0xFA0D253B);
+            canvas.drawCircle(0, 0, 15, paint);
+            paint.setColor(0xFF62646A);
+            polygon(canvas, paint, -11, -6, 0, -12, 11, -6, 0, -1);
+            paint.setColor(0xFF272A30);
+            polygon(canvas, paint, -11, -6, 0, -1, 0, 11, -11, 5);
             paint.setColor(0xFF15191D);
-            canvas.drawRoundRect(x - 11, y - 10, x + 11, y + 10, 2, 2, paint);
-            paint.setColor(0xFF45494D);
-            canvas.drawRect(x - 11, y - 10, x + 11, y - 5, paint);
+            polygon(canvas, paint, 0, -1, 11, -6, 11, 5, 0, 11);
             paint.setColor(GOLD);
-            canvas.drawRect(x - 11, y - 3, x + 11, y + 1, paint);
-            canvas.drawRect(x + 2, y + 2, x + 5, y + 6, paint);
-            canvas.drawCircle(80, 80, 4, paint);
+            polygon(canvas, paint, -11, -3, 0, 2, 11, -3, 11, 0, 0, 5, -11, 0);
+            canvas.restore();
+            paint.setColor(GOLD);
+            canvas.drawCircle(80, 80, 6, paint);
+            paint.setColor(0xFFF3FAFF);
+            canvas.drawCircle(80, 80, 3, paint);
         }
         double northRadians = Math.toRadians(north);
         float northX = 80 + 64 * (float) Math.sin(northRadians);
         float northY = 80 - 64 * (float) Math.cos(northRadians);
         paint.setColor(0xFF14304D);
-        canvas.drawRoundRect(northX - 12, northY - 10, northX + 12, northY + 9, 7, 7, paint);
-        paint.setColor(CYAN);
+        canvas.drawRoundRect(northX - 11, northY - 10, northX + 11, northY + 8, 7, 7, paint);
+        paint.setColor(0xFFFF8B98);
         paint.setTextSize(15);
-        canvas.drawText("N", northX, northY + 5, paint);
+        canvas.drawText(cardinals[0], northX, northY + 5, paint);
         return bitmap;
+    }
+
+    private static void polygon(Canvas canvas, Paint paint, float... points) {
+        var path = new Path();
+        path.moveTo(points[0], points[1]);
+        for (int i = 2; i < points.length; i += 2) path.lineTo(points[i], points[i + 1]);
+        path.close();
+        canvas.drawPath(path, paint);
     }
 }
