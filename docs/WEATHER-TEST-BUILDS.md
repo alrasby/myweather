@@ -362,3 +362,5 @@ APK displayed Aomori from the live GeoNames service, Inverness from live
 Open-Meteo with an injected GeoNames 503, and Muscat from bundled data
 with both providers returning injected 503 responses.
 Verified APK SHA-256 `6eefbd279fc53aea01ee293e67c739927181f9942f2f31f11b4d31528802b972`.
+The [signed APK in MyWeather](https://drive.google.com/file/d/1Q7hS5EyzVEh6SW552cwkpUW1bN9RRDPJ/view)
+was verified against the SHA-256 above.
