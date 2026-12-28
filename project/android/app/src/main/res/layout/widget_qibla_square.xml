@@ -28,4 +28,9 @@
         android:gravity="center" android:textColor="#A9E7F9" android:textSize="11sp"
         android:textStyle="bold" android:includeFontPadding="false"/>
 
+    <TextView android:id="@+id/qibla_live" android:layout_width="wrap_content"
+        android:layout_height="wrap_content" android:minHeight="22dp" android:minWidth="48dp"
+        android:layout_marginTop="2dp" android:gravity="center" android:paddingHorizontal="6dp"
+        android:text="@string/widget_qibla_live" android:textColor="#071C32" android:textStyle="bold"
+        android:textSize="11sp" android:includeFontPadding="false" android:background="@drawable/widget_qibla_live_chip"/>
 </LinearLayout>

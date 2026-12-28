@@ -109,4 +109,12 @@
     <string name="widget_qibla_temperature">Temperature %1$s</string>
     <string name="widget_qibla_choose_city">Open Taqsi to load a city</string>
     <string name="widget_qibla_description">Qibla bearing from true north and temperature. Tap for the live compass.</string>
+    <string name="widget_qibla_live">Live</string>
+    <string name="widget_qibla_live_stop">Stop</string>
+    <string name="widget_qibla_live_notification">Live Qibla • up to 1 minute</string>
+    <string name="widget_qibla_live_locating">Finding phone location…</string>
+    <string name="widget_qibla_live_calibrate">Calibrate by moving the phone in a figure eight</string>
+    <string name="widget_qibla_live_permissions">Allow location and notifications to start Live Qibla.</string>
+    <string name="widget_qibla_live_unavailable">Live Qibla is unavailable. Open the compass in Taqsi.</string>
+    <string name="widget_qibla_live_here">My location</string>
 </resources>

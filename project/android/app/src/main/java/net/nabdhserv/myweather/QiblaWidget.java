@@ -35,6 +35,12 @@ public final class QiblaWidget extends AppWidgetProvider {
         render(context, manager, id, options);
     }
 
+    @Override public void onDeleted(Context context, int[] removed) {
+        for (int id : removed) {
+            if (QiblaLiveService.current(id) != null) context.stopService(QiblaLiveService.intent(context, id));
+        }
+    }
+
     @Override public void onDisabled(Context context) {
         WidgetTemperatureJob.schedule(context);
     }
@@ -46,6 +52,14 @@ public final class QiblaWidget extends AppWidgetProvider {
     static void updateAll(Context context) {
         var manager = AppWidgetManager.getInstance(context);
         for (int id : ids(context)) render(context, manager, id, manager.getAppWidgetOptions(id));
+    }
+
+    static void updateOne(Context context, int id) {
+        var manager = AppWidgetManager.getInstance(context);
+        for (int owned : ids(context)) if (owned == id) {
+            render(context, manager, id, manager.getAppWidgetOptions(id));
+            return;
+        }
     }
 
     private static void render(Context context, AppWidgetManager manager, int id, Bundle options) {
@@ -88,27 +102,41 @@ public final class QiblaWidget extends AppWidgetProvider {
     static RemoteViews surface(Context context, int id, int width, int height) {
         var prefs = WeatherWidget.prefs(context);
         var city = WeatherWidget.readPayload(prefs);
-        double angle = bearing(city.optDouble("lat"), city.optDouble("lon"));
+        var live = QiblaLiveService.current(id);
+        double angle = live == null ? bearing(city.optDouble("lat"), city.optDouble("lon")) : live.bearing();
+        double heading = live == null ? Double.NaN : live.heading();
         boolean wide = width >= 185 && width > height * 1.4;
         boolean square = !wide && width >= 125 && height >= 115;
         float density = context.getResources().getDisplayMetrics().density;
         int dialDp = Math.max(20, Math.min(128, wide
-            ? Math.min(width / 2 - 12, height - 27) : square ? Math.min(width / 2 - 8, height - 56)
-            : Math.min(width - 22, height - (height < 103 ? 49 : 73))));
+            ? Math.min(width / 2 - 12, height - 45) : square ? Math.min(width / 2 - 8, height - 78)
+            : Math.min(width - 22, height - (height < 103 ? 65 : 89))));
         var widget = new RemoteViews(context.getPackageName(),
             wide ? R.layout.widget_qibla_wide : square ? R.layout.widget_qibla_square : R.layout.widget_qibla);
         widget.setInt(R.id.qibla_root, "setLayoutDirection",
             city.optBoolean("rtl", true) ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         int dialPx = Math.min(256, Math.round(dialDp * density));
         widget.setViewVisibility(R.id.qibla_title, wide || height >= 103 ? View.VISIBLE : View.GONE);
-        widget.setImageViewBitmap(R.id.qibla_dial, dial(dialPx, angle));
-        widget.setTextViewText(R.id.qibla_city, city.optString("city", context.getString(R.string.widget_qibla_choose_city)));
+        widget.setImageViewBitmap(R.id.qibla_dial, dial(dialPx, angle, heading));
+        String cityName = city.optString("city", context.getString(R.string.widget_qibla_choose_city));
+        if (live != null) {
+            cityName = context.getString(live.location() == null ? R.string.widget_qibla_live_locating :
+                live.lowAccuracy() ? R.string.widget_qibla_live_calibrate : R.string.widget_qibla_live_here);
+        }
+        widget.setTextViewText(R.id.qibla_city, cityName);
         String angleLabel = Double.isFinite(angle)
             ? formatBearing(angle, city.optString("locale", "en")) + "°" : "—";
         widget.setTextViewText(R.id.qibla_bearing, angleLabel);
         widget.setContentDescription(R.id.qibla_dial, context.getString(R.string.widget_qibla_true_north) + " · " + angleLabel);
         String temp = WidgetTemperatureJob.temperature(WidgetTemperatureJob.effective(prefs, city), city,
             city.optString("unit", "c"), city.optString("locale", "en"));
+        if (live != null && !nearbyWeather(city, live.location())) temp = "—";
+        widget.setViewVisibility(R.id.qibla_live, Build.VERSION.SDK_INT >= 26 ? View.VISIBLE : View.GONE);
+        if (Build.VERSION.SDK_INT >= 26) {
+            widget.setTextViewText(R.id.qibla_live, context.getString(live == null
+                ? R.string.widget_qibla_live : R.string.widget_qibla_live_stop));
+            widget.setOnClickPendingIntent(R.id.qibla_live, liveAction(context, id, live != null));
+        }
         widget.setTextViewText(R.id.qibla_temperature, square ? context.getString(R.string.widget_qibla_temperature, temp) : temp);
         widget.setContentDescription(R.id.qibla_temperature, context.getString(R.string.widget_qibla_temperature, temp));
         widget.setOnClickPendingIntent(R.id.qibla_root, PendingIntent.getActivity(context, id, openIntent(context),
@@ -116,11 +144,34 @@ public final class QiblaWidget extends AppWidgetProvider {
         return widget;
     }
 
+    private static boolean nearbyWeather(org.json.JSONObject city, android.location.Location fix) {
+        double lat = city.optDouble("lat"), lon = city.optDouble("lon");
+        if (fix == null || !Double.isFinite(lat) || !Double.isFinite(lon)) return false;
+        float[] distance = new float[1];
+        android.location.Location.distanceBetween(lat, lon, fix.getLatitude(), fix.getLongitude(), distance);
+        return distance[0] <= 15_000;
+    }
+
+    private static PendingIntent liveAction(Context context, int id, boolean active) {
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
+        Intent intent = QiblaLiveService.intent(context, id);
+        if (active) return PendingIntent.getService(context, id, intent.setAction(QiblaLiveService.STOP), flags);
+        if (QiblaLiveService.canStart(context)) return PendingIntent.getForegroundService(context, id, intent, flags);
+        return PendingIntent.getActivity(context, id, new Intent(context, QiblaLivePermissionActivity.class)
+            .putExtra(QiblaLiveService.WIDGET_ID, id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), flags);
+    }
+
     private static String formatBearing(double angle, String locale) {
         return java.text.NumberFormat.getIntegerInstance(Locale.forLanguageTag(locale)).format(Math.round(angle) % 360);
     }
 
     static Bitmap dial(int pixels, double bearing) {
+        return dial(pixels, bearing, Double.NaN);
+    }
+
+    static Bitmap dial(int pixels, double bearing, double heading) {
+        double north = Double.isFinite(heading) ? -heading : 0;
+        if (Double.isFinite(heading)) bearing = QiblaLiveService.relative(bearing, heading);
         Bitmap bitmap = Bitmap.createBitmap(pixels, pixels, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
         canvas.scale(pixels / 160f, pixels / 160f);
@@ -132,6 +183,8 @@ public final class QiblaWidget extends AppWidgetProvider {
         paint.setStrokeWidth(1.5f);
         paint.setColor(CYAN);
         canvas.drawCircle(80, 80, 73, paint);
+        canvas.save();
+        canvas.rotate((float) north, 80, 80);
         for (int i = 0; i < 48; i++) {
             paint.setAlpha(i % 4 == 0 ? 210 : 100);
             canvas.save();
@@ -139,6 +192,7 @@ public final class QiblaWidget extends AppWidgetProvider {
             canvas.drawLine(80, 11, 80, i % 4 == 0 ? 21 : 15, paint);
             canvas.restore();
         }
+        canvas.restore();
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(CYAN);
         paint.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
@@ -172,11 +226,14 @@ public final class QiblaWidget extends AppWidgetProvider {
             canvas.drawRect(x + 2, y + 2, x + 5, y + 6, paint);
             canvas.drawCircle(80, 80, 4, paint);
         }
+        double northRadians = Math.toRadians(north);
+        float northX = 80 + 64 * (float) Math.sin(northRadians);
+        float northY = 80 - 64 * (float) Math.cos(northRadians);
         paint.setColor(0xFF14304D);
-        canvas.drawRoundRect(67, 4, 93, 23, 7, 7, paint);
+        canvas.drawRoundRect(northX - 12, northY - 10, northX + 12, northY + 9, 7, 7, paint);
         paint.setColor(CYAN);
         paint.setTextSize(15);
-        canvas.drawText("N", 80, 19, paint);
+        canvas.drawText("N", northX, northY + 5, paint);
         return bitmap;
     }
 }

@@ -105,4 +105,12 @@
     <string name="widget_qibla_temperature">درجة الحرارة %1$s</string>
     <string name="widget_qibla_choose_city">افتح طقسي لتحميل المدينة</string>
     <string name="widget_qibla_description">اتجاه القبلة من الشمال الحقيقي والحرارة. اضغط لفتح البوصلة الحية.</string>
+    <string name="widget_qibla_live">مباشر</string>
+    <string name="widget_qibla_live_stop">إيقاف</string>
+    <string name="widget_qibla_live_notification">القبلة المباشرة · لمدة دقيقة</string>
+    <string name="widget_qibla_live_locating">جارٍ تحديد موقع الهاتف…</string>
+    <string name="widget_qibla_live_calibrate">حرّك الهاتف على شكل رقم 8 لمعايرة البوصلة</string>
+    <string name="widget_qibla_live_permissions">اسمح بالموقع والإشعارات لتشغيل القبلة المباشرة.</string>
+    <string name="widget_qibla_live_unavailable">القبلة المباشرة غير متاحة. افتح البوصلة في طقسي.</string>
+    <string name="widget_qibla_live_here">موقعي</string>
 </resources>
