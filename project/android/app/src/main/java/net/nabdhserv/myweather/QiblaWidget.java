@@ -90,11 +90,13 @@ public final class QiblaWidget extends AppWidgetProvider {
         var city = WeatherWidget.readPayload(prefs);
         double angle = bearing(city.optDouble("lat"), city.optDouble("lon"));
         boolean wide = width >= 185 && width > height * 1.4;
+        boolean square = !wide && width >= 125 && height >= 115;
         float density = context.getResources().getDisplayMetrics().density;
         int dialDp = Math.max(20, Math.min(128, wide
-            ? Math.min(width / 2 - 12, height - 27) : Math.min(width - 22, height - (height < 103 ? 49 : 73))));
+            ? Math.min(width / 2 - 12, height - 27) : square ? Math.min(width / 2 - 8, height - 56)
+            : Math.min(width - 22, height - (height < 103 ? 49 : 73))));
         var widget = new RemoteViews(context.getPackageName(),
-            wide ? R.layout.widget_qibla_wide : R.layout.widget_qibla);
+            wide ? R.layout.widget_qibla_wide : square ? R.layout.widget_qibla_square : R.layout.widget_qibla);
         widget.setInt(R.id.qibla_root, "setLayoutDirection",
             city.optBoolean("rtl", true) ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         int dialPx = Math.min(256, Math.round(dialDp * density));
@@ -107,7 +109,7 @@ public final class QiblaWidget extends AppWidgetProvider {
         widget.setContentDescription(R.id.qibla_dial, context.getString(R.string.widget_qibla_true_north) + " · " + angleLabel);
         String temp = WidgetTemperatureJob.temperature(WidgetTemperatureJob.effective(prefs, city), city,
             city.optString("unit", "c"), city.optString("locale", "en"));
-        widget.setTextViewText(R.id.qibla_temperature, temp);
+        widget.setTextViewText(R.id.qibla_temperature, square ? context.getString(R.string.widget_qibla_temperature, temp) : temp);
         widget.setContentDescription(R.id.qibla_temperature, context.getString(R.string.widget_qibla_temperature, temp));
         widget.setOnClickPendingIntent(R.id.qibla_root, PendingIntent.getActivity(context, id, openIntent(context),
             PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
@@ -146,13 +148,13 @@ public final class QiblaWidget extends AppWidgetProvider {
             canvas.save();
             canvas.rotate((float) bearing, 80, 80);
             paint.setColor(GOLD);
-            paint.setStrokeWidth(4);
+            paint.setStrokeWidth(5.5f);
             paint.setStrokeCap(Paint.Cap.ROUND);
             canvas.drawLine(80, 80, 80, 32, paint);
             Path arrow = new Path();
-            arrow.moveTo(80, 25);
-            arrow.lineTo(73, 37);
-            arrow.lineTo(87, 37);
+            arrow.moveTo(80, 24);
+            arrow.lineTo(69, 41);
+            arrow.lineTo(91, 41);
             arrow.close();
             canvas.drawPath(arrow, paint);
             canvas.restore();
@@ -160,13 +162,13 @@ public final class QiblaWidget extends AppWidgetProvider {
             float x = 80 + 45 * (float) Math.sin(radians);
             float y = 80 - 45 * (float) Math.cos(radians);
             paint.setColor(GOLD);
-            canvas.drawCircle(x, y, 12, paint);
+            canvas.drawCircle(x, y, 15, paint);
             paint.setColor(0xFF15191D);
-            canvas.drawRoundRect(x - 9, y - 8, x + 9, y + 8, 2, 2, paint);
+            canvas.drawRoundRect(x - 11, y - 10, x + 11, y + 10, 2, 2, paint);
             paint.setColor(0xFF45494D);
-            canvas.drawRect(x - 9, y - 8, x + 9, y - 4, paint);
+            canvas.drawRect(x - 11, y - 10, x + 11, y - 5, paint);
             paint.setColor(GOLD);
-            canvas.drawRect(x - 9, y - 2, x + 9, y, paint);
+            canvas.drawRect(x - 11, y - 3, x + 11, y + 1, paint);
             canvas.drawRect(x + 2, y + 2, x + 5, y + 6, paint);
             canvas.drawCircle(80, 80, 4, paint);
         }

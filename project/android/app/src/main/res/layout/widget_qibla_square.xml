@@ -1,0 +1,31 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/qibla_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:padding="7dp" android:gravity="center" android:background="@drawable/widget_qibla_glass" android:orientation="vertical">
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center" android:orientation="horizontal">
+        <ImageView android:layout_width="19dp" android:layout_height="19dp"
+            android:layout_marginEnd="5dp" android:src="@drawable/ic_widget_qibla" android:contentDescription="@null"/>
+        <TextView android:id="@+id/qibla_title" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/widget_qibla_title" android:gravity="center" android:textColor="#F3FAFF"
+            android:textStyle="bold" android:textSize="15sp" android:includeFontPadding="false"/>
+    </LinearLayout>
+    <TextView android:id="@+id/qibla_city" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center" android:maxLines="1" android:ellipsize="end" android:textColor="#BCE3F1"
+        android:textSize="11sp" android:includeFontPadding="false"/>
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:gravity="center" android:orientation="horizontal" android:layoutDirection="ltr">
+    <ImageView android:id="@+id/qibla_dial" android:layout_width="0dp" android:layout_height="match_parent"
+        android:layout_weight="1" android:scaleType="centerInside" android:contentDescription="@string/widget_qibla_true_north"/>
+        <TextView android:layout_width="1dp" android:layout_height="match_parent"
+            android:layout_marginVertical="12dp" android:background="#65A9E7F9"/>
+    <TextView android:id="@+id/qibla_bearing" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+        android:gravity="center" android:textColor="#F3FAFF" android:textSize="23sp"
+        android:textStyle="bold" android:includeFontPadding="false"/>
+    </LinearLayout>
+    <TextView android:id="@+id/qibla_temperature" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center" android:textColor="#A9E7F9" android:textSize="11sp"
+        android:textStyle="bold" android:includeFontPadding="false"/>
+
+</LinearLayout>
