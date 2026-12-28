@@ -323,3 +323,17 @@ temperatures, non-overlapping element bounds, the same widget ID, and identical
 saved appearance. The workflow retains screenshots for each step. These are
 host resize approximations of 1 × 1 through 1 × 4. Samsung One UI launcher
 gestures remain unverified on physical hardware.
+
+### Test 158 Qibla distance and widget editor theme
+
+Built from `dac35b8` with staged Test version code 158. Restore the inline
+Qibla distance label without “حوالي” or “About”. The widget editor uses themed
+back and apply controls, a themed secondary city selector with its saved
+selection and an explicit clear choice, and a matching discard confirmation.
+The shared editor changes cover all widget families, including Qibla.
+
+The [Android 15 gate](https://github.com/alrasby/taqsi-android-weather-qa/actions/runs/52267160850)
+passed the signed upgrade from 157 and checked the Arabic city picker,
+cancel, discard and save flows with widget appearance preservation. It
+retains screenshots of both dialogs. Samsung One UI visual acceptance
+remains pending.
