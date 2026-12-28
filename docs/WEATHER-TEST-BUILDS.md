@@ -221,3 +221,19 @@ verified timed service shutdown, removal of the active notification, and
 the restored Live button on the same widget ID. Physical sensor
 calibration and Samsung One UI picker rendering require a device test.
 [Final Android 15 evidence](https://github.com/alrasby/taqsi-android-weather-qa/actions/runs/52225715159)
+
+## Qibla widget localization and individual settings candidate
+
+The Android widget body uses the app language published independently
+of weather downloads. The system launcher may still localize its own
+picker label with its system language. The gallery includes Qibla as a
+separate entry alongside the six weather families. Setup and the widget
+gear open a shared per-instance editor for following or fixing the city,
+showing temperature and Live, and choosing the glass color. The angle
+is placed inside the bottom of the enlarged dial, freeing its side space.
+
+The private Android 15 run checked the signed upgrade from 151,
+Arabic/English labels, the angle and adaptive layouts, the independent
+saved options and launching the settings from the actual widget gear.
+Samsung One UI pinning and picker rendering were outside the test.
+[Android 15 results](https://github.com/alrasby/taqsi-android-weather-qa/actions/runs/52229807222)
