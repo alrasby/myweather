@@ -355,3 +355,10 @@ NGINX cache was cleared to remove a stale /health redirect. The GeoNames
 worker binds only to 127.0.0.1:8877, with a per-minute cron launch guarded by
 a lock. Public HTTPS returned readiness directly on /health and returned
 Muscat from GeoNames.
+
+[Android 15 QA](https://github.com/alrasby/taqsi-android-weather-qa/actions/runs/52323950313)
+passed in-place upgrade from 158 with widget settings preserved. The running
+APK displayed Aomori from the live GeoNames service, Inverness from live
+Open-Meteo with an injected GeoNames 503, and Muscat from bundled data
+with both providers returning injected 503 responses.
+Verified APK SHA-256 `6eefbd279fc53aea01ee293e67c739927181f9942f2f31f11b4d31528802b972`.
