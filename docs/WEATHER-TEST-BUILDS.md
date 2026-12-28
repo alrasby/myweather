@@ -314,3 +314,12 @@ from 85 × 65 dp to 310 × 240 dp. Samsung One UI interaction is pending.
 Candidate SHA-256 `2e6786dec4fbe03bef5103f84d6eabe15959db88ab1b14db1559baa92bc740b5`.
 The [signed APK in MyWeather](https://drive.google.com/file/d/1mm44FLsItHzqK4VNQKOD4nc9WuCHQm64/view)
 was verified against the candidate SHA-256 above.
+
+The [Dual City resize follow-up](https://github.com/alrasby/taqsi-android-weather-qa/actions/runs/52261793613)
+used the delivered Test 157 APK and a bound Android 15 AppWidgetHost. It resized
+the same widget at 85 dp wide through heights 65, 104, 154, 205, 154, 104
+and 65 dp in Arabic and English. Each step checked Muscat and Salalah, both
+temperatures, non-overlapping element bounds, the same widget ID, and identical
+saved appearance. The workflow retains screenshots for each step. These are
+host resize approximations of 1 × 1 through 1 × 4. Samsung One UI launcher
+gestures remain unverified on physical hardware.
