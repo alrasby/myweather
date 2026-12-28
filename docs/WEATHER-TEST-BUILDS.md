@@ -269,3 +269,12 @@ The in-app widget gallery can reopen each installed compass editor. The existing
 provider, settings activity and preference keys are retained. Build 155 is a Test
 staging version with the dedicated Test signing identity. Visual verification on
 Samsung One UI is pending.
+
+Test 155 was built from `c97fc60` with the staged version code, signed with
+the dedicated Test key, and verified to match builds 153 and 154. Android 15
+[QA](https://github.com/alrasby/taqsi-android-weather-qa/actions/runs/52245291898)
+passed the in-place upgrade from 153, Qibla layout and locale checks, and
+saved appearance with the gear hidden on the installed widget.
+The [delivered APK](https://drive.google.com/file/d/1dGOAFb0duVnJ1gbkwmoxMWgGChfF2zn8/view)
+is in MyWeather and matches SHA-256
+`894fe517ec8e84b799f9fe1f1630dc714a687e214a5988520cbc2be1fffce74c`.
