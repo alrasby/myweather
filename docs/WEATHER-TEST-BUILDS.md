@@ -286,3 +286,11 @@ still render. Tone and saturation now affect all glass presets, and the final
 background layer receives the selected opacity independently of sheen.
 Qibla displays the title and city on one line across the supported layouts.
 The widget provider identities and preference keys are preserved.
+
+Built from `ab46793` with staged Test version code 156 and the same signing
+certificate as 155. The [Android 15 upgrade gate](https://github.com/alrasby/taqsi-android-weather-qa/actions/runs/52256915596)
+verified in-place upgrade from 155, retention of the Classic, Dual and Qibla
+widget IDs and preferences, including a legacy Qibla tint, and Qibla rendering
+and localization checks. Samsung One UI remains pending.
+The [APK in MyWeather](https://drive.google.com/file/d/1CYX5nU4g0ikyzXtrQWOpRetpREPnq28a/view)
+matches SHA-256 `e772849e9322117bfd66c2950aef91694d1a09771a52437309a39351bfe786d6`.
