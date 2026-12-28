@@ -337,3 +337,5 @@ passed the signed upgrade from 157 and checked the Arabic city picker,
 cancel, discard and save flows with widget appearance preservation. It
 retains screenshots of both dialogs. Samsung One UI visual acceptance
 remains pending.
+The [signed APK in MyWeather](https://drive.google.com/file/d/144wO2WhsUxhQqdZW65pn-eQ1cwhdVSsT/view)
+matches SHA-256 `c57ec5d71a8d3c91a5dbd7331d0448a7d7a64d551e4d48962c194dda407d5da6`.
