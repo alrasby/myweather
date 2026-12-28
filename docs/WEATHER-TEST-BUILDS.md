@@ -294,3 +294,19 @@ widget IDs and preferences, including a legacy Qibla tint, and Qibla rendering
 and localization checks. Samsung One UI remains pending.
 The [APK in MyWeather](https://drive.google.com/file/d/1CYX5nU4g0ikyzXtrQWOpRetpREPnq28a/view)
 matches SHA-256 `e772849e9322117bfd66c2950aef91694d1a09771a52437309a39351bfe786d6`.
+
+### Test 157 responsive widget layouts
+
+The weather widget studio now fits content to the row height, available width,
+and saved font scale. Current conditions use an inline glyph and temperature.
+Tall forecasts reveal the date and extra values as space permits. Dual city
+widgets preserve both readings in narrow stacks and wide side-by-side layouts.
+Classic, classic forecast and Qibla use size-aware content insets. Widget
+provider identities and saved customization keys are preserved.
+
+Candidate built from `11e2e36` with staged Test version code 157. Its signing
+identity matches Test 156. The Android 15 gate covers an in-place upgrade,
+persisted preferences, Arabic and English layouts, and measured widget sizes.
+The GitHub CLI rejected the current Cloud credential before the QA push.
+Android acceptance, main integration and Drive delivery are pending.
+Candidate SHA-256 `2e6786dec4fbe03bef5103f84d6eabe15959db88ab1b14db1559baa92bc740b5`.
