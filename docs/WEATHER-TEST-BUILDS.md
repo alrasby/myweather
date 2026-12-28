@@ -339,3 +339,19 @@ retains screenshots of both dialogs. Samsung One UI visual acceptance
 remains pending.
 The [signed APK in MyWeather](https://drive.google.com/file/d/144wO2WhsUxhQqdZW65pn-eQ1cwhdVSsT/view)
 matches SHA-256 `c57ec5d71a8d3c91a5dbd7331d0448a7d7a64d551e4d48962c194dda407d5da6`.
+
+### Test 159 hosted GeoNames city search
+
+Android Test mode loads `project/.env.android-test` and uses
+`https://taqsi.nabdhserv.net/api` through the existing GeoNames client.
+Build the web assets with `vite build --config vite.android.config.ts --mode android-test`
+after the existing shoreline prebuild, then run Capacitor sync. Stage version
+159 with the Test application ID and established Test certificate.
+The default Android build mode retains its existing provider configuration.
+
+The local city index and Open-Meteo lookups remain in the existing progressive
+search pipeline. Hosting scope is limited to `/health` and `/api`. cPanel's
+NGINX cache was cleared to remove a stale /health redirect. The GeoNames
+worker binds only to 127.0.0.1:8877, with a per-minute cron launch guarded by
+a lock. Public HTTPS returned readiness directly on /health and returned
+Muscat from GeoNames.
