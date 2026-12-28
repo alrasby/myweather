@@ -147,6 +147,7 @@ public final class QiblaWidget extends AppWidgetProvider {
         var live = QiblaLiveService.current(id);
         double angle = live == null ? bearing(city.optDouble("lat"), city.optDouble("lon")) : live.bearing();
         double heading = live == null ? Double.NaN : live.heading();
+        boolean aligned = live != null && live.aligned();
         boolean wide = width >= 185 && width > height * 1.4;
         boolean square = !wide && width >= 125 && height >= 115;
         float density = context.getResources().getDisplayMetrics().density;
@@ -165,12 +166,13 @@ public final class QiblaWidget extends AppWidgetProvider {
         String cityName = city.optString("city", localized.getString(R.string.widget_qibla_choose_city));
         if (live != null) {
             cityName = localized.getString(live.location() == null ? R.string.widget_qibla_live_locating :
-                live.lowAccuracy() ? R.string.widget_qibla_live_calibrate : R.string.widget_qibla_live_here);
+                live.lowAccuracy() ? R.string.widget_qibla_live_calibrate :
+                aligned ? R.string.widget_qibla_aligned : R.string.widget_qibla_live_here);
         }
         widget.setTextViewText(R.id.qibla_city, cityName);
         String angleLabel = Double.isFinite(angle)
             ? formatBearing(angle, payload.optString("locale", language)) + "°" : "—";
-        widget.setImageViewBitmap(R.id.qibla_dial, dial(dialPx, angle, heading, angleLabel));
+        widget.setImageViewBitmap(R.id.qibla_dial, dial(dialPx, angle, heading, angleLabel, aligned));
         widget.setContentDescription(R.id.qibla_dial, localized.getString(R.string.widget_qibla_true_north) + " · " + angleLabel);
         String temp = WidgetTemperatureJob.temperature(WidgetTemperatureJob.effective(prefs, city), city,
             payload.optString("unit", "c"), payload.optString("locale", language));
@@ -223,21 +225,21 @@ public final class QiblaWidget extends AppWidgetProvider {
 
     static Bitmap dial(int pixels, double bearing, double heading) {
         return dial(pixels, bearing, heading,
-            Double.isFinite(bearing) ? formatBearing(bearing, "en") + "°" : "—");
+            Double.isFinite(bearing) ? formatBearing(bearing, "en") + "°" : "—", false);
     }
 
-    private static Bitmap dial(int pixels, double bearing, double heading, String angleLabel) {
+    private static Bitmap dial(int pixels, double bearing, double heading, String angleLabel, boolean aligned) {
         double north = Double.isFinite(heading) ? -heading : 0;
         if (Double.isFinite(heading)) bearing = QiblaLiveService.relative(bearing, heading);
         Bitmap bitmap = Bitmap.createBitmap(pixels, pixels, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
         canvas.scale(pixels / 160f, pixels / 160f);
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        paint.setColor(0x70407388);
+        paint.setColor(aligned ? 0x8034D399 : 0x70407388);
         canvas.drawCircle(80, 80, 75, paint);
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(1.4f);
-        paint.setColor(CYAN);
+        paint.setColor(aligned ? 0xFF34D399 : CYAN);
         canvas.drawCircle(80, 80, 74, paint);
         paint.setColor(0x729ACADB);
         canvas.drawCircle(80, 80, 67, paint);
@@ -273,7 +275,7 @@ public final class QiblaWidget extends AppWidgetProvider {
             canvas.rotate((float) bearing, 80, 80);
             paint.setColor(0xFF9C692C);
             polygon(canvas, paint, 80, 9, 99, 87, 80, 76, 61, 87);
-            paint.setColor(GOLD);
+            paint.setColor(aligned ? 0xFF34D399 : GOLD);
             polygon(canvas, paint, 80, 13, 96, 83, 80, 73, 64, 83);
             canvas.restore();
 

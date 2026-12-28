@@ -6,7 +6,7 @@ import { hasDisplayableCoastalTide, modelTideForecast } from "@/weather/marineTi
 import { fetchEot20Forecast, isEot20GatewayEnabled, type Eot20Forecast } from "@/weather/eot20TideClient";
 import { fetchOpenWatersTide, type OpenWatersTideForecast } from "@/weather/openWatersTideClient";
 import { coastalDistanceKm, COASTAL_CITY_MAX_KM } from "@/weather/coastline";
-import { distanceToMeccaKm, qiblaBearing, relativeQiblaDirection } from "@/weather/qibla";
+import { distanceToMeccaKm, QIBLA_ALIGNMENT_DEGREES, qiblaBearing, qiblaTurn, relativeQiblaDirection } from "@/weather/qibla";
 import type { CompassReading } from "@/weather/deviceHeading";
 import {
   dayKey,
@@ -254,11 +254,23 @@ export function QiblaCard({
   const northOnScreen = heading == null ? 0 : -heading;
   const qiblaOnScreen = bearing == null ? null : heading == null ? bearing : relativeQiblaDirection(bearing, heading);
   const ar = lang === "ar";
+  const turn = bearing != null && heading != null && reading.trueNorth
+    && (reading.accuracy === "medium" || reading.accuracy === "high")
+    ? qiblaTurn(bearing, heading) : null;
+  const aligned = turn != null && Math.abs(turn) <= QIBLA_ALIGNMENT_DEGREES;
+  const guidance = aligned ? (ar ? "أنت باتجاه القبلة" : "Facing Qibla")
+    : turn != null
+      ? (ar ? `استدر ${turn < 0 ? "يسارًا" : "يمينًا"} ${formatNumber(Math.abs(turn), lang, 0)}°`
+        : `Turn ${turn < 0 ? "left" : "right"} ${formatNumber(Math.abs(turn), lang, 0)}°`)
+      : heading != null && reading.trueNorth ? (ar ? "حرّك الهاتف على شكل 8 لمعايرة البوصلة" : "Move your phone in a figure eight to calibrate")
+      : (ar ? "حدّد موقعك لتفعيل التوجيه الحي" : "Set your location for live guidance");
+  const alignmentColor = "#34d399";
+
   return (
     <article className="wx-card flex items-center gap-3 px-3 py-3.5">
       <svg className="size-[8.2rem] shrink-0 text-fg" viewBox="0 0 160 160" role="img"
         aria-label={ar ? "بوصلة واحدة للشمال والقبلة مع مستوى دقة المستشعر" : "Combined north and Qibla compass"}>
-        <circle cx="80" cy="80" r="75" fill="currentColor" fillOpacity="0.035" stroke="currentColor" strokeOpacity="0.2" strokeWidth="1.1" />
+        <circle cx="80" cy="80" r="75" fill={aligned ? alignmentColor : "currentColor"} fillOpacity={aligned ? 0.16 : 0.035} stroke={aligned ? alignmentColor : "currentColor"} strokeOpacity={aligned ? 1 : 0.2} strokeWidth={aligned ? 2.5 : 1.1} />
         <circle cx="80" cy="80" r="67" fill="none" stroke="currentColor" strokeOpacity="0.26" strokeWidth="1.2" />
         <g transform={`rotate(${northOnScreen} 80 80)`}>
           {Array.from({ length: 72 }, (_, i) => (
@@ -280,7 +292,7 @@ export function QiblaCard({
         </g>
         {qiblaOnScreen != null ? (
           <g transform={`rotate(${qiblaOnScreen} 80 80)`}>
-            <path d="M80 9 L95 87 L80 74 L65 87 Z" fill="var(--color-accent)" stroke="currentColor" strokeOpacity="0.12" strokeWidth="0.8" />
+            <path d="M80 9 L95 87 L80 74 L65 87 Z" fill={aligned ? alignmentColor : "var(--color-accent)"} stroke="currentColor" strokeOpacity="0.12" strokeWidth="0.8" />
             {/* Small vector Kaaba drawn in the Qibla arrow: gold band and dark cuboid. */}
             <g transform="translate(80 49)">
               <path d="M-9 -9 L0 -13 L9 -9 L0 -4 Z" fill="#44413d" />
@@ -290,6 +302,7 @@ export function QiblaCard({
             </g>
           </g>
         ) : null}
+        {turn != null && <path d="M75 3 L85 3 L80 9 Z" fill={aligned ? alignmentColor : "currentColor"} />}
         <circle cx="80" cy="80" r="5" fill="currentColor" stroke="var(--color-accent)" strokeWidth="1.5" />
       </svg>
       <div className="min-w-0 flex-1">
@@ -301,6 +314,9 @@ export function QiblaCard({
         <p className="fig text-fg">
           <span className="text-accent">{ar ? "القبلة" : "Qibla"}</span>
           <span className="ms-1" dir="ltr">{bearing == null ? "—" : `${formatNumber(bearing, lang, 1)}°`}</span>
+        </p>
+        <p className={`mt-1 rounded-lg px-2 py-1 text-xs font-semibold ${aligned ? "bg-emerald-100 text-emerald-950" : "text-fg"}`}>
+          {aligned && <span aria-hidden="true">✓ </span>}{guidance}
         </p>
         <button type="button" className="wx-qibla-refresh mt-1 inline-flex min-h-9 items-center justify-center gap-2 rounded-full px-3 py-1.5 text-[0.72rem] font-semibold text-accent disabled:opacity-65"
           onClick={onLocate} disabled={locating} aria-busy={locating}>

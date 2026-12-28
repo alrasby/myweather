@@ -116,6 +116,7 @@
     <string name="widget_qibla_live_calibrate">Calibrate by moving the phone in a figure eight</string>
     <string name="widget_qibla_live_permissions">Allow location and notifications to start Live Qibla.</string>
     <string name="widget_qibla_live_unavailable">Live Qibla is unavailable. Open the compass in Taqsi.</string>
+    <string name="widget_qibla_aligned">Facing Qibla</string>
     <string name="widget_qibla_live_here">My location</string>
     <string name="widget_qibla_settings">Qibla settings</string>
     <string name="widget_qibla_city_setting">Widget city</string>

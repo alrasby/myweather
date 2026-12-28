@@ -29,3 +29,11 @@ export function distanceToMeccaKm(lat: number, lon: number): number | null {
   // Clamp rounding at coincident and antipodal positions.
   return 6371.0088 * 2 * Math.asin(Math.sqrt(Math.max(0, Math.min(1, a))));
 }
+
+/** Smallest clockwise turn to the target, with an exact half-turn to the right. */
+export function qiblaTurn(bearing: number, heading: number): number {
+  const clockwise = relativeQiblaDirection(bearing, heading);
+  return clockwise > 180 ? clockwise - 360 : clockwise;
+}
+
+export const QIBLA_ALIGNMENT_DEGREES = 5;

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { distanceToMeccaKm, qiblaBearing, relativeQiblaDirection } from "./qibla.ts";
+import { distanceToMeccaKm, qiblaBearing, qiblaTurn, relativeQiblaDirection } from "./qibla.ts";
 
 test("great-circle bearings for Muscat, New York and London", () => {
   assert.ok(Math.abs(qiblaBearing(23.588, 58.3829)! - 266.3) < 1);
@@ -25,4 +25,11 @@ test("distance to Mecca uses the compass coordinates and great-circle kilometres
   for (const [lat, lon] of [[NaN, 0], [0, Infinity], [91, 0], [0, -181]]) {
     assert.equal(distanceToMeccaKm(lat, lon), null);
   }
+});
+
+test("shortest turn stays signed on either side of north", () => {
+  assert.equal(qiblaTurn(2, 358), 4);
+  assert.equal(qiblaTurn(358, 2), -4);
+  assert.equal(qiblaTurn(266, 266), 0);
+  assert.equal(qiblaTurn(266, 86), 180);
 });

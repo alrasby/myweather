@@ -112,6 +112,7 @@
     <string name="widget_qibla_live_calibrate">حرّك الهاتف على شكل رقم 8 لمعايرة البوصلة</string>
     <string name="widget_qibla_live_permissions">اسمح بالموقع والإشعارات لتشغيل القبلة المباشرة.</string>
     <string name="widget_qibla_live_unavailable">القبلة المباشرة غير متاحة. افتح البوصلة في طقسي.</string>
+    <string name="widget_qibla_aligned">أنت باتجاه القبلة</string>
     <string name="widget_qibla_live_here">موقعي</string>
     <string name="widget_qibla_settings">إعدادات القبلة</string>
     <string name="widget_qibla_city_setting">مدينة الودجت</string>

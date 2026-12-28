@@ -36,7 +36,12 @@ public final class QiblaLiveService extends Service implements SensorEventListen
     private static final String CHANNEL = "qibla_live";
     private static final int NOTIFICATION = 15010;
     private static final long SESSION_MS = 60_000;
-    record Reading(int widgetId, Location location, double bearing, double heading, boolean lowAccuracy) {}
+    record Reading(int widgetId, Location location, double bearing, double heading, boolean lowAccuracy) {
+        boolean aligned() {
+            double offset = relative(bearing, heading);
+            return location != null && !lowAccuracy && Math.min(offset, 360 - offset) <= 5;
+        }
+    }
     private static Reading reading;
     static Reading current(int id) {
         Reading current = reading;
@@ -209,7 +214,7 @@ public final class QiblaLiveService extends Service implements SensorEventListen
         long now = SystemClock.elapsedRealtime();
         if (now - lastPaint < 250 || current(widgetId) == null) return;
         lastPaint = now;
-        boolean low = accuracy < SensorManager.SENSOR_STATUS_ACCURACY_LOW;
+        boolean low = accuracy < SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM;
         double heading = Double.NaN;
         if (!low && fix != null) {
             if (type == Sensor.TYPE_ACCELEROMETER || type == Sensor.TYPE_MAGNETIC_FIELD) {
@@ -236,10 +241,12 @@ public final class QiblaLiveService extends Service implements SensorEventListen
             }
         }
         var previous = current(widgetId);
+        var next = new Reading(widgetId, fix, bearing(), heading, low);
         if (previous != null && previous.location() == fix && previous.lowAccuracy() == low
+            && previous.aligned() == next.aligned()
             && ((!Double.isFinite(heading) && !Double.isFinite(previous.heading()))
                 || Math.abs(relative(heading - previous.heading() + 180, 0) - 180) < 1)) return;
-        reading = new Reading(widgetId, fix, bearing(), heading, low);
+        reading = next;
         QiblaWidget.updateOne(this, widgetId);
     }
 
