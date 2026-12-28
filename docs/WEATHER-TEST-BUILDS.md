@@ -237,3 +237,17 @@ Arabic/English labels, the angle and adaptive layouts, the independent
 saved options and launching the settings from the actual widget gear.
 Samsung One UI pinning and picker rendering were outside the test.
 [Android 15 results](https://github.com/alrasby/taqsi-android-weather-qa/actions/runs/52229807222)
+
+### Test 153 Qibla settings hotfix
+
+One UI reported an application crash when opening the installed Qibla widget
+settings from its gear. The screenshot does not contain an exception trace.
+The editor now uses the same AppCompat city-dialog approach as the weather
+widget settings and applies the widget preview with the application context.
+A failed preview inflation is logged and falls back to the Qibla icon while
+the controls remain available. Existing per-widget preference keys are kept.
+
+Test identity was verified against Test 152 before Android 15 interaction
+testing. The private QA repository records the signed APK and runs the upgrade,
+gear, picker, save and reopen checks. The Test number is assigned during
+Android staging.

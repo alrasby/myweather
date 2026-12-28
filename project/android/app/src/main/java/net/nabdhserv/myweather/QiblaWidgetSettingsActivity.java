@@ -5,21 +5,20 @@ import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.content.res.ColorStateList;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
-import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.Spinner;
+import android.widget.RemoteViews;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.app.AlertDialog;
 import androidx.activity.EdgeToEdge;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -31,7 +30,8 @@ import java.util.UUID;
 public final class QiblaWidgetSettingsActivity extends AppCompatActivity {
     private static final int INVALID = AppWidgetManager.INVALID_APPWIDGET_ID;
     private final ArrayList<String> cityIds = new ArrayList<>();
-    private Spinner city;
+    private static final String SELECTED_CITY = "selectedCity";
+    private String selectedCity;
     private Switch temperature;
     private Switch live;
     private Switch ocean;
@@ -92,7 +92,7 @@ public final class QiblaWidgetSettingsActivity extends AppCompatActivity {
         controls.setBackgroundResource(R.drawable.widget_gallery_card);
         content.addView(controls);
         controls.addView(label(R.string.widget_qibla_city_setting, 16));
-        city = new Spinner(this);
+        var city = new Button(this);
         city.setContentDescription(getString(R.string.widget_qibla_city_setting));
         ArrayList<String> names = new ArrayList<>();
         cityIds.add("");
@@ -105,15 +105,22 @@ public final class QiblaWidgetSettingsActivity extends AppCompatActivity {
             cityIds.add(entry.optString("id"));
             names.add(entry.optString("city", entry.optString("id")));
         }
-        if (!cityIds.contains(options.city())) {
-            cityIds.add(options.city());
+        selectedCity = state == null ? options.city() : state.getString(SELECTED_CITY, options.city());
+        if (!cityIds.contains(selectedCity)) {
+            cityIds.add(selectedCity);
             names.add(getString(R.string.widget_qibla_choose_city));
         }
-        city.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, names));
-        city.setBackgroundTintList(ColorStateList.valueOf(0xFF9EDDEB));
+        city.setText(names.get(cityIds.indexOf(selectedCity)));
         city.setMinimumHeight(dp(48));
-        controls.addView(city);
-        city.setSelection(cityIds.indexOf(options.city()));
+        controls.addView(city, new LinearLayout.LayoutParams(-1, -2));
+        city.setOnClickListener(v -> new AlertDialog.Builder(this)
+            .setTitle(R.string.widget_qibla_city_setting)
+            .setSingleChoiceItems(names.toArray(new String[0]), cityIds.indexOf(selectedCity), (dialog, position) -> {
+                selectedCity = cityIds.get(position);
+                city.setText(names.get(position));
+                dialog.dismiss();
+                updatePreview(size);
+            }).show());
         temperature = toggle(controls, R.string.widget_qibla_show_temperature, options.temperature());
         live = toggle(controls, R.string.widget_qibla_show_live, options.live());
         ocean = toggle(controls, R.string.widget_qibla_ocean, options.ocean());
@@ -133,13 +140,6 @@ public final class QiblaWidgetSettingsActivity extends AppCompatActivity {
         });
         content.addView(save, new LinearLayout.LayoutParams(-1, dp(52)));
         setContentView(scroll);
-        city.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
-            @Override public void onItemSelected(android.widget.AdapterView<?> parent, android.view.View view, int position, long key) {
-                if (view instanceof TextView text) text.setTextColor(0xFFEDF8FF);
-                updatePreview(size);
-            }
-            @Override public void onNothingSelected(android.widget.AdapterView<?> parent) { }
-        });
         for (Switch item : new Switch[]{temperature, live, ocean}) item.setOnCheckedChangeListener((button, checked) -> updatePreview(size));
         updatePreview(size);
     }
@@ -163,14 +163,30 @@ public final class QiblaWidgetSettingsActivity extends AppCompatActivity {
     }
 
     private QiblaWidget.Options draft() {
-        int selected = Math.max(0, city.getSelectedItemPosition());
-        return new QiblaWidget.Options(cityIds.get(selected), temperature.isChecked(), live.isChecked(), ocean.isChecked());
+        return new QiblaWidget.Options(selectedCity, temperature.isChecked(), live.isChecked(), ocean.isChecked());
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putString(SELECTED_CITY, selectedCity);
     }
 
     private void updatePreview(int size) {
-        preview.removeAllViews();
-        preview.addView(QiblaWidget.surface(this, INVALID, size, size, draft()).apply(this, preview),
-            new FrameLayout.LayoutParams(-1, -1));
+        try {
+            var surface = QiblaWidget.surface(this, INVALID, size, size, draft())
+                .apply(getApplicationContext(), preview);
+            preview.removeAllViews();
+            preview.addView(surface, new FrameLayout.LayoutParams(-1, -1));
+        } catch (RemoteViews.ActionException | android.view.InflateException |
+                 android.content.res.Resources.NotFoundException failure) {
+            android.util.Log.w("QiblaWidgetSettings", "Unable to display widget preview", failure);
+            if (preview.getChildCount() == 0) {
+                var icon = new android.widget.ImageView(this);
+                icon.setImageResource(R.drawable.ic_widget_qibla);
+                icon.setScaleType(android.widget.ImageView.ScaleType.CENTER_INSIDE);
+                preview.addView(icon, new FrameLayout.LayoutParams(-1, -1));
+            }
+        }
     }
 
     private boolean pin() throws org.json.JSONException {
