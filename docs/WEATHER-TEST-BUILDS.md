@@ -206,3 +206,18 @@ A test angle verifies rotation relative to the phone. Physical sensor
 calibration, One UI picker presentation, and the one-minute timeout were
 not directly exercised.
 [Android 15 evidence](https://github.com/alrasby/taqsi-android-weather-qa/actions/runs/52223050508)
+
+### Test 151 delivery verification
+
+The launcher dial draws the in-app compass motifs in native RemoteViews:
+two rings, four cardinal points, a red north pointer, and a broad gold
+Qibla needle with an upright cuboid Kaaba. The dedicated picker icon
+and temperature below the dial remain available.
+
+The final signed APK passed the 150 → 151 upgrade, native bearing and
+relative-heading drawing checks, and manual Stop. The Android 15
+launcher-host test also kept the screen on during a second session and
+verified timed service shutdown, removal of the active notification, and
+the restored Live button on the same widget ID. Physical sensor
+calibration and Samsung One UI picker rendering require a device test.
+[Final Android 15 evidence](https://github.com/alrasby/taqsi-android-weather-qa/actions/runs/52225715159)
