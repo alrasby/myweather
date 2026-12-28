@@ -126,4 +126,5 @@
     <string name="widget_qibla_ocean">Teal glass</string>
     <string name="widget_qibla_show_gear">Show settings gear</string>
     <string name="widget_qibla_edit_installed">Edit installed Qibla widget %1$d</string>
+    <string name="widget_studio_city_unselected">No second city</string>
 </resources>

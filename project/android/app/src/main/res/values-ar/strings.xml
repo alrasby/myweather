@@ -122,4 +122,5 @@
     <string name="widget_qibla_ocean">زجاج تركوازي</string>
     <string name="widget_qibla_show_gear">إظهار ترس الإعدادات</string>
     <string name="widget_qibla_edit_installed">تخصيص ودجت القبلة المثبّت %1$d</string>
+    <string name="widget_studio_city_unselected">بدون مدينة ثانية</string>
 </resources>

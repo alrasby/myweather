@@ -87,6 +87,7 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_widget_settings);
         View settings = findViewById(R.id.widgetSettings);
+        settings.setLayoutDirection(getResources().getConfiguration().getLayoutDirection());
         ViewCompat.setOnApplyWindowInsetsListener(settings, (view, insets) -> {
             Insets safeArea = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
@@ -406,7 +407,16 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         chip(R.id.styleWeather, "classic".equals(design) && !clock && !forecast);
         chip(R.id.styleClock, "classic".equals(design) && clock && !forecast);
         chip(R.id.styleForecast, "classic".equals(design) && forecast);
-        findViewById(R.id.studioSecondary).setVisibility("dual".equals(design) ? View.VISIBLE : View.GONE);
+        TextView second = findViewById(R.id.studioSecondary);
+        second.setVisibility("dual".equals(design) ? View.VISIBLE : View.GONE);
+        if ("dual".equals(design)) {
+            var payload = WeatherWidget.readPayload(WeatherWidget.prefs(this));
+            var chosen = secondCity.isEmpty() ? payload : WeatherWidget.pickCity(payload, secondCity);
+            String name = chosen != payload || secondCity.equals(payload.optString("id")) && !secondCity.isEmpty()
+                ? chosen.optString("city") : "";
+            String label = getString(R.string.widget_studio_second);
+            second.setText(name.isEmpty() ? label : label + " · " + name);
+        }
         findViewById(R.id.studioMetric).setVisibility("ring".equals(design) ? View.VISIBLE : View.GONE);
         findViewById(R.id.styleOptions).setVisibility(!qibla && "classic".equals(design) ? View.VISIBLE : View.GONE);
         findViewById(R.id.clockOptions).setVisibility(!qibla && "classic".equals(design) && clock && !forecast ? View.VISIBLE : View.GONE);
@@ -512,11 +522,20 @@ public class WidgetSettingsActivity extends AppCompatActivity {
             finish();
             return;
         }
-        new androidx.appcompat.app.AlertDialog.Builder(this)
-            .setMessage(R.string.widget_studio_discard)
-            .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(R.string.widget_studio_discard_action, (dialog, which) -> finish())
-            .show();
+        var dialog = new android.app.Dialog(this);
+        var panel = dialogPanel(R.string.widget_studio_discard);
+        var buttons = new LinearLayout(this);
+        buttons.setPadding(0, dp(10), 0, 0);
+        panel.addView(buttons);
+        var cancel = dialogAction(getString(android.R.string.cancel), false);
+        var discard = dialogAction(getString(R.string.widget_studio_discard_action), true);
+        var start = new LinearLayout.LayoutParams(0, -2, 1f);
+        start.setMarginEnd(dp(8));
+        buttons.addView(cancel, start);
+        buttons.addView(discard, new LinearLayout.LayoutParams(0, -2, 1f));
+        cancel.setOnClickListener(v -> dialog.dismiss());
+        discard.setOnClickListener(v -> { dialog.dismiss(); finish(); });
+        showStudioDialog(dialog, panel);
     }
 
     @Override
@@ -535,29 +554,90 @@ public class WidgetSettingsActivity extends AppCompatActivity {
         }
     }
 
+    private LinearLayout dialogPanel(int heading) {
+        var panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setLayoutDirection(getResources().getConfiguration().getLayoutDirection());
+        panel.setPadding(dp(16), dp(16), dp(16), dp(16));
+        panel.setBackgroundResource(R.drawable.widget_settings_card);
+        var title = new TextView(this);
+        title.setText(heading);
+        title.setTextColor(0xFF142D40);
+        title.setTextSize(19);
+        title.setTypeface(null, android.graphics.Typeface.BOLD);
+        title.setPadding(dp(4), 0, dp(4), dp(10));
+        ViewCompat.setAccessibilityHeading(title, true);
+        panel.addView(title, new LinearLayout.LayoutParams(-1, -2));
+        return panel;
+    }
+
+    private TextView dialogAction(String text, boolean selected) {
+        var action = new TextView(this);
+        action.setText(text);
+        action.setTextColor(selected ? 0xFFF1F8FD : 0xFF142D40);
+        action.setTextSize(15);
+        action.setMinHeight(dp(48));
+        action.setGravity(Gravity.CENTER);
+        action.setPaddingRelative(dp(12), dp(6), dp(12), dp(6));
+        action.setFocusable(true);
+        action.setBackgroundResource(selected ? R.drawable.widget_done : R.drawable.widget_chip);
+        return action;
+    }
+
+    private void showStudioDialog(android.app.Dialog dialog, LinearLayout panel) {
+        dialog.setContentView(panel);
+        dialog.setCanceledOnTouchOutside(true);
+        dialog.show();
+        var window = dialog.getWindow();
+        if (window != null) {
+            window.setBackgroundDrawableResource(android.R.color.transparent);
+            int width = Math.min(420, getResources().getConfiguration().screenWidthDp - 40);
+            window.setLayout(dp(width), ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+    }
+
+    private void showStudioChoices(int heading, String[] names, int selected, java.util.function.IntConsumer choose) {
+        var dialog = new android.app.Dialog(this);
+        var panel = dialogPanel(heading);
+        var scroll = new android.widget.ScrollView(this);
+        var list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(list);
+        int maxHeight = Math.max(112, getResources().getConfiguration().screenHeightDp / 2);
+        panel.addView(scroll, new LinearLayout.LayoutParams(-1, dp(Math.min(maxHeight, names.length * 55))));
+        for (int i = 0; i < names.length; i++) {
+            int index = i;
+            var choice = dialogAction(names[i], i == selected);
+            choice.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+            choice.setSelected(i == selected);
+            var row = new LinearLayout.LayoutParams(-1, -2);
+            row.bottomMargin = dp(7);
+            list.addView(choice, row);
+            choice.setOnClickListener(v -> { choose.accept(index); dialog.dismiss(); refreshDraft(); });
+        }
+        showStudioDialog(dialog, panel);
+    }
+
     private void chooseMetric() {
         String[] choices = {"humidity", "rain", "uv"};
-        new androidx.appcompat.app.AlertDialog.Builder(this).setTitle(R.string.widget_studio_metric)
-            .setItems(R.array.widget_studio_metrics, (dialog, choice) -> { metric = choices[choice]; refreshDraft(); })
-            .show();
+        showStudioChoices(R.string.widget_studio_metric, getResources().getStringArray(R.array.widget_studio_metrics),
+            java.util.Arrays.asList(choices).indexOf(metric), choice -> metric = choices[choice]);
     }
 
     private void chooseSecondCity() {
         JSONObject root = WeatherWidget.readPayload(WeatherWidget.prefs(this));
         JSONArray saved = root.optJSONArray("cities");
-        var ids = new java.util.ArrayList<String>();
-        var names = new java.util.ArrayList<String>();
-        if (root.optJSONObject("here") != null) {
-            ids.add("@here"); names.add(getString(R.string.widget_here));
-        }
+        var cities = new java.util.LinkedHashMap<String, String>();
+        cities.put("", getString(R.string.widget_studio_city_unselected));
+        if (root.optJSONObject("here") != null) cities.put("@here", getString(R.string.widget_here));
         for (int i = 0; saved != null && i < saved.length(); i++) {
             JSONObject city = saved.optJSONObject(i);
-            if (city == null || city.optString("id").isEmpty()) continue;
-            ids.add(city.optString("id")); names.add(city.optString("city"));
+            if (city == null || city.optString("id").isEmpty() || city.optString("city").isEmpty()) continue;
+            cities.putIfAbsent(city.optString("id"), city.optString("city"));
         }
-        new androidx.appcompat.app.AlertDialog.Builder(this).setTitle(R.string.widget_studio_second)
-            .setItems(names.toArray(new String[0]), (dialog, choice) -> { secondCity = ids.get(choice); refreshDraft(); })
-            .show();
+        var ids = new java.util.ArrayList<>(cities.keySet());
+        showStudioChoices(R.string.widget_studio_second, cities.values().toArray(new String[0]),
+            ids.indexOf(secondCity), choice -> secondCity = ids.get(choice));
     }
 
     private int previewWidth() { return hostWidth > 0 ? hostWidth : qibla ? 160 : WidgetStudio.previewWidth(previewSize); }

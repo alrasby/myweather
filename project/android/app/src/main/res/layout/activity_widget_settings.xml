@@ -14,20 +14,16 @@
 
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
             android:gravity="center_vertical">
-            <Button android:id="@+id/studioBack" android:layout_width="48dp" android:layout_height="48dp"
-                android:text="‹" android:contentDescription="@string/widget_studio_back"/>
-        <TextView
-            android:id="@+id/title"
-            android:layout_width="0dp" android:layout_weight="1"
-            android:layout_height="wrap_content"
-            android:gravity="start"
-            android:paddingTop="10dp"
-            android:textColor="#F1F8FD"
-            android:textSize="26sp"
-            android:textStyle="bold" />
-
-            <Button android:id="@+id/studioSave" android:layout_width="48dp" android:layout_height="48dp"
-                android:text="✓" android:contentDescription="@string/widget_done"/>
+            <ImageButton android:id="@+id/studioBack" android:layout_width="48dp" android:layout_height="48dp"
+                android:background="@drawable/widget_done" android:src="@drawable/ic_widget_back"
+                android:scaleType="center" android:contentDescription="@string/widget_studio_back" />
+            <TextView android:id="@+id/title" android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:gravity="start" android:paddingHorizontal="12dp"
+                android:textColor="#F1F8FD" android:textSize="24sp" android:textStyle="bold" />
+            <TextView android:id="@+id/studioSave" android:layout_width="48dp" android:layout_height="48dp"
+                android:background="@drawable/widget_chip" android:gravity="center" android:focusable="true"
+                android:textColor="#142D40" android:textSize="22sp" android:textStyle="bold"
+                android:text="✓" android:contentDescription="@string/widget_done" />
         </LinearLayout>
         <FrameLayout
             android:id="@+id/previewBackdrop"
@@ -48,10 +44,16 @@
         android:fillViewport="true" android:clipToPadding="false" android:paddingHorizontal="18dp">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="vertical">
-        <Button android:id="@+id/studioSecondary" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:text="@string/widget_studio_second" android:visibility="gone"/>
-        <Button android:id="@+id/studioMetric" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:text="@string/widget_studio_metric" android:visibility="gone"/>
+        <TextView android:id="@+id/studioSecondary" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:minHeight="49dp" android:paddingHorizontal="14dp"
+            android:layout_marginBottom="10dp" android:gravity="start|center_vertical" android:focusable="true"
+            android:background="@drawable/widget_done" android:textColor="#F1F8FD" android:textSize="15sp"
+            android:textStyle="bold" android:text="@string/widget_studio_second" android:visibility="gone"/>
+        <TextView android:id="@+id/studioMetric" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:minHeight="49dp" android:paddingHorizontal="14dp"
+            android:layout_marginBottom="10dp" android:gravity="start|center_vertical" android:focusable="true"
+            android:background="@drawable/widget_done" android:textColor="#F1F8FD" android:textSize="15sp"
+            android:textStyle="bold" android:text="@string/widget_studio_metric" android:visibility="gone"/>
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

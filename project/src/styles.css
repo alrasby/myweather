@@ -399,7 +399,7 @@ html:not(.light) .map-bar {
   font-variant-numeric: lining-nums tabular-nums;
 }
 
-/* More specific than .fig so the rendered two-line Qibla distance is 12px. */
+/* More specific than .fig so the Qibla distance caption is 12px. */
 .fig.wx-qibla-distance {
   font-size: 0.75rem;
 }
