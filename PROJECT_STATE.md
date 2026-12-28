@@ -751,3 +751,13 @@ is 114. The owner confirmed the published Google Play build is 100.
 The separate Test 145 candidate uses the integrated source and existing
 Test signing identity. See [weather build ledger](docs/WEATHER-TEST-BUILDS.md)
 for the Android measurements and remaining playback regressions.
+
+## Play native diagnostics — 2026-12-28
+
+Source base `d1c3bbbfb8825baa7acaf1303548cc3bc5872406`. Test 150 (Qibla
+widget) and production code 114 are separate identities. The verified Test
+150 APK and signed Play 101 APK/AAB have no packaged JNI libraries. Keep
+the R8 map and request FULL native metadata for future libraries. The Play
+candidate check rejects incomplete or mismatched symbols before staging.
+The import check now matches the existing production code 114. Packaging
+fixtures passed locally. No signing, version promotion or Play submission.
