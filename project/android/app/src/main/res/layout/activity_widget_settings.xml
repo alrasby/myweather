@@ -21,8 +21,8 @@
                 android:layout_height="wrap_content" android:gravity="start" android:paddingHorizontal="12dp"
                 android:textColor="#F1F8FD" android:textSize="24sp" android:textStyle="bold" />
             <TextView android:id="@+id/studioSave" android:layout_width="48dp" android:layout_height="48dp"
-                android:background="@drawable/widget_chip" android:gravity="center" android:focusable="true"
-                android:textColor="#142D40" android:textSize="22sp" android:textStyle="bold"
+                android:background="@drawable/widget_done" android:gravity="center" android:focusable="true"
+                android:textColor="#F1F8FD" android:textSize="22sp" android:textStyle="bold"
                 android:text="✓" android:contentDescription="@string/widget_done" />
         </LinearLayout>
         <FrameLayout

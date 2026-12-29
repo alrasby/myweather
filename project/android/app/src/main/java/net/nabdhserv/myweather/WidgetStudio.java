@@ -304,8 +304,15 @@ final class WidgetStudio {
                 add(dualLine(other, true));
                 return;
             }
-            boolean showIcon = rowHeight >= 64 && (width < 104 || width >= 158);
-            boolean showTime = rowHeight >= 74 && (width < 104 || width >= 222);
+            // Keep names and temperatures visible before adding the icon or clock.
+            float textScale = scale * context.getResources().getConfiguration().fontScale;
+            int textHeight = (int) Math.ceil(42 * textScale);
+            int glyphHeight = android.os.Build.VERSION.SDK_INT < 31 ? 28
+                : rowHeight < 72 ? 19 : rowHeight < 100 ? 25 : 30;
+            boolean showIcon = rowHeight >= textHeight + glyphHeight + 6 &&
+                (width < 104 || width >= 158);
+            boolean showTime = rowHeight >= textHeight + (showIcon ? glyphHeight + 2 : 0)
+                + (int) Math.ceil(15 * textScale) + 6 && (width < 104 || width >= 222);
             var firstRow = row();
             firstRow.addView(R.id.studio_row, dualTile(data, false, showIcon, showTime));
             var secondTile = dualTile(other, true, showIcon, showTime);

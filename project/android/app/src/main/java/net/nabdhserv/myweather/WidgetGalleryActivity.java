@@ -5,7 +5,8 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.Button;
+import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -29,6 +30,7 @@ public final class WidgetGalleryActivity extends AppCompatActivity {
         super.onCreate(state);
         EdgeToEdge.enable(this);
         var root = new LinearLayout(this);
+        root.setLayoutDirection(getResources().getConfiguration().getLayoutDirection());
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundResource(R.drawable.widget_settings_sky);
         ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
@@ -41,21 +43,22 @@ public final class WidgetGalleryActivity extends AppCompatActivity {
         var header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setPadding(dp(14), dp(4), dp(18), dp(4));
-        var back = new Button(this);
-        back.setText("‹");
-        if (getResources().getConfiguration().getLayoutDirection() == View.LAYOUT_DIRECTION_RTL) {
-            back.setScaleX(-1);
-        }
+        var back = new ImageButton(this);
+        back.setBackgroundResource(R.drawable.widget_done);
+        back.setImageResource(R.drawable.ic_widget_back);
+        back.setScaleType(ImageView.ScaleType.CENTER);
         back.setContentDescription(getString(R.string.widget_studio_back));
         back.setOnClickListener(view -> finish());
         header.addView(back, new LinearLayout.LayoutParams(dp(48), dp(48)));
         var title = label(getString(R.string.widget_studio_gallery), 24, 0xFFF1F8FD);
         ViewCompat.setAccessibilityHeading(title, true);
-        title.setPaddingRelative(dp(10), 0, 0, 0);
-        header.addView(title);
+        title.setTypeface(null, android.graphics.Typeface.BOLD);
+        title.setPaddingRelative(dp(12), 0, 0, 0);
+        header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
         root.addView(header);
 
         var scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
         scroll.setId(R.id.widgetGalleryScroll);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         var gallery = new LinearLayout(this);
@@ -76,15 +79,13 @@ public final class WidgetGalleryActivity extends AppCompatActivity {
             int height = WidgetStudio.previewHeight(size, appearance);
             float scale = Math.min(1f, (widthDp - 20) / (float) width);
 
-            var card = new LinearLayout(this);
-            card.setOrientation(LinearLayout.VERTICAL);
-            card.setGravity(Gravity.CENTER_HORIZONTAL);
-            card.setPadding(dp(10), dp(10), dp(10), dp(10));
-            card.setBackgroundResource(R.drawable.widget_gallery_card);
-            card.setForeground(getDrawable(R.drawable.widget_gallery_press));
-            var params = new LinearLayout.LayoutParams(dp(size == 0 ? Math.min(widthDp, 212) : widthDp), -2);
-            params.bottomMargin = dp(12);
-            gallery.addView(card, params);
+            var card = galleryCard(gallery, widthDp);
+            String cells = "dual".equals(design) ? "1 × 1 – 1 × 4" : switch (size) {
+                case 0 -> "2 × 2";
+                case 2 -> "4 × 3";
+                default -> "4 × 1";
+            };
+            addCardHeading(card, WidgetStudio.designTitle(this, design), cells);
 
             var surface = new FrameLayout(this);
             surface.setClipChildren(false);
@@ -97,44 +98,18 @@ public final class WidgetGalleryActivity extends AppCompatActivity {
             sample.setScaleY(scale);
             surface.addView(sample, new FrameLayout.LayoutParams(dp(width), dp(height), Gravity.CENTER));
 
-            String sizeLabel = getString(switch (size) {
-                case 0 -> R.string.widget_preview_compact;
-                case 2 -> R.string.widget_preview_detailed;
-                default -> R.string.widget_preview_wide;
-            });
-            var name = label(WidgetStudio.designTitle(this, design), 18, 0xFFF1F8FD);
-            name.setGravity(Gravity.CENTER);
-            name.setPadding(0, dp(8), 0, 0);
-            name.setTypeface(null, android.graphics.Typeface.BOLD);
-            card.addView(name);
-            String cells = "dual".equals(design) ? "1 × 1 – 1 × 4" : switch (size) {
-                case 0 -> "2 × 2";
-                case 2 -> "4 × 3";
-                default -> "4 × 1";
-            };
-            var dimensions = label(sizeLabel + " · " + cells, 13, 0xFFBDD3E3);
-            dimensions.setGravity(Gravity.CENTER);
-            card.addView(dimensions);
             card.setFocusable(true);
             card.setOnClickListener(view -> startActivity(
                 new Intent(this, WidgetSettingsActivity.class).putExtra(DESIGN, design)));
         }
         int compassSize = Math.min(188, widthDp - 20);
-        var compass = new LinearLayout(this);
-        compass.setOrientation(LinearLayout.VERTICAL);
-        compass.setGravity(Gravity.CENTER);
-        compass.setPadding(dp(10), dp(10), dp(10), dp(10));
-        compass.setBackgroundResource(R.drawable.widget_gallery_card);
-        compass.setForeground(getDrawable(R.drawable.widget_gallery_press));
-        gallery.addView(compass, new LinearLayout.LayoutParams(dp(widthDp), -2));
+        var compass = galleryCard(gallery, widthDp);
+        addCardHeading(compass, getString(R.string.widget_qibla_title), "2 × 2");
         var qiblaPreview = new FrameLayout(this);
         qiblaPreview.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         compass.addView(qiblaPreview, new LinearLayout.LayoutParams(dp(compassSize), dp(compassSize)));
         qiblaPreview.addView(QiblaWidget.surface(this, AppWidgetManager.INVALID_APPWIDGET_ID, compassSize, compassSize)
             .apply(getApplicationContext(), qiblaPreview), new FrameLayout.LayoutParams(-1, -1));
-        var qiblaTitle = label(getString(R.string.widget_qibla_title), 18, 0xFFF1F8FD);
-        qiblaTitle.setPadding(0, dp(8), 0, 0);
-        compass.addView(qiblaTitle);
         compass.setFocusable(true);
         compass.setOnClickListener(view -> startActivity(new Intent(this, QiblaWidgetSettingsActivity.class)));
         int index = 0;
@@ -143,11 +118,41 @@ public final class WidgetGalleryActivity extends AppCompatActivity {
             edit.setGravity(Gravity.CENTER);
             edit.setMinHeight(dp(48));
             edit.setFocusable(true);
+            edit.setBackgroundResource(R.drawable.widget_done);
             edit.setForeground(getDrawable(R.drawable.widget_gallery_press));
-            compass.addView(edit, new LinearLayout.LayoutParams(-1, -2));
+            var actionParams = new LinearLayout.LayoutParams(-1, -2);
+            actionParams.topMargin = dp(8);
+            compass.addView(edit, actionParams);
             edit.setOnClickListener(view -> startActivity(new Intent(this, QiblaWidgetSettingsActivity.class)
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)));
         }
+    }
+
+    private LinearLayout galleryCard(LinearLayout gallery, int widthDp) {
+        var card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setGravity(Gravity.CENTER_HORIZONTAL);
+        card.setPadding(dp(10), dp(10), dp(10), dp(10));
+        card.setBackgroundResource(R.drawable.widget_gallery_card);
+        card.setForeground(getDrawable(R.drawable.widget_gallery_press));
+        var params = new LinearLayout.LayoutParams(dp(widthDp), -2);
+        params.bottomMargin = dp(12);
+        gallery.addView(card, params);
+        return card;
+    }
+
+    private void addCardHeading(LinearLayout card, String title, String cells) {
+        var heading = new LinearLayout(this);
+        heading.setGravity(Gravity.CENTER_VERTICAL);
+        heading.setPaddingRelative(dp(4), 0, dp(4), dp(8));
+        var name = label(title, 17, 0xFFF1F8FD);
+        name.setTypeface(null, android.graphics.Typeface.BOLD);
+        heading.addView(name, new LinearLayout.LayoutParams(0, -2, 1f));
+        var dimensions = label(cells, 12, 0xFFBDD3E3);
+        dimensions.setTextDirection(View.TEXT_DIRECTION_LTR);
+        dimensions.setPaddingRelative(dp(8), 0, 0, 0);
+        heading.addView(dimensions);
+        card.addView(heading, new LinearLayout.LayoutParams(-1, -2));
     }
 
     static void showPreviewBackdrop(View view, WeatherWidget.WidgetAppearance appearance) {
