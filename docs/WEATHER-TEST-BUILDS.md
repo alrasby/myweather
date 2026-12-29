@@ -381,3 +381,14 @@ Public readiness at `/v1/tide-healthz` returned HTTP 200. The app contract
 accepted 577 five-minute values per 48-hour request at offshore points
 near Muscat, Lisbon, Tokyo, Fiji and Honolulu. A simulated primary 503
 returned the full forecast through the live Railway endpoint.
+
+Built from `10e03b2` with staged Test version code 160 and the established
+Test 159 signing certificate. [Android 15 QA](https://github.com/alrasby/taqsi-android-weather-qa/actions/runs/52445871525)
+passed the in-place upgrade with Classic, Dual and Qibla widget settings
+preserved. The exact APK displayed the Muscat EOT20 curve with Railway blocked,
+then displayed it again after a cold start with the primary connection rejected
+by the emulator firewall. The evidence contains both screenshots and counters.
+
+[Signed Test 160 APK in MyWeather](https://drive.google.com/file/d/1TPsTsGucjHKHAF-fk9Oc60PK_FwbVfaw/view)
+matches the tested SHA-256
+`796d68f38d2889736d1b8b25b880d985706ca465bdcf91ac706d69a230a849a9`.
