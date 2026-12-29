@@ -36,3 +36,26 @@ The private workflow downloads the original fixture artifact from
 run 52527098786 and verifies the same seven raw file SHA-256 digests,
 model reference (2026-12-29 06:00 UTC) and first valid hour (13:00 UTC).
 Both package orders are tested on the same Android 15 emulator per site.
+
+## Android 15 results
+
+[Fixed-input comparison](https://github.com/alrasby/taqsi-android-weather-qa/actions/runs/52531685992).
+Values are Test 160 → certified-handoff candidate, with durations in
+seconds. All complete pairs checked the captured model schedule and
+replayed the original OM data. Antimeridian gestures crossed the seam.
+
+| Site | Order | Positioned first | Engine-to-first complete | Longest observed stop | Gap samples |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Antimeridian | Test 160 first | 12.311 → 10.320 | 15.269 → 15.444 | 22.441 → 23.350 | 0 → 0 |
+| Antimeridian | Candidate first | 10.183 → 11.429 | 13.415 → 13.455 | 48.074 → 21.611 | 25 → 0 |
+| Sapporo | Test 160 first | 7.174 → 4.693 | 11.473 → 9.554 | 26.893 → 17.629 | 1 → 1 |
+| Sapporo | Candidate first | 6.918 → 6.040 | 10.834 → 10.099 | 25.026 → 26.975 | 1 → 1 |
+| Muscat | Test 160 first | 11.262 → 12.215 | 17.770 → 18.187 | 41.256 → 24.848 | 0 → 0 |
+
+The initial reverse-order Muscat pair lost ADB while measuring Test 160;
+the candidate-only trace has no paired comparison. The candidate had no
+sampled seam gaps in either complete pair, including the pair where
+Test 160 had 25. This is consistent with the retention fix, but two
+pairs do not establish that all gaps are eliminated. The first frame
+regressed in Muscat and in one positioned antimeridian run. The longest
+Sapporo stop regressed in one order. The candidate stays out of main.
