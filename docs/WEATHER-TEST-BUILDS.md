@@ -428,3 +428,5 @@ The run used the Android emulator and a test widget host.
 
 The exact tested APK has SHA-256
 `26d96edd127fa88678cd09e8dc1d06a0bd792a42b72663ea83331c903782cbbf`.
+
+[Signed Test 162 APK in MyWeather](https://drive.google.com/file/d/1CnRp6Y_3nbv4cucS1fUuMlO-MPZ3qd42/view?usp=drivesdk)
