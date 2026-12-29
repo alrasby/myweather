@@ -28,7 +28,8 @@ export function eot20GatewayUrl(raw:string|undefined):string|null {
 
 export function isEot20GatewayEnabled():boolean {
  return import.meta.env.VITE_EOT20_TIDE_ENABLED==="1" &&
-   !!eot20GatewayUrl(import.meta.env.VITE_EOT20_TIDE_GATEWAY);
+   [import.meta.env.VITE_EOT20_TIDE_GATEWAY, import.meta.env.VITE_EOT20_TIDE_FALLBACK_GATEWAY]
+     .some((gateway) => eot20GatewayUrl(gateway) !== null);
 }
 
 export function parseEot20Forecast(raw:unknown,lat:number,lon:number,start:number,hours:number):Eot20Forecast|null {
@@ -50,7 +51,25 @@ export async function fetchEot20Forecast(
  lat:number,lon:number,now:number,signal:AbortSignal,
 ):Promise<Eot20Forecast|null>{
  if(!isEot20GatewayEnabled())return null;
- return fetchEot20ForecastFromGateway(import.meta.env.VITE_EOT20_TIDE_GATEWAY,lat,lon,now,signal,tideFetch);
+ return fetchEot20ForecastFromGateways(
+  [import.meta.env.VITE_EOT20_TIDE_GATEWAY, import.meta.env.VITE_EOT20_TIDE_FALLBACK_GATEWAY],
+  lat,lon,now,signal,tideFetch,
+ );
+}
+
+/** Try the existing service if the primary endpoint cannot return a valid forecast. */
+export async function fetchEot20ForecastFromGateways(
+ gateways:readonly (string|undefined)[],lat:number,lon:number,now:number,
+ signal:AbortSignal,transport:typeof fetch=fetch,
+):Promise<Eot20Forecast|null>{
+ const endpoints=new Set(gateways.map(eot20GatewayUrl));
+ for(const endpoint of endpoints){
+  if(signal.aborted)return null;
+  if(endpoint===null)continue;
+  const forecast=await fetchEot20ForecastFromGateway(endpoint,lat,lon,now,signal,transport);
+  if(forecast)return forecast;
+ }
+ return null;
 }
 
 /** HTTPS transport shared by the configured app and live contract verification. */

@@ -83,7 +83,8 @@ jobs:
         env:
           VITE_MYWEATHER_GEOCODER_URL: https://myweather-city-search-production.up.railway.app/api
           VITE_EOT20_TIDE_ENABLED: "1"
-          VITE_EOT20_TIDE_GATEWAY: https://myweather-production.up.railway.app
+          VITE_EOT20_TIDE_GATEWAY: https://taqsi.nabdhserv.net/v1/tides
+          VITE_EOT20_TIDE_FALLBACK_GATEWAY: https://myweather-production.up.railway.app
         run: |
           npm run typecheck
           npm run build:android
