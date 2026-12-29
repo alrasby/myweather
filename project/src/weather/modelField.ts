@@ -801,7 +801,10 @@ export class ModelField {
       // The next settled viewport is a single decoding generation. Repeated
       // moveend events during a continental fling must not immediately
       // restart and abort a new expensive current-hour .om read.
-      this.viewportSettleUntil = Date.now() + 260;
+      // The first map placement has no visible forecast or speculative
+      // successor to protect. Start its requested hour immediately.
+      const settleMs = this.firstCompleteReadyMs === null ? 0 : 260;
+      this.viewportSettleUntil = settleMs ? Date.now() + settleMs : 0;
       this.speculationResumeAt = Date.now() + 1200;
       if (this.viewportSettleTimer !== null) window.clearTimeout(this.viewportSettleTimer);
       this.viewportSettleTimer = window.setTimeout(() => {
@@ -810,7 +813,7 @@ export class ModelField {
         this.viewportSettleUntil = 0;
         this.frames.get(this.base)?.revalidateCurrentTiles?.();
         this.pump();
-      }, 275);
+      }, settleMs ? 275 : 0);
       // Every pan/zoom begins a new viewport generation. Old completed
       // cloud/rain/snow events must not authorize a new raster reveal.
       for (const frame of this.frames.values()) {
@@ -831,8 +834,16 @@ export class ModelField {
         // that alone caused a black-out and repeated fallback flicker.
         // Existing canvases remain georeferenced; the deferred full-viewport
         // proof will still reject tiles belonging to an old continent.
-        for (const step of [...this.frames.keys()]) {
-          if (step !== this.base) this.discardFrame(step);
+        for (const [step, frame] of this.frames) {
+          if (step === this.base) continue;
+          // A wrapped or backtracked pan can still end inside the coverage
+          // of the prepared next hour. Reuse it only when every real tile
+          // is certified for this exact viewport and zoom.
+          const certifiedSuccessor = step === this.base + 1 &&
+            frame.ready && !frame.viewportHeld && frame.coverageZoom === zoom &&
+            frame.tileGates.every(gate => gate.pending === 0) &&
+            frame.coverageSnapshot?.().every(layer => layer.complete);
+          if (!certifiedSuccessor) this.discardFrame(step);
         }
         if (!this.frames.has(this.base)) {
           this.spatialVisible = false;
