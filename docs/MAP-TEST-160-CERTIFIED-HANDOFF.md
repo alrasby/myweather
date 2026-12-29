@@ -59,3 +59,19 @@ Test 160 had 25. This is consistent with the retention fix, but two
 pairs do not establish that all gaps are eliminated. The first frame
 regressed in Muscat and in one positioned antimeridian run. The longest
 Sapporo stop regressed in one order. The candidate stays out of main.
+
+The 25 antimeridian gap samples on baseline coincided with 25 samples
+reporting partial retained overlap. This identifies lost full viewport
+coverage, rather than complete disappearance of every retained tile.
+
+### Muscat rerun after ADB interruption
+
+Both orders passed on Android 15 using the original artifact again.
+
+| Order | Positioned first | Engine-to-first complete | Longest observed stop | Gap samples |
+| --- | ---: | ---: | ---: | ---: |
+| Test 160 first | 8.440 → 6.764 | 11.768 → 11.686 | 26.177 → 33.366 | 0 → 0 |
+| Candidate first | 8.212 → 9.488 | 11.655 → 12.852 | 18.297 → 28.045 | 0 → 0 |
+
+Muscat's rerun adds regressions in playback, and in first-frame timing
+when the candidate ran first. The application branch remains unmerged.
