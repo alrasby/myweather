@@ -409,3 +409,22 @@ Gradle assembled the APK and the APK identity gate verified its Android
 [Signed Test 161 APK in MyWeather](https://drive.google.com/file/d/1KicWjEiSHHCK-yZBh52Xw7nj5vz3k0sQ/view?usp=drivesdk)
 has SHA-256
 `9bc05edf72d73e76b7bf8d248a33510a595c226c2e5265bf7a51ad177427a8c6`.
+
+### Test 162 widget gallery and compact layouts
+
+Test 162 contains the gallery and widget editor changes in `a9fb60d`.
+The verified test package advances code 161 to 162 and keeps the same
+package and signing certificate.
+
+[Android 15 QA](https://github.com/alrasby/taqsi-android-weather-qa/actions/runs/52546201943)
+verified an in-place upgrade preserving installed Classic, Two cities
+and Qibla widget IDs and settings. In Arabic and English the gallery
+displayed all six weather families plus Qibla, placed the Back control
+on the correct side, and opened the installed Qibla settings. The
+Android widget host exercised the Two cities widget at 85 × 65, 104,
+154 and 205 dp and back down in each language. Both city names and
+temperatures remained visible with no overlap and unchanged settings.
+The run used the Android emulator and a test widget host.
+
+The exact tested APK has SHA-256
+`26d96edd127fa88678cd09e8dc1d06a0bd792a42b72663ea83331c903782cbbf`.
