@@ -364,3 +364,20 @@ with both providers returning injected 503 responses.
 Verified APK SHA-256 `6eefbd279fc53aea01ee293e67c739927181f9942f2f31f11b4d31528802b972`.
 The [signed APK in MyWeather](https://drive.google.com/file/d/1Q7hS5EyzVEh6SW552cwkpUW1bN9RRDPJ/view)
 was verified against the SHA-256 above.
+
+### Test 160 hosted EOT20 tides
+
+Android Test and Play candidate builds prefer
+`https://taqsi.nabdhserv.net/v1/tides` and retry the existing Railway EOT20
+gateway if the primary request fails or the response fails validation.
+The existing station and Marine fallback paths still follow EOT20.
+EOT20 values are atlas-relative astronomical estimates without local gauge
+validation.
+
+The cPanel service listens on 127.0.0.1:8878 and is proxied over HTTPS.
+Its lock-guarded cron job checks every minute and restored the service
+after the test process was stopped. The server itself was not rebooted.
+Public readiness at `/v1/tide-healthz` returned HTTP 200. The app contract
+accepted 577 five-minute values per 48-hour request at offshore points
+near Muscat, Lisbon, Tokyo, Fiji and Honolulu. A simulated primary 503
+returned the full forecast through the live Railway endpoint.
