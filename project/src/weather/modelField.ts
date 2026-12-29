@@ -2003,17 +2003,27 @@ export class ModelField {
     // A frame can be marked ready for the viewport just before the
     // world-copy jump or pinch update. Only real, revealed coverage at the
     // settled camera can retire the last geographically correct raster.
-    const replacementReady = !this.zoomSnapshot || [...this.frames.entries()].some(([step, frame]) =>
-      (step === this.base || step === this.base + 1) &&
-      frame.ready && !frame.viewportHeld && frame.opacity >= 0.88 &&
-      frame.coverageZoom === this.map?.getZoom() &&
-      frame.tileGates.every(gate => gate.pending === 0) &&
-      frame.coverageSnapshot?.().every(layer => layer.complete));
+    let replacementReady = true;
+    if (this.zoomSnapshot) {
+      let replacementOpacity = 0;
+      for (const step of [this.base, this.base + 1]) {
+        const frame = this.frames.get(step);
+        if (frame?.ready && !frame.viewportHeld && frame.opacity > 0 &&
+            frame.coverageZoom === this.map?.getZoom() &&
+            frame.tileGates.every(gate => gate.pending === 0) &&
+            frame.coverageSnapshot?.().every(layer => layer.complete)) {
+          replacementOpacity += frame.opacity;
+        }
+      }
+      replacementReady = replacementOpacity >= 0.88;
+    }
     const nextVisible = !fallbackForHour && this.diagnosticMode !== "fallback" &&
       completedOpacity >= 0.88 && replacementReady;
     if (nextVisible && !this.viewportMoving && Date.now() >= this.viewportSettleUntil) {
       this.clearZoomSnapshot("replacement-ready");
-    } else if (this.zoomSnapshot && !this.viewportMoving && !nextVisible) {
+    } else if (nextVisible) {
+      this.zoomSnapshot?.overlay.setOpacity(0);
+    } else {
       this.showRetainedPixels();
     }
     if (spatialCoverageChanged(this.spatialVisible, nextVisible)) {
