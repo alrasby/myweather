@@ -16,7 +16,7 @@ import { pinSpatialRun, pinnedSpatialTileUrl, type PinnedSpatialRun } from "@/we
 import { spatialTileOptions, spatialPhysicalTileSize, useCompactSpatialTiles } from "@/weather/spatialTilePolicy";
 import { shouldReplanSpatialFrame, spatialCoverageChanged } from "@/weather/modelRenderPolicy";
 import { spatialTileAlignedBounds, type SpatialBounds } from "@/weather/spatialViewportBounds";
-import { retainedWorldCoverage, spatialZoomCaptureBounds, spatialZoomNeedsNewCoverage, type RetainedTileFootprint } from "@/weather/spatialZoomCoverage";
+import { retainedTileWorldXs, retainedWorldCoverage, spatialZoomCaptureBounds, spatialZoomNeedsNewCoverage, type RetainedTileFootprint } from "@/weather/spatialZoomCoverage";
 import { readSpatialMetadata } from "@/weather/spatialMetadataWarmup";
 import { decideSpatialViewport, type SpatialViewportDecision } from "@/weather/spatialViewportBudget";
 import { spatialFrameTimedOut } from "@/weather/spatialWatchdog";
@@ -771,6 +771,10 @@ export class ModelField {
       const zoom = map.getZoom();
       const zoomChanged = (previousZoom !== undefined && spatialZoomNeedsNewCoverage(previousZoom, zoom)) ||
         [...this.frames.values()].some(frame => spatialZoomNeedsNewCoverage(frame.requestedZoom, zoom));
+      if (zoomChanged) {
+        this.zoomStartListener?.();
+        this.showRetainedPixels();
+      }
       const policyChanged = this.refreshSpatialBudget();
       if (zoomChanged || policyChanged) {
         this.showRetainedPixels();
@@ -855,7 +859,7 @@ export class ModelField {
       this.pump();
     };
     this.zoomStartListener = () => {
-      if (this.zoomSnapshot || this.diagnosticMode !== "all") return;
+      if (this.diagnosticMode !== "all" || this.retainedCoverage()?.complete) return;
       const step = this.lastDisplayedStep;
       const frame = step === null ? undefined : this.frames.get(step);
       const time = step === null ? undefined : this.times[step];
@@ -900,10 +904,11 @@ export class ModelField {
                 image?.style?.visibility === "hidden" || image?.style?.opacity === "0" ||
                 (!(image instanceof HTMLCanvasElement) && !(image instanceof HTMLImageElement)) ||
                 !frame.isCertifiedTile(index, image)) continue;
-            const x = coords.x * tileSize.x;
             const y = coords.y * tileSize.y;
-            if (x >= right || x + tileSize.x <= left || y >= bottom || y + tileSize.y <= top) continue;
-            tiles.set(`${coords.x},${coords.y}`, { x, y, image });
+            if (y >= bottom || y + tileSize.y <= top) continue;
+            for (const x of retainedTileWorldXs(coords.x * tileSize.x, tileSize.x, 256 * 2 ** zoom, left, right)) {
+              tiles.set(`${x},${y}`, { x, y, image });
+            }
           }
           return tiles;
         });
@@ -917,6 +922,13 @@ export class ModelField {
             top: (y - top) / height, bottom: (y + tileSize.y - top) / height,
           };
         });
+        // Preserve the previous capture unless the new one closes its gap.
+        // A second gesture at the seam can expose a newly certified world
+        // copy before the previous capture covers the moved viewport.
+        if (this.zoomSnapshot && !retainedWorldCoverage(
+          { left: min.x, top: min.y, right: max.x, bottom: max.y },
+          capture, 256 * 2 ** zoom, tiles,
+        ).complete) return;
         for (const layer of rasterLayers) {
           for (const key of certified) {
             const { x, y, image } = layer.get(key)!;
@@ -939,8 +951,9 @@ export class ModelField {
           },
         }) as typeof ImageOverlay;
         const overlay = new CanvasOverlay("", bounds, { pane: "wx-zoom-weather", opacity: 0 });
-        this.zoomSnapshot = { overlay, canvas, makeBounds: leaflet.latLngBounds, tiles, time, visibleSince: null };
         overlay.addTo(map);
+        this.clearZoomSnapshot("refreshed-coverage");
+        this.zoomSnapshot = { overlay, canvas, makeBounds: leaflet.latLngBounds, tiles, time, visibleSince: null };
       } catch {
         // Unsupported or unreadable raster: use the existing source fallback.
       }
@@ -1595,6 +1608,11 @@ export class ModelField {
       // when the final rain/snow layer completes, otherwise the interpolation
       // early-exit would leave that newly finished layer at opacity=0.
       if (ready && !frame.ready && frame.opacity > 0.98) frame.opacity = 0.975;
+      if (!ready && frame.ready && step === this.lastDisplayedStep) {
+        // Capture before the live tile layers are dimmed or detached.
+        this.zoomStartListener?.();
+        this.showRetainedPixels();
+      }
       frame.ready = ready;
       this.orderKey = "";
       if (ready) {
@@ -1982,16 +2000,21 @@ export class ModelField {
     const completedOpacity = Array.from(this.frames.values()).reduce(
       (sum, frame) => sum + (frame.ready ? Math.max(0, frame.opacity) : 0), 0,
     );
-    const replacementReady = !this.zoomSnapshot || [...this.frames.values()].some(frame =>
-      frame.ready && !frame.viewportHeld && frame.opacity >= 0.49 &&
+    // A frame can be marked ready for the viewport just before the
+    // world-copy jump or pinch update. Only real, revealed coverage at the
+    // settled camera can retire the last geographically correct raster.
+    const replacementReady = !this.zoomSnapshot || [...this.frames.entries()].some(([step, frame]) =>
+      (step === this.base || step === this.base + 1) &&
+      frame.ready && !frame.viewportHeld && frame.opacity >= 0.88 &&
       frame.coverageZoom === this.map?.getZoom() &&
+      frame.tileGates.every(gate => gate.pending === 0) &&
       frame.coverageSnapshot?.().every(layer => layer.complete));
-    if (!replacementReady) this.showRetainedPixels();
     const nextVisible = !fallbackForHour && this.diagnosticMode !== "fallback" &&
       completedOpacity >= 0.88 && replacementReady;
-    if (nextVisible) {
-      if (this.viewportMoving) this.zoomSnapshot?.overlay.setOpacity(0);
-      else this.clearZoomSnapshot("replacement-ready");
+    if (nextVisible && !this.viewportMoving && Date.now() >= this.viewportSettleUntil) {
+      this.clearZoomSnapshot("replacement-ready");
+    } else if (this.zoomSnapshot && !this.viewportMoving && !nextVisible) {
+      this.showRetainedPixels();
     }
     if (spatialCoverageChanged(this.spatialVisible, nextVisible)) {
       this.spatialVisible = nextVisible;

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {retainedWorldCoverage,spatialZoomCaptureBounds,spatialZoomNeedsNewCoverage} from "./spatialZoomCoverage.ts";
+import {retainedTileWorldXs,retainedWorldCoverage,spatialZoomCaptureBounds,spatialZoomNeedsNewCoverage} from "./spatialZoomCoverage.ts";
 
 test("a different Leaflet zoom requires newly delivered coherent tiles",()=>{
  assert.equal(spatialZoomNeedsNewCoverage(7,6),true);
@@ -35,4 +35,11 @@ test("retained weather crosses the dateline without counting uncovered pixels", 
     { shift: -1, overlaps: true, complete: true });
   assert.deepEqual(retainedWorldCoverage({ left: -20, right: 60, top: 80, bottom: 160 }, last, 1024),
     { shift: -1, overlaps: true, complete: false });
+});
+
+test("retained tiles follow adjacent world copies without filling uncertified geography", () => {
+  assert.deepEqual(retainedTileWorldXs(0, 512, 4096, 3584, 4608), [4096]);
+  assert.deepEqual(retainedTileWorldXs(3584, 512, 4096, -512, 512), [-512]);
+  assert.deepEqual(retainedTileWorldXs(512, 512, 4096, 3584, 4608), []);
+  assert.deepEqual(retainedTileWorldXs(0, 512, 4096, -512, 5120), [0, 4096]);
 });

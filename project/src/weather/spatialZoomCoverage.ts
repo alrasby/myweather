@@ -56,3 +56,15 @@ export function retainedWorldCoverage(
   return { shift, overlaps: area > 0, complete: area > 0 &&
     area >= (view.right - view.left) * (view.bottom - view.top) - 1e-6 };
 }
+
+/** A delivered Mercator tile can fill any visible copy of the same world. */
+export function retainedTileWorldXs(
+  x: number, tileWidth: number, worldWidth: number, left: number, right: number,
+): number[] {
+  if (![x, tileWidth, worldWidth, left, right].every(Number.isFinite) ||
+      tileWidth <= 0 || worldWidth < tileWidth || right <= left) return [];
+  const first = Math.floor((left - x - tileWidth) / worldWidth) + 1;
+  const last = Math.ceil((right - x) / worldWidth) - 1;
+  return Array.from({ length: Math.max(0, last - first + 1) },
+    (_, index) => x + (first + index) * worldWidth);
+}
