@@ -392,3 +392,20 @@ by the emulator firewall. The evidence contains both screenshots and counters.
 [Signed Test 160 APK in MyWeather](https://drive.google.com/file/d/1TPsTsGucjHKHAF-fk9Oc60PK_FwbVfaw/view)
 matches the tested SHA-256
 `796d68f38d2889736d1b8b25b880d985706ca465bdcf91ac706d69a230a849a9`.
+
+### Test 161 baseline delivery
+
+Test 161 was built from `main` at `ffa67f8`, whose application tree
+matches the verified Test 160 source. The hosted city search and hosted
+EOT20 tide gateway with existing fallbacks are included. The final
+experimental map changes remain on `fix/test160-final-handoff`.
+
+The staged Android Test build sets code 161 and uses the existing
+`net.nabdhserv.myweather.test` package and version name 1.0.0.
+Gradle assembled the APK and the APK identity gate verified its Android
+15 signing certificate against the delivered 160 APK and confirmed the
+160 → 161 version increase. No new emulator upgrade run was performed.
+
+[Signed Test 161 APK in MyWeather](https://drive.google.com/file/d/1KicWjEiSHHCK-yZBh52Xw7nj5vz3k0sQ/view?usp=drivesdk)
+has SHA-256
+`9bc05edf72d73e76b7bf8d248a33510a595c226c2e5265bf7a51ad177427a8c6`.
