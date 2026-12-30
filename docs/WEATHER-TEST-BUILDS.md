@@ -430,3 +430,22 @@ The exact tested APK has SHA-256
 `26d96edd127fa88678cd09e8dc1d06a0bd792a42b72663ea83331c903782cbbf`.
 
 [Signed Test 162 APK in MyWeather](https://drive.google.com/file/d/1CnRp6Y_3nbv4cucS1fUuMlO-MPZ3qd42/view?usp=drivesdk)
+
+### Stable Google Play 1.0.1, build 163
+
+The stable source is tagged `v1.0.1` at `ad96b21` on the history of
+`main`. It includes the verified gallery, compact widgets, city search,
+and tide gateway improvements. The separately evaluated map experiments
+remain on their QA branches.
+
+[Signed Play bundle, tester APK, and SHA-256 manifest](https://github.com/alrasby/myweather/actions/runs/52664694878/artifacts/18206182081)
+were built for `net.nabdhserv.myweather`, version 1.0.1, code 163, target
+API 36. The workflow checked the established Play upload certificate,
+release manifest and R8 mapping. The signed APK passed the Android 15
+and 16 widget checks and the in-place upgrade from build 100 on Android
+14, including the stored temperature preference and EOT20 rendering.
+Only the build and verification ran. No Play Console submission ran.
+
+The separate Android CI workflow still stops at an inherited build-101
+source assertion. Six legacy home/hero assertions also reproduced on
+the Test 162 source before these release changes.
