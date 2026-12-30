@@ -1,6 +1,6 @@
 import { t } from "@/weather/i18n";
 import { ChevronDown } from "lucide-react";
-import { ANDROID_BUILD_CODE, DESIGN_REVISION } from "@/weather/buildInfo";
+import { ANDROID_BUILD_CODE, ANDROID_VERSION_NAME, DESIGN_REVISION } from "@/weather/buildInfo";
 import { useWeather } from "@/weather/store";
 import type { Lang, MorningAt, Prefs, QuietHours, RefreshMin, ShadeKind } from "@/weather/types";
 import { useEffect, useId, useState, type ReactNode } from "react";
@@ -279,7 +279,7 @@ export function SettingsScreen({ lang }: { lang: Lang }) {
       <div className="flex justify-center pb-1 pt-1">
         <div className="flex max-w-full flex-col items-center gap-1">
           <span dir="ltr" className="wx-build-id px-2.5 py-1" aria-label={`Android build ${ANDROID_BUILD_CODE}, design ${DESIGN_REVISION}`}>
-            MyWeather 1.0.0 · Build {ANDROID_BUILD_CODE} · {DESIGN_REVISION}
+            MyWeather {ANDROID_VERSION_NAME} · Build {ANDROID_BUILD_CODE} · {DESIGN_REVISION}
           </span>
           <a href="https://nabdhserv.net/" target="_blank" rel="noopener noreferrer" dir="ltr" className="credit credit-glass inline-flex min-h-11 items-center rounded-full px-3 py-1 text-[0.68rem] font-medium focus-visible:outline-2 focus-visible:outline-offset-2 active:opacity-75">
             Made with<span className="text-danger">♥</span>By NabdhServ.Net
