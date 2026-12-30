@@ -10,6 +10,7 @@ on:
       - project/src/weather/geo.ts
       - project/distribution/**
       - project/scripts/verify-play-candidate.mjs
+      - project/scripts/verify-android-bundle.mjs
       - project/scripts/release-device-audit.py
       - project/scripts/widget-device-audit.py
       - project/scripts/build-widget-audit-host.sh

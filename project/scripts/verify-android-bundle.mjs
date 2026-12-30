@@ -28,8 +28,9 @@ for(const path of files){
 const packagedConfig=JSON.parse(readFileSync(join(root,"android/app/src/main/assets/capacitor.config.json"),"utf8"));
 assert.equal(packagedConfig.android?.captureInput,false,"Native city input must use the WebView IME connection");
 const compiled=files.filter(p=>p.endsWith(".js")).map(p=>readFileSync(p,"utf8")).join("\n");
-for(const symbol of ["Glass 3","wx-city-results","wx-setting-field-inline","Prague",
- "myweather-city-search-production.up.railway.app"]){
- assert.ok(compiled.includes(symbol),"expected build-60 UI/search marker not present in packaged JavaScript: "+symbol);
+const geocoder=process.env.VITE_MYWEATHER_GEOCODER_URL ||
+ "https://myweather-city-search-production.up.railway.app/api";
+for(const symbol of ["Glass 3","wx-city-results","wx-setting-field-inline","Prague",geocoder]){
+ assert.ok(compiled.includes(symbol),"expected UI/search marker not present in packaged JavaScript: "+symbol);
 }
 console.log("WebView assets match latest Vite build ("+files.length+" matching HTML/JS/CSS files); Glass 3 and live local-search code included.");
