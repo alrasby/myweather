@@ -38,11 +38,12 @@ def wait_for(predicate, label, scroll=False):
     raise AssertionError(f'Widget audit could not find {label}')
 
 
-def tap(label, scroll=False):
+def tap(label, scroll=False, resource_id=None):
     def visible_label(node):
         bounds = list(map(int, re.findall(r'\d+', node.get('bounds', ''))))
-        return (node.get('clickable') == 'true' and node.get('text', '').casefold() == label.casefold()
-                and len(bounds) == 4 and bounds[3] - bounds[1] >= 24)
+        matches = (node.get('resource-id') == resource_id if resource_id
+                   else node.get('text', '').casefold() == label.casefold())
+        return node.get('clickable') == 'true' and matches and len(bounds) == 4 and bounds[3] - bounds[1] >= 24
 
     node = wait_for(visible_label, label, scroll)
     x1, y1, x2, y2 = map(int, re.findall(r'\d+', node.get('bounds', '')))
@@ -80,14 +81,14 @@ try:
     tap('Weather and clock', scroll=True)
     tap('12 hours', scroll=True)
     screenshot('widget-settings')
-    tap('Done', scroll=True)
+    tap('Save widget', resource_id=f'{app}:id/studioSave')
     wait_for(lambda n: n.get('resource-id') == f'{app}:id/city' and n.get('text'), 'widget city')
     wait_for(lambda n: n.get('resource-id') == f'{app}:id/temp' and re.search(r'\d+°', n.get('text', '')), 'widget temperature')
     wait_for(lambda n: n.get('resource-id') == f'{app}:id/clock' and re.search(r'\b(?:AM|PM)\b', n.get('text', ''), re.I), 'widget 12-hour clock')
     screenshot('widget-12-hour')
     tap('Configure widget')
     tap('24 hours', scroll=True)
-    tap('Done', scroll=True)
+    tap('Save widget', resource_id=f'{app}:id/studioSave')
     wait_for(lambda n: n.get('resource-id') == f'{app}:id/clock' and re.fullmatch(r'\d{2}:\d{2}', n.get('text', '')), 'widget 24-hour clock')
     screenshot('widget-24-hour')
     tap('Configure widget')
@@ -95,7 +96,7 @@ try:
     wait_for(lambda n: n.get('resource-id') == f'{app}:id/forecast_high'
              and re.search(r'\d+°', n.get('text', '')), 'forecast settings preview', scroll=True)
     screenshot('widget-forecast-settings')
-    tap('Done', scroll=True)
+    tap('Save widget', resource_id=f'{app}:id/studioSave')
     for label, expected_id in [('strip', 'forecast_temp'), ('compact', 'forecast_low'),
                                ('detail', 'forecast_conditions')]:
         tap('Resize fixture')
