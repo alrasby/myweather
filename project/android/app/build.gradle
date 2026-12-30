@@ -32,6 +32,10 @@ android {
     }
     buildTypes {
         release {
+            // Keep DWARF in bundle metadata, outside the installed libraries.
+            ndk {
+                debugSymbolLevel 'FULL'
+            }
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
