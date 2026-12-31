@@ -22,7 +22,11 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
-          if [[ ! "${RECOVERY_PASSWORD:-}" =~ ^[A-Za-z0-9]{40,128}$ ]]; then
+          if [[ -z "${RECOVERY_PASSWORD:-}" ]]; then
+            echo 'MYWEATHER_BACKUP_PASSPHRASE is unavailable to this job.'
+            exit 1
+          fi
+          if [[ ! "$RECOVERY_PASSWORD" =~ ^[A-Za-z0-9]{40,128}$ ]]; then
             echo 'Set MYWEATHER_BACKUP_PASSPHRASE to a randomly generated 40+ character alphanumeric password.'
             exit 1
           fi
