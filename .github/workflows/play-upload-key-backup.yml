@@ -1,0 +1,83 @@
+name: Encrypted Play upload key backup
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  backup:
+    if: github.repository == 'alrasby/myweather' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    environment: play-internal-candidate
+    steps:
+      - name: Encrypt and verify restore against build 163
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.MYWEATHER_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.MYWEATHER_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.MYWEATHER_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.MYWEATHER_KEY_PASSWORD }}
+          RECOVERY_PASSWORD: ${{ secrets.MYWEATHER_BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          umask 077
+          if [[ ! "${RECOVERY_PASSWORD:-}" =~ ^[A-Za-z0-9]{40,128}$ ]]; then
+            echo 'Set MYWEATHER_BACKUP_PASSPHRASE to a randomly generated 40+ character alphanumeric password.'
+            exit 1
+          fi
+          : "${KEYSTORE_BASE64:?}" "${KEYSTORE_PASSWORD:?}" "${KEY_ALIAS:?}" "${KEY_PASSWORD:?}"
+          work=$(mktemp -d /dev/shm/myweather-backup.XXXXXX)
+          trap 'rm -rf -- "$work"' EXIT
+          export GNUPGHOME="$work/gnupg"
+          mkdir "$GNUPGHOME" "$work/input" "$work/restored"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$work/input/release.jks"
+          python3 - "$work/input/credentials.json" <<'PY'
+          import json
+          import os
+          import sys
+          fields = ('KEYSTORE_PASSWORD', 'KEY_ALIAS', 'KEY_PASSWORD')
+          with open(sys.argv[1], 'w') as file:
+              json.dump({field: os.environ[field] for field in fields}, file)
+          PY
+          output="$RUNNER_TEMP/MyWeather-Play-upload-key-build163.tar.gpg"
+          tar -C "$work/input" -cf - release.jks credentials.json |
+            gpg --batch --no-tty --pinentry-mode loopback --passphrase-fd 3 \
+              --symmetric --cipher-algo AES256 --s2k-mode 3 --s2k-digest-algo SHA512 \
+              --s2k-count 65011712 --output "$output" 3<<<"$RECOVERY_PASSWORD"
+          unset KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD
+          gpg --batch --no-tty --pinentry-mode loopback --no-symkey-cache --passphrase-fd 3 \
+            --decrypt "$output" 3<<<"$RECOVERY_PASSWORD" | tar -xf - -C "$work/restored"
+          for name in release.jks credentials.json; do
+            cmp -s "$work/input/$name" "$work/restored/$name"
+          done
+          python3 - "$work/restored" <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+          import subprocess
+          import sys
+
+          restored = Path(sys.argv[1])
+          credentials = json.loads((restored / 'credentials.json').read_text())
+          env = {**os.environ, **credentials}
+          del env['RECOVERY_PASSWORD']
+          command = ['keytool', '-keystore', str(restored / 'release.jks'),
+                     '-alias', credentials['KEY_ALIAS'], '-storepass:env', 'KEYSTORE_PASSWORD']
+          certificate = subprocess.check_output(command + ['-exportcert'], env=env)
+          expected = '3beb5ef19402c3411be1ad094a9f51fea80d3a35e5b92971b47f5f84169a0e91'
+          assert hashlib.sha256(certificate).hexdigest() == expected, 'Build 163 certificate mismatch'
+          # A disposable CSR verifies that the restored private key can be opened.
+          subprocess.run(command + ['-certreq', '-keypass:env', 'KEY_PASSWORD',
+                         '-file', str(restored / 'proof.csr')], env=env, check=True)
+          print('Restore verified. Build 163 upload certificate SHA-256:', expected)
+          PY
+          echo 'sha256:' "$(sha256sum "$output" | cut -d ' ' -f 1)"
+      - name: Save encrypted archive only
+        uses: actions/upload-artifact@v4
+        with:
+          name: MyWeather-Play-upload-key-encrypted
+          path: ${{ runner.temp }}/MyWeather-Play-upload-key-build163.tar.gpg
+          if-no-files-found: error
+          retention-days: 1
