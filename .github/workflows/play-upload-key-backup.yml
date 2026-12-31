@@ -26,8 +26,12 @@ jobs:
             echo 'MYWEATHER_BACKUP_PASSPHRASE is unavailable to this job.'
             exit 1
           fi
-          if [[ ! "$RECOVERY_PASSWORD" =~ ^[A-Za-z0-9]{40,128}$ ]]; then
-            echo 'Set MYWEATHER_BACKUP_PASSPHRASE to a randomly generated 40+ character alphanumeric password.'
+          if (( ${#RECOVERY_PASSWORD} < 40 || ${#RECOVERY_PASSWORD} > 128 )); then
+            echo 'The recovery password must be 40 to 128 characters.'
+            exit 1
+          fi
+          if [[ "$RECOVERY_PASSWORD" =~ [[:cntrl:]] ]]; then
+            echo 'The recovery password must be one line with no control characters.'
             exit 1
           fi
           : "${KEYSTORE_BASE64:?}" "${KEYSTORE_PASSWORD:?}" "${KEY_ALIAS:?}" "${KEY_PASSWORD:?}"
