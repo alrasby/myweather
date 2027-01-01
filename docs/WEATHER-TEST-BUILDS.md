@@ -449,3 +449,17 @@ Only the build and verification ran. No Play Console submission ran.
 The separate Android CI workflow still stops at an inherited build-101
 source assertion. Six legacy home/hero assertions also reproduced on
 the Test 162 source before these release changes.
+
+### Test 164 global locality and temperature refresh
+
+Source commit `4c1ba72` on `test/164-global-location-refresh`. Test 164 uses
+the established Test certificate and package `net.nabdhserv.myweather.test`.
+Android 15 passed the in-place upgrade from Test 162 with settings and widgets
+preserved. Sixteen focused location tests, TypeScript, and three Android JVM
+tests passed. Global cases used mocked responses. Real-device GPS update
+latency remains unmeasured.
+
+[Android 15 upgrade evidence](https://github.com/alrasby/taqsi-android-weather-qa/actions/runs/53095153179)
+and [signed APK in MyWeather](https://drive.google.com/file/d/19bnp1-slIeJMTmXReoTYlKB1dIL97roY/view).
+Drive confirmed SHA-256
+`c09b268afc51d6d5e4f85f919876f7f6f555679178b7d380312f6c879d4cd747`.
