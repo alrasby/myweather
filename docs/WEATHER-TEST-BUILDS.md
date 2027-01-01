@@ -495,3 +495,15 @@ the Qibla preview in a full-width surface using its own appearance options.
 Android Java compilation and JVM unit tests passed. Visual validation on a
 phone is pending. The gallery follow-up and Test 164 remain on the test branch
 pending the requested physical-device comparison before merging to main.
+
+### Test 165 gallery preview follow-up
+
+Source `1262e9c`. Test 165 contains the gallery spacing and Qibla preview
+follow-up with the same web payload as Test 164. The existing Test certificate
+and package were verified. The Android 15 run passed the upgrade from 164,
+widget and settings persistence, and the Arabic and English gallery checks.
+
+[Android 15 evidence](https://github.com/alrasby/taqsi-android-weather-qa/actions/runs/53104701484)
+and [signed APK in MyWeather](https://drive.google.com/file/d/1Xdz_owRPmI5y8TxS-YfYhemxn3CdCD3q/view).
+Drive verified SHA-256
+`771d44f0fcefabcac5aeea070ed08936613c0aabd2f844c70685d932ecd3b9c3`.
