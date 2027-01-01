@@ -1,6 +1,7 @@
 """Bind and render the actual signed widget in an Android AppWidgetHost."""
 import re
 import subprocess
+import sys
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -105,6 +106,27 @@ try:
         wait_for(lambda n: n.get('resource-id') == f'{app}:id/forecast_high'
                  and re.search(r'\d+°', n.get('text', '')), f'{label} high temperature')
         screenshot(f'widget-forecast-{label}')
+    if len(sys.argv) == 2:
+        def bound_widgets():
+            dump = adb('shell', 'dumpsys', 'appwidget')
+            return set(re.findall(
+                rf'^  \[\d+\] id=(\d+)\n    host=HostId\{{[^\n]*, pkg:{re.escape(host)}\}}$',
+                dump, flags=re.MULTILINE))
+
+        before = bound_widgets()
+        assert len(before) == 1, f'Expected one fixture binding, found {before}'
+        uid = adb('shell', 'pm', 'list', 'packages', '-U', app)
+        assert re.search(r'uid:\d+', uid), uid
+        adb('install', '-r', sys.argv[1])
+        assert adb('shell', 'pm', 'list', 'packages', '-U', app) == uid
+        assert bound_widgets() == before, 'Widget binding changed on upgrade'
+        wait_for(lambda n: n.get('resource-id') == f'{app}:id/clock'
+                 and re.fullmatch(r'\d{2}:\d{2}', n.get('text', '')), 'retained 24-hour clock')
+        wait_for(lambda n: n.get('resource-id') == f'{app}:id/forecast_conditions'
+                 and n.get('text'), 'retained forecast layout')
+        assert bound_widgets() == before
+        screenshot('widget-after-upgrade')
+        print(f'PASS: widget ID {next(iter(before))}, 24-hour clock and forecast survived upgrade')
     (out / 'result.txt').write_text(f'PASS: signed app and bound widget on API {sdk}\n')
 finally:
     screenshot('last-screen')
