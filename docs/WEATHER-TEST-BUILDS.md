@@ -507,3 +507,32 @@ widget and settings persistence, and the Arabic and English gallery checks.
 and [signed APK in MyWeather](https://drive.google.com/file/d/1Xdz_owRPmI5y8TxS-YfYhemxn3CdCD3q/view).
 Drive verified SHA-256
 `771d44f0fcefabcac5aeea070ed08936613c0aabd2f844c70685d932ecd3b9c3`.
+
+#### Test 162 versus Test 165 — matched browser replay
+
+The signed APKs' extracted web assets ran in the same Chromium browser,
+with fresh storage, the same viewport, and the GPS and provider fixtures
+specified for the earlier Test 164 comparison. Timing starts at the
+location button press. Confirmed temperature is identified by the update
+indicator. These measurements are from the browser replay.
+
+| Fixture | Test 162 confirmed temperature (ms) | Test 165 confirmed temperature (ms) | Test 165 locality (ms) |
+| --- | ---: | ---: | ---: |
+| Sapporo | 2834 | 1300 | 1374 |
+| Savusavu | 2720 | 1245 | 1322 |
+| Adak | 2599 | 1341 | 1427 |
+| Machupicchu Pueblo | 2610 | 1272 | 1373 |
+| Median | 2665 | 1286 | 1373.5 |
+
+Test 162 resolved only the region in these four cases and rendered a
+provisional temperature in all four. Three of those values differed from
+the confirmed temperature. Test 165 rendered all four locality labels and
+zero provisional temperatures in this replay. The separate Android 15
+run checked all six weather families and Qibla, Back placement, and the
+installed Qibla editor in Arabic and English. It also verified the
+two-city widget's size transitions and settings persistence.
+
+The owner approved proceeding without a physical phone. Integration is
+based on the paired browser replay and Android 15 emulator evidence.
+Physical-device GPS latency, live-network timing and gallery appearance
+on the owner's phone remain unmeasured.
