@@ -536,3 +536,27 @@ The owner approved proceeding without a physical phone. Integration is
 based on the paired browser replay and Android 15 emulator evidence.
 Physical-device GPS latency, live-network timing and gallery appearance
 on the owner's phone remain unmeasured.
+
+### Stable Google Play candidate 1.0.2, build 166
+
+Built from main at `d1e7d6b7945f03c5b9daab412f2476c79f02b48b` with Test 165
+location, refresh and gallery fixes. Package `net.nabdhserv.myweather`,
+target API 36. The AAB and sideload APK both match the official build 163
+upload certificate, SHA-256
+`3beb5ef19402c3411be1ad094a9f51fea80d3a35e5b92971b47f5f84169a0e91`.
+
+Android 14 verified the in-place upgrade from the signed build 163 APK and
+retention of the Fahrenheit preference. Android 15 verified the same
+widget ID and stored appearance and rendered the forecast widget after
+the upgrade. Android 16 verified a clean install and widget rendering.
+The first widget check expected a clock in the forecast layout. The
+corrected audit verifies the persisted clock option and independently
+checks the forecast rendering.
+
+[Signed build and audit](https://github.com/alrasby/myweather/actions/runs/53107781118).
+Both files were verified by SHA-256 after upload to MyWeather on Drive.
+
+- [Google Play AAB](https://drive.google.com/file/d/1J-6CyElWSasuKaoGoyGVmofrJgPJ9_ag/view), `7826b0941e5c2d5184bbc6330992b55dec4370b1b1235b0fa7b4b4ead8a9276a`.
+- [Sideload APK](https://drive.google.com/file/d/1lMb6Uq0MGIkGmpYQ9kJm7HrZYbRIm-JR/view), `3c7ccd2ab390c14aebc9b0aa733d65bade47bfb8c655f1204a533c8c9403a926`.
+
+No Play Console submission ran.
