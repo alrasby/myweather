@@ -183,24 +183,29 @@ export function HomeScreen({ lang, onOpenPlaces, onOpenRainForecast, qiblaOpen, 
   useEffect(() => () => { ++locateGen.current; }, []);
 
   const refresh = () => {
-    void loadActive(true);
-    locate();
+    const state = useWeather.getState();
+    if (state.activeId.startsWith(GPS_PREVIEW_PREFIX)) locate(true);
+    else void loadActive(true);
   };
 
-  const locate = () => {
+  const locate = (force = false) => {
     if (locating) return;
     setLocating(true);
     const gen = ++locateGen.current;
     let selectedId = useWeather.getState().activeId;
     let ticket = 0;
+    let applied = false;
     const stillSelected = () =>
       gen === locateGen.current && useWeather.getState().activeId === selectedId;
     const apply = (pos: { lat: number; lon: number }) => {
       if (!stillSelected()) return;
       const mine = ++ticket;
+      const samePoint = selectedId === `${GPS_PREVIEW_PREFIX}${pos.lat.toFixed(4)},${pos.lon.toFixed(4)}`;
+      const refreshSamePoint = force && !applied && samePoint;
+      applied = true;
       const commit = (name: string, country = "", admin = "") => {
         const point = placeFromCoords(pos.lat, pos.lon, name, country, admin);
-        const next = { ...point, id: GPS_PREVIEW_PREFIX + point.id };
+        const next = { ...point, id: `${GPS_PREVIEW_PREFIX}${pos.lat.toFixed(4)},${pos.lon.toFixed(4)}` };
         setHere(next);
         locatePlace(next);
         selectedId = useWeather.getState().activeId;
@@ -217,12 +222,13 @@ export function HomeScreen({ lang, onOpenPlaces, onOpenRainForecast, qiblaOpen, 
       } else {
         commit(t(lang, "locate"));
       }
+      if (refreshSamePoint) void loadActive(true);
       // Reverse geocoding supplies the label after the forecast has started.
       void lookupPlace(pos.lat, pos.lon, textBase()).then((rev) => {
         if (rev && mine === ticket && stillSelected()) commit(rev.name, rev.country, rev.admin);
       }).catch(() => undefined);
     };
-    void readBestPosition(apply).catch(() => undefined).finally(() => {
+    void readBestPosition(apply, 1500).catch(() => undefined).finally(() => {
       if (gen === locateGen.current) setLocating(false);
     });
   };
@@ -360,7 +366,7 @@ export function HomeScreen({ lang, onOpenPlaces, onOpenRainForecast, qiblaOpen, 
         <div className="glass-bar flex min-h-12 max-w-full items-center rounded-full py-1 pe-3.5 ps-1">
           <button
             type="button"
-            onClick={locate}
+            onClick={() => locate()}
             className="grid size-12 shrink-0 place-items-center rounded-full"
             aria-label={t(lang, "locate")}
           >

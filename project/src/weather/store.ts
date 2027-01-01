@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { clearBundles, loadWeather, readCacheFile, writeCacheFile } from "@/weather/api";
 import { estimateBundle } from "@/weather/estimate";
 import { INITIAL_CITIES, upgradeInitialCities } from "@/weather/defaultCities";
-import { readLastViewed, restoreViewedPlace, saveLastViewed } from "@/weather/lastViewedPlace";
+import { GPS_PREVIEW_PREFIX, readLastViewed, restoreViewedPlace, saveLastViewed } from "@/weather/lastViewedPlace";
 import {
   CACHE_TTL_MS,
   MUSCAT,
@@ -178,6 +178,7 @@ export const useWeather = create<WeatherState>((set, get) => ({
     const place =
       get().places.find((p) => p.id === get().activeId) ?? (peek && peek.id === get().activeId ? peek : undefined);
     if (!place) return;
+    const isGps = place.id.startsWith(GPS_PREVIEW_PREFIX);
     const cached = readCacheFile().entries[place.id];
     const fresh = !!cached && cached.bundle.marineVersion === 3 &&
       Date.now() - cached.at < CACHE_TTL_MS && !force;
@@ -189,14 +190,32 @@ export const useWeather = create<WeatherState>((set, get) => ({
     const current = get().bundle;
     if (!current || current.placeId !== place.id) {
       // Show a real cached forecast during refresh; estimate only when the city has no cache.
-      set({ bundle: cached?.bundle ?? estimateBundle(place), estimated: !cached, stale: true, loading: true, error: false });
+      set({ bundle: cached?.bundle ?? (isGps ? null : estimateBundle(place)), estimated: !cached && !isGps, stale: true, loading: true, error: false });
     } else {
       set({ loading: true, error: false });
     }
     try {
-      const res = await loadWeather(place, { force, signal });
+      const res = await loadWeather(place, {
+        force,
+        signal,
+        onCore: (bundle) => {
+          if (signal?.aborted || generation !== activeLoadGeneration || get().activeId !== place.id) return;
+          const previous = get().bundle;
+          const samePoint = previous?.placeId === place.id && !get().estimated;
+          set({
+            bundle: samePoint ? { ...bundle, air: previous.air, marine: previous.marine } : bundle,
+            stale: false, estimated: false, loading: false, error: false,
+          });
+        },
+      });
       if (signal?.aborted || generation !== activeLoadGeneration) return;
       if (get().activeId !== place.id) return;
+      if (isGps && res.estimated) {
+        const previous = get().bundle;
+        const hasRealForecast = previous?.placeId === place.id && !get().estimated;
+        set({ bundle: hasRealForecast ? previous : null, stale: true, estimated: false, loading: false, error: !hasRealForecast });
+        return;
+      }
       set({ bundle: res.bundle, stale: res.stale, estimated: res.estimated, loading: false, error: false });
     } catch (err) {
       if (signal?.aborted || generation !== activeLoadGeneration || (err instanceof DOMException && err.name === "AbortError")) return;

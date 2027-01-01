@@ -53,10 +53,16 @@ async function readFix(high: boolean, timeout: number, maximumAge: number): Prom
 }
 
 /** قراءة شبكة سريعة ثم تصحيح GPS. onFix يُستدعى كلما تحسّنت الدقة، حتى بعد أول نتيجة. */
-export async function readBestPosition(onFix: (fix: Fix) => void): Promise<Fix | null> {
+export async function readBestPosition(onFix: (fix: Fix) => void, coarseGraceMs = 0): Promise<Fix | null> {
   await ensurePermission();
   let best: Fix | null = null;
   let acceptedFreshRequest = false;
+  let deferred: ReturnType<typeof setTimeout> | undefined;
+  const publish = () => {
+    clearTimeout(deferred);
+    deferred = undefined;
+    if (best) onFix(best);
+  };
   const take = (fix: Fix, freshRequest: boolean) => {
     if (!Number.isFinite(fix.lat) || !Number.isFinite(fix.lon)) return;
     if (Math.abs(fix.lat) > 90 || Math.abs(fix.lon) > 180) return;
@@ -73,11 +79,16 @@ export async function readBestPosition(onFix: (fix: Fix) => void): Promise<Fix |
     }
     best = fix;
     acceptedFreshRequest = freshRequest;
-    onFix(fix);
+    if (!freshRequest && coarseGraceMs > 0) {
+      deferred = setTimeout(publish, coarseGraceMs);
+    } else {
+      publish();
+    }
   };
   const coarse = readFix(false, 2800, 30_000).then((fix) => take(fix, false)).catch(() => undefined);
   const fine = readFix(true, 12000, 0).then((fix) => take(fix, true)).catch(() => undefined);
   // Keep both fixes owned by the operation until their callbacks finish.
   await Promise.all([coarse, fine]);
+  if (deferred !== undefined) publish();
   return best;
 }

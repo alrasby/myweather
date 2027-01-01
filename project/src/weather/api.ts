@@ -258,7 +258,7 @@ async function fetchMarine(place: Place, signal?: AbortSignal): Promise<WeatherB
   return parseMarineSnapshot(raw,place.lat,place.lon,Date.now(),shoreKm);
 }
 
-async function fetchOpenMeteo(place: Place, signal?: AbortSignal): Promise<WeatherBundle> {
+async function fetchOpenMeteo(place: Place, signal?: AbortSignal, onCore?: (bundle: WeatherBundle) => void): Promise<WeatherBundle> {
   if (isQuotaBlocked()) throw new Error("quota");
   const url = new URL("https://api.open-meteo.com/v1/forecast");
   url.searchParams.set("latitude", String(place.lat));
@@ -304,14 +304,16 @@ async function fetchOpenMeteo(place: Place, signal?: AbortSignal): Promise<Weath
     if (/daily (api )?request limit|daily limit exceeded/i.test(reason)) markQuota(30 * 60_000);
     throw new Error(reason || "forecast");
   }
-  const [air, marine] = await supplements;
-  const bundle = buildBundle(place, json, air, marine);
+  const bundle = buildBundle(place, json, null, null);
   if (!Number.isFinite(bundle.current.temp) || bundle.hourly.length < 6 ||
       bundle.daily.length < 3 || !isRecentObservation(bundle.current.t, Date.now())) {
     throw new Error("incomplete-or-stale-open-meteo-forecast");
   }
   bundle.forecastSource = "open-meteo-best-match";
-  return bundle;
+  signal?.throwIfAborted();
+  onCore?.(bundle);
+  const [air, marine] = await supplements;
+  return { ...bundle, air, marine };
 }
 
 const MET_UA = "MyWeather/1.0 (https://nabdhserv.net; net.nabdhserv.myweather)";
@@ -534,11 +536,11 @@ async function fetchMet(place: Place, signal?: AbortSignal): Promise<WeatherBund
   };
 }
 
-async function fetchForecast(place: Place, signal?: AbortSignal): Promise<WeatherBundle> {
+async function fetchForecast(place: Place, signal?: AbortSignal, onCore?: (bundle: WeatherBundle) => void): Promise<WeatherBundle> {
   let primary: unknown;
   if (!isQuotaBlocked()) {
     try {
-      return await fetchOpenMeteo(place, signal);
+      return await fetchOpenMeteo(place, signal, onCore);
     } catch (err) {
       if (aborted(err, signal)) throw err;
       primary = err;
@@ -551,8 +553,7 @@ async function fetchForecast(place: Place, signal?: AbortSignal): Promise<Weathe
       fetchMet(place, signal),
       fetchMarine(place, signal).catch(() => null),
     ]);
-    bundle.marine = marine;
-    return bundle;
+    return { ...bundle, marine };
   } catch (err) {
     if (aborted(err, signal)) throw err;
     throw primary instanceof Error ? primary : err;
@@ -580,11 +581,11 @@ function pause(ms: number, signal?: AbortSignal): Promise<void> {
 
 export function loadWeather(
   place: Place,
-  opts?: { force?: boolean; signal?: AbortSignal },
+  opts?: { force?: boolean; signal?: AbortSignal; onCore?: (bundle: WeatherBundle) => void },
 ): Promise<{ bundle: WeatherBundle; stale: boolean; estimated: boolean }> {
   const key = `${place.id}|${opts?.force ? "f" : "c"}`;
   // طلب مربوط بإشارة إلغاء لا يُشارَك: تبديل المدينة يلغي الأول، والثاني يجب أن يبدأ من جديد.
-  if (!opts?.signal) {
+  if (!opts?.signal && !opts?.onCore) {
     const existing = inflight.get(key);
     if (existing) return existing;
   }
@@ -597,7 +598,7 @@ export function loadWeather(
     for (let attempt = 0; attempt < 3; attempt++) {
       if (opts?.signal?.aborted) throw new DOMException("aborted", "AbortError");
       try {
-        const bundle = await fetchForecast(place, opts?.signal);
+        const bundle = await fetchForecast(place, opts?.signal, opts?.onCore);
         // Preserve known coastal eligibility if the secondary forecast provider
         // does not include marine data or the separate marine API is offline.
         if (bundle.marine == null && cached?.bundle.marineVersion === 3 && cached.bundle.marine?.coastal) {
@@ -626,7 +627,7 @@ export function loadWeather(
     if (last instanceof Error && last.message === "quota") return { bundle: estimateBundle(place), stale: true, estimated: true };
     return { bundle: estimateBundle(place), stale: true, estimated: true };
   })();
-  if (!opts?.signal) {
+  if (!opts?.signal && !opts?.onCore) {
     inflight.set(key, job);
     void job.finally(() => {
       if (inflight.get(key) === job) inflight.delete(key);

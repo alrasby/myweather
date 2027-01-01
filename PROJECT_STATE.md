@@ -1,5 +1,18 @@
 # Project state — 2026-12-03
 
+## Test 164 — global GPS locality and forecast refresh
+
+The global resolver ranks named neighborhoods, villages and settlements above
+administrative areas. GPS weather keeps device coordinates and waits briefly
+for a more accurate fix before publishing a coarse fix. Refreshing a saved city
+keeps it selected. GPS points display network or cached forecasts, and validated
+Open-Meteo temperature and forecasts can render while supplementary requests
+are pending. Map point forecasts start alongside reverse lookup.
+
+Sixteen targeted tests passed, including global fixtures across scripts and
+both sides of the date line, plus TypeScript validation. The production Android
+version remains unchanged in source. The Test package is staged separately.
+
 ## Test 160 delivery (2026-12-29)
 
 Hosted EOT20 routing and Railway fallback are on main. Signed Android Test

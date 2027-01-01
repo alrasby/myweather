@@ -1,6 +1,24 @@
 import type { ReverseHit } from "@/weather/reverse.functions";
 
-type Candidate = { value: NonNullable<ReverseHit>; local: boolean };
+const specificity = { region: 1, district: 2, settlement: 3, local: 4 } as const;
+type Candidate = { value: NonNullable<ReverseHit>; rank: number };
+
+const numberedBlock = /^(?:(?:block|sector|(?:ال)?مجمع|(?:ال)?مربع|بلوك)\s*)?[\p{Nd}\s-]+$/iu;
+
+function candidate(
+  names: Array<[string | undefined, number]>,
+  parents: Array<string | undefined>,
+  country = "",
+): Candidate | null {
+  for (const [rawName, rank] of names) {
+    const name = rawName?.trim();
+    if (!name || numberedBlock.test(name)) continue;
+    const admin = parents.map((part) => part?.trim())
+      .find((part) => part && part.toLowerCase() !== name.toLowerCase() && !numberedBlock.test(part));
+    return { rank, value: { name, admin: admin ?? "", country } };
+  }
+  return null;
+}
 
 function speech(lang: string): string {
   const code = (lang || "en").slice(0, 2).toLowerCase();
@@ -34,22 +52,15 @@ async function fromNominatim(lat: number, lon: number, lang: string, signal: Abo
   if (!res.ok) return null;
   const json = (await res.json()) as { address?: Record<string, string | undefined> };
   const address = json.address ?? {};
-  const localNames = [address.neighbourhood, address.quarter, address.suburb, address.village,
-    address.hamlet, address.isolated_dwelling, address.city_district]
-    .map((name) => name?.trim()).filter((name): name is string => Boolean(name));
-  const numberedBlock = /^(?:(?:block|sector|(?:ال)?مجمع|(?:ال)?مربع|بلوك)\s*)?[\p{Nd}\s-]+$/iu;
-  const local = localNames.find((name) => !numberedBlock.test(name)) ?? localNames[0];
-  const name = local || address.town || address.city || address.municipality || address.county || address.state;
-  if (!name?.trim()) return null;
-  return {
-    local: Boolean(local),
-    value: {
-      name,
-      admin: [address.city, address.town, address.municipality, address.county, address.state]
-        .find((part) => part?.trim() && part.trim() !== name.trim()) || "",
-      country: address.country || "",
-    },
-  };
+  return candidate([
+    [address.neighbourhood, specificity.local], [address.quarter, specificity.local],
+    [address.suburb, specificity.local], [address.village, specificity.local],
+    [address.hamlet, specificity.local],
+    [address.town, specificity.settlement], [address.city, specificity.settlement],
+    [address.city_district, specificity.district], [address.municipality, specificity.district],
+    [address.county, specificity.district], [address.state, specificity.region],
+    [address.region, specificity.region],
+  ], [address.town, address.city, address.municipality, address.county, address.state, address.region], address.country);
 }
 
 async function fromBigData(lat: number, lon: number, lang: string, signal: AbortSignal): Promise<Candidate | null> {
@@ -65,21 +76,17 @@ async function fromBigData(lat: number, lon: number, lang: string, signal: Abort
     principalSubdivision?: string;
     countryName?: string;
   };
-  const name = json.locality || json.city || json.principalSubdivision;
-  if (!name?.trim()) return null;
-  const normalized = name.trim().toLocaleLowerCase();
-  return {
-    local: Boolean(json.locality) && ![json.city, json.principalSubdivision]
-      .some((part) => part?.trim().toLocaleLowerCase() === normalized),
-    value: {
-      name,
-      admin: json.city && json.city !== name ? json.city : json.principalSubdivision || "",
-      country: json.countryName || "",
-    },
-  };
+  const subdivision = json.principalSubdivision?.trim().toLowerCase();
+  const localityRank = json.locality?.trim().toLowerCase() === subdivision
+    ? specificity.region : specificity.settlement;
+  return candidate([
+    [localityRank === specificity.settlement ? json.locality : undefined, specificity.settlement],
+    [json.city?.trim().toLowerCase() !== subdivision ? json.city : undefined, specificity.settlement],
+    [json.principalSubdivision, specificity.region],
+  ], [json.city, json.principalSubdivision], json.countryName);
 }
 
-const placeNames = new Map<string, { at: number; value: NonNullable<ReverseHit>; local: boolean }>();
+const placeNames = new Map<string, Candidate & { at: number }>();
 const pendingNames = new Map<string, Promise<ReverseHit>>();
 
 /** Keep successful measured-point names through transient outages. */
@@ -87,7 +94,7 @@ export async function lookupPlace(lat: number, lon: number, lang = "ar"): Promis
   if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
   const key = `${lat.toFixed(4)},${lon.toFixed(4)}|${speech(lang)}`;
   const cached = placeNames.get(key);
-  if (cached && Date.now() - cached.at < (cached.local ? 24 * 60 : 5) * 60_000) return cached.value;
+  if (cached && Date.now() - cached.at < (cached.rank >= specificity.settlement ? 24 * 60 : 5) * 60_000) return cached.value;
   const pending = pendingNames.get(key);
   if (pending) return pending;
   const controller = new AbortController();
@@ -101,9 +108,10 @@ export async function lookupPlace(lat: number, lon: number, lang = "ar"): Promis
     available[index] = result;
     return result;
   });
-  const preferred = primary.then((result) => result?.local ? result : secondary);
+  const preferred = primary.then((result) => result?.rank === specificity.local ? result : secondary);
   const work = Promise.race([preferred, deadline]).then(() => {
-    const chosen = available.find((result) => result?.local) ?? available.find(Boolean);
+    const [first, second] = available;
+    const chosen = second && (!first || second.rank > first.rank) ? second : first;
     if (chosen) {
       placeNames.set(key, { at: Date.now(), ...chosen });
       if (placeNames.size > 64) placeNames.delete(placeNames.keys().next().value!);

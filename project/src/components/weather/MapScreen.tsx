@@ -1365,14 +1365,15 @@ export function MapScreen({ lang, active, forecastTime = null, initialLayer }: {
       sunrise: null,
       sunset: null,
     });
-    void (async () => {
-      const rev = await lookupPlace(lat, lon, textBase());
+    const point = placeFromCoords(lat, lon, `${lat.toFixed(3)}, ${lon.toFixed(3)}`);
+    void lookupPlace(lat, lon, textBase()).then((rev) => {
       if (ac.signal.aborted) return;
-      const title = rev?.name || `${lat.toFixed(3)}, ${lon.toFixed(3)}`;
-      const next = placeFromCoords(lat, lon, title, rev?.country || "", rev?.admin || "");
-      setPopup((cur) => (cur ? { ...cur, title, place: next } : cur));
+      const place = rev ? { ...point, ...rev } : point;
+      setPopup((cur) => (cur ? { ...cur, title: place.name, place } : cur));
+    });
+    void (async () => {
       try {
-        const loaded = await loadWeather(next, { signal: ac.signal });
+        const loaded = await loadWeather(point, { signal: ac.signal });
         if (ac.signal.aborted) return;
         setPopup((cur) =>
           cur

@@ -82,3 +82,55 @@ test("the local OSM label and its wilayat outrank a competing generic locality",
     name: "حي العرفان", admin: "ولاية السيب", country: "عمان",
   });
 });
+
+test("a settlement from the secondary provider outranks a governorate", async (t) => {
+  t.mock.method(globalThis, "fetch", async (url: URL) => {
+    const arabic = (url.searchParams.get("accept-language") ?? url.searchParams.get("localityLanguage")) === "ar";
+    const governorate = arabic ? "محافظة جنوب الشرقية" : "South Al Sharqiyah Governorate";
+    const town = arabic ? "الكامل والوافي" : "Al Kamil Wal Wafi";
+    return new Response(JSON.stringify(url.hostname.includes("nominatim")
+      ? { address: { state: governorate, country: "Oman" } }
+      : { locality: town, city: town, principalSubdivision: governorate, countryName: "Oman" }));
+  });
+  assert.deepEqual(await lookupPlace(22.22, 59.19, "ar"), {
+    name: "الكامل والوافي", admin: "محافظة جنوب الشرقية", country: "Oman",
+  });
+  assert.deepEqual(await lookupPlace(22.22, 59.19, "en"), {
+    name: "Al Kamil Wal Wafi", admin: "South Al Sharqiyah Governorate", country: "Oman",
+  });
+});
+
+test("a subdivision repeated as locality cannot outrank a named town", async (t) => {
+  t.mock.method(globalThis, "fetch", async (url: URL) => new Response(JSON.stringify(
+    url.hostname.includes("nominatim")
+      ? { address: { neighbourhood: "Block 12", town: "Al Mudayrib", state: "Ash Sharqiyah North" } }
+      : { locality: "Ash Sharqiyah North", principalSubdivision: "Ash Sharqiyah North" },
+  )));
+  assert.deepEqual(await lookupPlace(22.26, 58.74, "en"), {
+    name: "Al Mudayrib", admin: "Ash Sharqiyah North", country: "",
+  });
+});
+
+test("the global ranking prefers settlements across scripts and both sides of the date line", async (t) => {
+  const cases = [
+    { lat: 43.06, lon: 141.35, lang: "ja", town: "札幌市", region: "北海道" },
+    { lat: -16.77, lon: 179.34, lang: "en", town: "Savusavu", region: "Northern Division" },
+    { lat: 51.88, lon: -176.66, lang: "en", town: "Adak", region: "Alaska" },
+    { lat: -13.16, lon: -72.55, lang: "es", town: "Machupicchu Pueblo", region: "Cusco" },
+  ];
+  const provider = t.mock.method(globalThis, "fetch", async (url: URL) => {
+    const primary = url.hostname.includes("nominatim");
+    const lat = Number(url.searchParams.get(primary ? "lat" : "latitude"));
+    const lon = Number(url.searchParams.get(primary ? "lon" : "longitude"));
+    const fixture = cases.find((row) => row.lat === lat && row.lon === lon);
+    assert.ok(fixture);
+    assert.equal(url.searchParams.get(primary ? "accept-language" : "localityLanguage"), fixture.lang);
+    return new Response(JSON.stringify(primary
+      ? { address: { state: fixture.region } }
+      : { city: fixture.town, principalSubdivision: fixture.region }));
+  });
+  for (const { lat, lon, lang, town, region } of cases) {
+    assert.deepEqual(await lookupPlace(lat, lon, lang), { name: town, admin: region, country: "" });
+  }
+  assert.equal(provider.mock.callCount(), cases.length * 2);
+});
