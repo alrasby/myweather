@@ -129,7 +129,7 @@ try:
             return json.loads(raw)
 
         appearance = saved_appearance()
-        assert appearance.get('design') == 'forecast', appearance
+        assert appearance.get('forecast') is True, appearance
         assert appearance.get('twelveHour') is False, appearance
         uid = adb('shell', 'pm', 'list', 'packages', '-U', app)
         assert re.search(r'uid:\d+', uid), uid
