@@ -463,3 +463,35 @@ latency remains unmeasured.
 and [signed APK in MyWeather](https://drive.google.com/file/d/19bnp1-slIeJMTmXReoTYlKB1dIL97roY/view).
 Drive confirmed SHA-256
 `c09b268afc51d6d5e4f85f919876f7f6f555679178b7d380312f6c879d4cd747`.
+
+#### Test 162 versus Test 164 — controlled WebView asset comparison
+
+The signed APKs' original web assets ran sequentially in the same Chromium
+browser with fresh storage, the same 393 × 852 viewport, and identical mocked
+GPS and provider responses. The coarse and fine fixes were scheduled at 80
+and 850 ms, the forecast at 280 ms per request, and air and marine at 1,400
+ms per request. Two passes covered all four locations below. The table uses
+the instrumented pass, which timed the selected point's temperature update
+indicator and the rendered place name from the location button press.
+
+| Fixture | 162 region / confirmed temperature (ms) | 164 locality / confirmed temperature (ms) |
+| --- | ---: | ---: |
+| Sapporo, Japan | 758 / 2637 | 1629 / 1416 |
+| Savusavu, Fiji | 833 / 2625 | 1553 / 1385 |
+| Adak, Alaska | 1987 / 3042 | 1691 / 1515 |
+| Machupicchu Pueblo, Peru | 727 / 2633 | 1483 / 1341 |
+
+Test 162 ended on the administrative region in four of four cases and
+displayed a provisional temperature in each case. Three differed from
+the eventual fixture temperature. Test 164 showed the locality and
+displayed no provisional GPS temperature in all four cases. Median time
+to the confirmed temperature was 2635 ms in 162 and 1400.5 ms in 164.
+The Android 15 upgrade run verifies installation and persistence. This
+comparison does not measure native GPS or live-network latency on a phone.
+
+The Test 162 gallery source, `a9fb60d`, is already in the Test 164 source
+history. The gallery follow-up gives previews a consistent inset and centers
+the Qibla preview in a full-width surface using its own appearance options.
+Android Java compilation and JVM unit tests passed. Visual validation on a
+phone is pending. The gallery follow-up and Test 164 remain on the test branch
+pending the requested physical-device comparison before merging to main.

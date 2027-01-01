@@ -70,6 +70,8 @@ public final class WidgetGalleryActivity extends AppCompatActivity {
 
         int widthDp = Math.min(420, Math.max(120,
             getResources().getConfiguration().screenWidthDp - 40));
+        int previewInset = 8;
+        int previewWidth = widthDp - 20 - 2 * previewInset;
         var defaults = WeatherWidget.readAppearance(WeatherWidget.prefs(this),
             AppWidgetManager.INVALID_APPWIDGET_ID);
         for (String design : WidgetStudio.GALLERY_DESIGNS) {
@@ -77,7 +79,7 @@ public final class WidgetGalleryActivity extends AppCompatActivity {
             var appearance = WidgetStudio.withDesign(defaults, design);
             int width = WidgetStudio.previewWidth(size);
             int height = WidgetStudio.previewHeight(size, appearance);
-            float scale = Math.min(1f, (widthDp - 20) / (float) width);
+            float scale = Math.min(1f, previewWidth / (float) width);
 
             var card = galleryCard(gallery, widthDp);
             String cells = "dual".equals(design) ? "1 × 1 – 1 × 4" : switch (size) {
@@ -91,7 +93,7 @@ public final class WidgetGalleryActivity extends AppCompatActivity {
             surface.setClipChildren(false);
             showPreviewBackdrop(surface, appearance);
             surface.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-            card.addView(surface, new LinearLayout.LayoutParams(-1, Math.round(dp(height) * scale)));
+            card.addView(surface, new LinearLayout.LayoutParams(-1, Math.round(dp(height) * scale) + dp(2 * previewInset)));
             var sample = WeatherWidget.widgetSurface(this, width, height, appearance)
                 .apply(getApplicationContext(), surface);
             sample.setScaleX(scale);
@@ -102,14 +104,18 @@ public final class WidgetGalleryActivity extends AppCompatActivity {
             card.setOnClickListener(view -> startActivity(
                 new Intent(this, WidgetSettingsActivity.class).putExtra(DESIGN, design)));
         }
-        int compassSize = Math.min(188, widthDp - 20);
+        int compassSize = Math.min(188, previewWidth);
         var compass = galleryCard(gallery, widthDp);
         addCardHeading(compass, getString(R.string.widget_qibla_title), "2 × 2");
         var qiblaPreview = new FrameLayout(this);
         qiblaPreview.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-        compass.addView(qiblaPreview, new LinearLayout.LayoutParams(dp(compassSize), dp(compassSize)));
-        qiblaPreview.addView(QiblaWidget.surface(this, AppWidgetManager.INVALID_APPWIDGET_ID, compassSize, compassSize)
-            .apply(getApplicationContext(), qiblaPreview), new FrameLayout.LayoutParams(-1, -1));
+        var qiblaOptions = QiblaWidget.options(this, AppWidgetManager.INVALID_APPWIDGET_ID);
+        showPreviewBackdrop(qiblaPreview, qiblaOptions.glassAppearance());
+        compass.addView(qiblaPreview,
+            new LinearLayout.LayoutParams(-1, dp(compassSize + 2 * previewInset)));
+        qiblaPreview.addView(QiblaWidget.surface(this, AppWidgetManager.INVALID_APPWIDGET_ID, compassSize, compassSize, qiblaOptions)
+            .apply(getApplicationContext(), qiblaPreview),
+            new FrameLayout.LayoutParams(dp(compassSize), dp(compassSize), Gravity.CENTER));
         compass.setFocusable(true);
         compass.setOnClickListener(view -> startActivity(new Intent(this, QiblaWidgetSettingsActivity.class)));
         int index = 0;
@@ -144,7 +150,7 @@ public final class WidgetGalleryActivity extends AppCompatActivity {
     private void addCardHeading(LinearLayout card, String title, String cells) {
         var heading = new LinearLayout(this);
         heading.setGravity(Gravity.CENTER_VERTICAL);
-        heading.setPaddingRelative(dp(4), 0, dp(4), dp(8));
+        heading.setPaddingRelative(dp(4), dp(2), dp(4), dp(10));
         var name = label(title, 17, 0xFFF1F8FD);
         name.setTypeface(null, android.graphics.Typeface.BOLD);
         heading.addView(name, new LinearLayout.LayoutParams(0, -2, 1f));
