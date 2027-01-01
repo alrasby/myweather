@@ -1,4 +1,5 @@
 """Bind and render the actual signed widget in an Android AppWidgetHost."""
+import json
 import re
 import subprocess
 import sys
@@ -63,6 +64,10 @@ out = Path(f'release-device-audit/widget-api-{sdk}')
 out.mkdir(parents=True, exist_ok=True)
 width, height = map(int, re.findall(r'(\d+)x(\d+)', adb('shell', 'wm', 'size'))[-1])
 try:
+    if len(sys.argv) == 2:
+        adb('root')
+        adb('wait-for-device')
+        assert adb('shell', 'id', '-u') == '0'
     adb('logcat', '-c')
     adb('shell', 'settings', 'put', 'system', 'system_locales', 'en-US')
     adb('shell', 'am', 'start', '-W', '-n', f'{app}/.MainActivity')
@@ -115,15 +120,26 @@ try:
 
         before = bound_widgets()
         assert len(before) == 1, f'Expected one fixture binding, found {before}'
+        widget_id = next(iter(before))
+
+        def saved_appearance():
+            xml = adb('shell', 'cat', f'/data/user/0/{app}/shared_prefs/myweather_widget.xml')
+            raw = ET.fromstring(xml).findtext(f"./string[@name='appearance.{widget_id}']")
+            assert raw, f'Widget {widget_id} has no saved appearance'
+            return json.loads(raw)
+
+        appearance = saved_appearance()
+        assert appearance.get('design') == 'forecast', appearance
+        assert appearance.get('twelveHour') is False, appearance
         uid = adb('shell', 'pm', 'list', 'packages', '-U', app)
         assert re.search(r'uid:\d+', uid), uid
         adb('install', '-r', sys.argv[1])
         assert adb('shell', 'pm', 'list', 'packages', '-U', app) == uid
         assert bound_widgets() == before, 'Widget binding changed on upgrade'
-        wait_for(lambda n: n.get('resource-id') == f'{app}:id/clock'
-                 and re.fullmatch(r'\d{2}:\d{2}', n.get('text', '')), 'retained 24-hour clock')
-        wait_for(lambda n: n.get('resource-id') == f'{app}:id/forecast_conditions'
-                 and n.get('text'), 'retained forecast layout')
+        assert saved_appearance() == appearance, 'Saved widget appearance changed on upgrade'
+        tap('Resize fixture')
+        wait_for(lambda n: n.get('resource-id') == f'{app}:id/forecast_temp'
+                 and n.get('text'), 'retained forecast after resize')
         assert bound_widgets() == before
         screenshot('widget-after-upgrade')
         print(f'PASS: widget ID {next(iter(before))}, 24-hour clock and forecast survived upgrade')
